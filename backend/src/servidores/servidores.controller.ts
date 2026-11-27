@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -18,7 +17,6 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ROL_ADMINISTRADOR, ROLES_SIMCG } from '../roles/roles.constants';
 import { ActualizarServidorDto } from './dto/actualizar-servidor.dto';
-import { BajaServidorDto } from './dto/baja-servidor.dto';
 import { CrearMovimientoDto } from './dto/crear-movimiento.dto';
 import { CrearServidorDto } from './dto/crear-servidor.dto';
 import { ListarServidoresDto } from './dto/listar-servidores.dto';
@@ -26,7 +24,7 @@ import { VersionLargaDto } from './dto/version-larga.dto';
 import { MovimientosService } from './movimientos.service';
 import { ServidoresService } from './servidores.service';
 
-// Quienes pueden dar de alta, editar y dar de baja servidores y sus movimientos.
+// Quienes pueden dar de alta, editar servidores y sus movimientos.
 const ESCRITURA = [ROL_ADMINISTRADOR, 'Registro'];
 
 const actorId = (req: Request) => (req['user'] as JwtPayload).sub;
@@ -64,16 +62,6 @@ export class ServidoresController {
     @Req() req: Request,
   ) {
     return this.servidoresService.actualizar(id, dto, actorId(req));
-  }
-
-  @Delete(':id')
-  @Roles(...ESCRITURA)
-  baja(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: BajaServidorDto,
-    @Req() req: Request,
-  ) {
-    return this.servidoresService.baja(id, dto.motivo, actorId(req));
   }
 
   @Patch(':id/version-larga')

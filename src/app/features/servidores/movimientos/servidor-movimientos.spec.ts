@@ -17,6 +17,7 @@ import { CeldaPdf } from './celda-pdf';
 import {
   ServidorMovimientos,
   columnasVisibles,
+  ordenarPorFechaDesc,
   estadoPdf,
   estatusMovimiento,
   puedeVerPdf,
@@ -230,6 +231,20 @@ describe('ServidorMovimientos', () => {
     expect(encabezado('status')).toBe('Status');
   });
 
+  it('ordena por el valor correcto: tipo y fecha, oficios y PDF sin orden fijo por fecha desc', () => {
+    const c: any = crear().componentInstance;
+    const col = (id: string) => c.columnas.find((x: { colId: string }) => x.colId === id);
+    const f = (id: number, fechaDeclaracion: string) => ({ id, fechaDeclaracion }) as never;
+    const orden = ordenarPorFechaDesc([f(1, '2024-01-05'), f(3, '2026-03-01'), f(2, '2025-06-01')]);
+    expect(orden.map((m) => m.id)).toEqual([3, 2, 1]);
+    expect(col('envio').comparator(null, '2026-01-01')).toBeLessThan(0);
+    expect(col('estado').comparator('ENVÍO EN TIEMPO', 'OMISO')).toBeLessThan(0);
+    for (const id of ['movimiento', 'oficios', 'pdf']) expect(col(id).sortable).toBe(false);
+    for (const id of ['estado', 'estadoDeclaracion', 'envio', 'status']) {
+      expect(col(id).sortable).toBe(true);
+    }
+  });
+
   it('cambiar status abre el modal anidado y al guardar recarga y avisa a la lista', () => {
     const fixture = crear();
     const c: any = fixture.componentInstance;
@@ -365,9 +380,14 @@ describe('PDF de la declaración', () => {
     ) as HTMLButtonElement[];
     expect(botones.map((b) => b.disabled)).toEqual([false, false]);
     expect(botones.map((b) => b.title)).toEqual([
-      'PDF de la declaración',
-      'PDF de la declaración privada',
+      'Declaración pública (PDF)',
+      'Declaración privada (PDF)',
     ]);
+    expect(botones.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Declaración pública (PDF)',
+      'Declaración privada (PDF)',
+    ]);
+    expect(botones.map((b) => b.textContent?.trim())).toEqual(['Pública', 'Privada']);
   });
 
   it('cada botón pide el PDF público o privado de la fila y lo abre en otra pestaña', () => {
@@ -430,7 +450,7 @@ describe('PDF de la declaración', () => {
 
 describe('columnasVisibles', () => {
   it('muestra todas las columnas en anchos grandes', () => {
-    expect(columnasVisibles(1060)).toEqual([
+    expect(columnasVisibles(1110)).toEqual([
       'movimiento',
       'estado',
       'estadoDeclaracion',
@@ -442,9 +462,9 @@ describe('columnasVisibles', () => {
   });
 
   it('quita columnas secundarias conforme se angosta', () => {
-    expect(columnasVisibles(950)).not.toContain('estadoDeclaracion');
-    expect(columnasVisibles(950)).toContain('oficios');
-    expect(columnasVisibles(760)).not.toContain('oficios');
+    expect(columnasVisibles(1000)).not.toContain('estadoDeclaracion');
+    expect(columnasVisibles(1000)).toContain('oficios');
+    expect(columnasVisibles(810)).not.toContain('oficios');
     expect(columnasVisibles(600)).toEqual(['movimiento', 'estado', 'status']);
   });
 

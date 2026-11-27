@@ -461,24 +461,6 @@ export class ServidoresService {
     };
   }
 
-  async baja(id: number, motivo: string, actorId: number) {
-    const servidor = await this.buscarServidor(id);
-
-    const usuario = await this.userModel.findOne({
-      where: { servidorPublicoId: id },
-    });
-    if (usuario?.id === actorId) {
-      throw new BadRequestException('No puedes darte de baja a ti mismo');
-    }
-
-    await servidor.destroy();
-    // TODO Fase 5 (auditoría): guardar en la bitácora en lugar del log.
-    this.logger.log(
-      `Usuario ${actorId} dio de baja al servidor ${id}. Motivo: ${motivo}`,
-    );
-    return { mensaje: 'Servidor público dado de baja' };
-  }
-
   async cambiarVersionLarga(id: number, presenta: boolean, actorId: number) {
     const servidor = await this.buscarServidor(id);
 

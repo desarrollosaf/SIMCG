@@ -47,15 +47,6 @@ describe('ServidoresService', () => {
     req.flush({ total: 0, filas: [] });
   });
 
-  it('da de baja mandando el motivo en el cuerpo del DELETE', () => {
-    servicio.baja(5, 'RENUNCIA').subscribe();
-
-    const req = http.expectOne('/api/servidores/5');
-    expect(req.request.method).toBe('DELETE');
-    expect(req.request.body).toEqual({ motivo: 'RENUNCIA' });
-    req.flush({ mensaje: 'ok' });
-  });
-
   it('cambia obligado con su motivo', () => {
     servicio.cambiarObligado(9, false, 2).subscribe();
 

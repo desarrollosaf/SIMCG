@@ -28,6 +28,7 @@ export type NombreIcono =
   | 'edificio'
   | 'documento'
   | 'documentoCheck'
+  | 'candado'
   | 'grafica'
   | 'pastel'
   | 'tendencia'
@@ -123,6 +124,11 @@ const TRAZOS: Record<NombreIcono, readonly string[]> = {
     'M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7l-4-4Z',
     'M14 3v4h4',
     'm9.5 14 2 2 3.5-4',
+  ],
+  candado: [
+    'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z',
+    'M8 11V7a4 4 0 0 1 8 0v4',
+    'M12 15v2',
   ],
   grafica: ['M4 20V4', 'M4 20h16', 'M8 16v-4', 'M12 16V8', 'M16 16v-6'],
   pastel: ['M12 3v9h9', 'M20.5 15A9 9 0 1 1 9 3.5'],

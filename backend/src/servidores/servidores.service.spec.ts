@@ -633,27 +633,6 @@ describe('ServidoresService', () => {
     });
   });
 
-  describe('baja', () => {
-    it('hace soft delete del servidor', async () => {
-      const servidor = { id: 4, destroy: jest.fn() };
-      servidorModel.findByPk.mockResolvedValue(servidor);
-      userModel.findOne.mockResolvedValue({ id: 99 });
-
-      await service.baja(4, 'RENUNCIA', 1);
-
-      expect(servidor.destroy).toHaveBeenCalled();
-    });
-
-    it('no deja que un usuario dé de baja su propio servidor', async () => {
-      servidorModel.findByPk.mockResolvedValue({ id: 4, destroy: jest.fn() });
-      userModel.findOne.mockResolvedValue({ id: 1 });
-
-      await expect(service.baja(4, 'RENUNCIA', 1)).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-    });
-  });
-
   describe('cambiarVersionLarga', () => {
     it('rechaza activarla si el nivel no la permite', async () => {
       const servidor = { id: 4, nivelCargo: '12-1', update: jest.fn() };

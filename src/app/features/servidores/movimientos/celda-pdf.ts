@@ -31,23 +31,25 @@ export const TEXTO_SIN_PDF: Record<Exclude<EstadoPdf, 'disponible'>, string> = {
     @if (estado() === 'disponible') {
       <button
         type="button"
-        class="pdf"
-        title="PDF de la declaración"
-        aria-label="PDF de la declaración"
+        class="btn btn--primary pdf"
+        title="Declaración pública (PDF)"
+        aria-label="Declaración pública (PDF)"
         [disabled]="generando() !== null"
         (click)="abrir(false)"
       >
         <app-icono nombre="documento" />
+        <span>Pública</span>
       </button>
       <button
         type="button"
-        class="pdf"
-        title="PDF de la declaración privada"
-        aria-label="PDF de la declaración privada"
+        class="btn btn--outline pdf"
+        title="Declaración privada (PDF)"
+        aria-label="Declaración privada (PDF)"
         [disabled]="generando() !== null"
         (click)="abrir(true)"
       >
-        <app-icono nombre="documento" />
+        <app-icono nombre="candado" />
+        <span>Privada</span>
       </button>
     } @else {
       <span class="sin-pdf">{{ texto() }}</span>
@@ -58,27 +60,26 @@ export const TEXTO_SIN_PDF: Record<Exclude<EstadoPdf, 'disponible'>, string> = {
       display: flex;
       flex-direction: row;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.4rem;
       height: 100%;
       min-width: 0;
     }
 
+    /* Botones compactos: reutilizan .btn de styles.scss con menor altura. */
     .pdf {
-      display: inline-flex;
-      align-items: center;
-      padding: 0;
-      border: none;
-      background: none;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--accent-text);
-      cursor: pointer;
+      height: 26px;
+      padding: 0 9px;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      border-radius: 8px;
+    }
+
+    .pdf app-icono {
+      font-size: 0.9rem;
     }
 
     .pdf:disabled {
-      color: var(--muted);
       cursor: progress;
-      opacity: 0.7;
     }
 
     .sin-pdf {

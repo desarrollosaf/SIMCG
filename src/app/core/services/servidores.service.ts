@@ -135,10 +135,6 @@ export class ServidoresService {
     return this.http.put<ServidorDetalle>(`${this.base}/${id}`, datos);
   }
 
-  baja(id: number, motivo: string): Observable<{ mensaje: string }> {
-    return this.http.delete<{ mensaje: string }>(`${this.base}/${id}`, { body: { motivo } });
-  }
-
   versionLarga(id: number, presenta: boolean): Observable<{ presentaVersionLarga: boolean }> {
     return this.http.patch<{ presentaVersionLarga: boolean }>(`${this.base}/${id}/version-larga`, {
       presenta,

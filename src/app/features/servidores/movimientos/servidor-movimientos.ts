@@ -13,7 +13,11 @@ import {
 } from '../../../core/services/servidores.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AccionFila, columnaAcciones } from '../../../shared/acciones/acciones-celda';
-import { AG_GRID_LOCALE, simcgGridTheme } from '../../../shared/ag-grid/ag-grid-setup';
+import {
+  AG_GRID_COLUMNA_BASE,
+  AG_GRID_LOCALE,
+  simcgGridTheme,
+} from '../../../shared/ag-grid/ag-grid-setup';
 import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
 import { CeldaEstatus } from '../../../shared/ag-grid/celda-estatus';
 import { EstadoVisual } from '../../../shared/ag-grid/estado-celda';
@@ -29,6 +33,18 @@ import { CeldaPdf, EstadoPdf } from './celda-pdf';
 
 const SIN_OFICIO = 'NO HAY OFICIO';
 const SIN_ENVIO = 'SIN ENVÍO';
+
+/** Fechas ISO (yyyy-mm-dd): comparan bien como texto; sin fecha va como vacío. */
+export const compararFechas = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? '').localeCompare(b ?? '');
+
+/** Más reciente primero (orden fijo del histórico). */
+export const ordenarPorFechaDesc = (filas: Movimiento[]): Movimiento[] =>
+  [...filas].sort((a, b) => compararFechas(b.fechaDeclaracion, a.fechaDeclaracion) || b.id - a.id);
+
+/** Texto sin distinguir acentos ni mayúsculas, para ordenar alfabéticamente. */
+export const compararTexto = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? '').localeCompare(b ?? '', 'es', { sensitivity: 'base' });
 
 // Igual que el sistema viejo: solo estos roles ven los PDF de la declaración.
 const ROLES_PDF: readonly string[] = ['Administrador', 'Consulta'];
@@ -71,9 +87,9 @@ const COLUMNAS_RESPONSIVAS = [
 
 /** Columnas visibles según el ancho del grid (px): nunca hay scroll horizontal. */
 export function columnasVisibles(ancho: number): string[] {
-  if (ancho >= 1045) return [...COLUMNAS_RESPONSIVAS];
-  if (ancho >= 930) return ['movimiento', 'estado', 'oficios', 'envio', 'status', 'pdf'];
-  if (ancho >= 750) return ['movimiento', 'estado', 'envio', 'status', 'pdf'];
+  if (ancho >= 1100) return [...COLUMNAS_RESPONSIVAS];
+  if (ancho >= 990) return ['movimiento', 'estado', 'oficios', 'envio', 'status', 'pdf'];
+  if (ancho >= 800) return ['movimiento', 'estado', 'envio', 'status', 'pdf'];
   if (ancho >= 550) return ['movimiento', 'estado', 'status'];
   return ['movimiento', 'estado'];
 }
@@ -157,6 +173,8 @@ export class ServidorMovimientos {
       headerName: 'Tipo y fecha de movimiento',
       minWidth: 150,
       flex: 1.3,
+      // Junta dos datos (tipo y fecha): sin orden propio; la lista llega por fecha descendente.
+      sortable: false,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: {
         principal: (m: Movimiento) => m.tipo,
@@ -168,6 +186,9 @@ export class ServidorMovimientos {
       headerName: 'Estado',
       minWidth: 170,
       flex: 1.1,
+      sortable: true,
+      valueGetter: (p) => (p.data ? estatusMovimiento(p.data.estatus).texto : ''),
+      comparator: compararTexto,
       cellRenderer: CeldaEstatus,
       cellRendererParams: { estatus: (m: Movimiento) => estatusMovimiento(m.estatus) },
     },
@@ -176,6 +197,9 @@ export class ServidorMovimientos {
       headerName: 'Estado declaración',
       minWidth: 120,
       flex: 0.8,
+      sortable: true,
+      valueGetter: (p) => p.data?.estatusDeclaracion,
+      comparator: compararTexto,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: { principal: (m: Movimiento) => m.estatusDeclaracion },
     },
@@ -184,6 +208,8 @@ export class ServidorMovimientos {
       headerName: 'Oficio preventivo y de remisión',
       minWidth: 175,
       flex: 1.6,
+      // Dos oficios en una celda: ordenar no aporta nada.
+      sortable: false,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: {
         principal: (m: Movimiento) => `Preventivo: ${m.oficioPreventivo ?? SIN_OFICIO}`,
@@ -195,6 +221,9 @@ export class ServidorMovimientos {
       headerName: 'Envío',
       minWidth: 118,
       flex: 0.8,
+      sortable: true,
+      valueGetter: (p) => p.data?.fechaEnvio,
+      comparator: compararFechas,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: {
         principal: (m: Movimiento) => formatearFecha(m.fechaEnvio) || SIN_ENVIO,
@@ -205,14 +234,18 @@ export class ServidorMovimientos {
       headerName: 'Status',
       minWidth: 110,
       flex: 1.2,
+      sortable: true,
+      valueGetter: (p) => p.data?.estado,
+      comparator: compararTexto,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: { principal: (m: Movimiento) => m.estado },
     },
     {
       colId: 'pdf',
       headerName: 'PDF',
-      minWidth: 100,
-      flex: 0.8,
+      minWidth: 195,
+      flex: 1.3,
+      sortable: false,
       cellRenderer: CeldaPdf,
       cellRendererParams: {
         estado: (m: Movimiento) => estadoPdf(m, this.puedeVerPdf()),
@@ -232,7 +265,8 @@ export class ServidorMovimientos {
   }
 
   // Encabezados largos en dos líneas en lugar de ensanchar la columna.
-  protected readonly columnaBase: ColDef<Movimiento> = {
+  protected readonly columnaBase: ColDef = {
+    ...AG_GRID_COLUMNA_BASE,
     wrapText: true,
     autoHeight: true,
     wrapHeaderText: true,
@@ -321,7 +355,7 @@ export class ServidorMovimientos {
     this.servidoresService.movimientos(id).subscribe({
       next: (filas) => {
         if (id !== this.servidorId()) return;
-        this.movimientos.set(filas);
+        this.movimientos.set(ordenarPorFechaDesc(filas));
         this.cargando.set(false);
       },
       error: (err: unknown) => {

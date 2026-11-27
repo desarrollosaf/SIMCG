@@ -27,7 +27,6 @@ import { Icono } from '../../../shared/icono/icono';
 import { Paginador } from '../../../shared/paginador/paginador';
 import { abrirModalServidores } from '../servidores-navegacion';
 import { ServidoresRefresco } from '../servidores-refresco';
-import { BajaServidor } from './baja-servidor';
 import {
   adscripcion,
   estatusServidor,
@@ -61,7 +60,6 @@ const SIN_ORDEN_LOCAL = () => 0;
     EstadoError,
     Icono,
     Paginador,
-    BajaServidor,
     ListaTarjetas,
     FiltrosPopover,
   ],
@@ -86,7 +84,6 @@ export class ServidoresLista implements OnDestroy {
   protected readonly estado = signal<EstadoLista>(ESTADO_INICIAL);
   /** Texto del buscador; se aplica a la URL con espera. */
   protected readonly textoBusqueda = signal('');
-  protected readonly bajaFila = signal<ServidorFila | null>(null);
   protected readonly tamanosPagina = TAMANOS_PAGINA;
   protected readonly dependencias = signal<Dependencia[]>([]);
   /** Menos de 768 px: tarjetas en lugar de tabla. */
@@ -127,7 +124,7 @@ export class ServidoresLista implements OnDestroy {
   protected readonly detalleTarjeta = adscripcion;
   protected readonly estatusTarjeta = estatusServidor;
 
-  // Un servidor dado de baja ya no se puede consultar ni editar (el borrado es lógico).
+  // Un servidor con estatus baja (datos existentes) ya no se puede consultar ni editar.
   private readonly noEsBaja = (fila: ServidorFila) => fila.estatus !== 'baja';
 
   protected readonly acciones: AccionFila<ServidorFila>[] = [
@@ -142,13 +139,6 @@ export class ServidoresLista implements OnDestroy {
       icono: 'editar',
       visible: (fila) => this.noEsBaja(fila) && this.puedeEditar(),
       ejecutar: (fila) => this.editar(fila),
-    },
-    {
-      etiqueta: 'Dar de baja',
-      icono: 'basura',
-      peligro: true,
-      visible: (fila) => this.noEsBaja(fila) && this.puedeEditar(),
-      ejecutar: (fila) => this.bajaFila.set(fila),
     },
   ];
   protected readonly columnas: ColDef<ServidorFila>[] = this.definirColumnas(
@@ -257,11 +247,6 @@ export class ServidoresLista implements OnDestroy {
     });
   }
 
-  alDarDeBaja(): void {
-    this.bajaFila.set(null);
-    this.cargar();
-  }
-
   cargar(): void {
     const id = ++this.peticion;
     const consulta = this.estado();
@@ -285,7 +270,7 @@ export class ServidoresLista implements OnDestroy {
           this.total.set(pagina.total);
           this.cargando.set(false);
           this.yaCargo.set(true);
-          // La página quedó fuera de rango (p. ej. tras una baja): se va a la última.
+          // La página quedó fuera de rango (p. ej. tras un filtro): se va a la última.
           if (pagina.filas.length === 0 && pagina.total > 0 && consulta.pagina > 0) {
             this.navegar({ pagina: this.paginas() - 1 });
           }

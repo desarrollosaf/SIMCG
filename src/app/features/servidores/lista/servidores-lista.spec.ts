@@ -13,7 +13,6 @@ import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
 import { Icono } from '../../../shared/icono/icono';
 import { Paginador } from '../../../shared/paginador/paginador';
 import { ServidoresRefresco } from '../servidores-refresco';
-import { BajaServidor } from './baja-servidor';
 import { ServidoresLista } from './servidores-lista';
 import { aQueryParams, filtrosActivos, leerEstado } from './servidores-url';
 
@@ -147,7 +146,6 @@ describe('ServidoresLista', () => {
           EstadoError,
           Icono,
           Paginador,
-          BajaServidor,
           ListaTarjetas,
           FiltrosPopover,
         ],
@@ -405,14 +403,13 @@ describe('ServidoresLista', () => {
       expect(c.alTeclearCelda).toBeUndefined();
     });
 
-    it('el menú ofrece Ver, Editar y Dar de baja (peligro al final) según rol y estatus', () => {
+    it('el menú ofrece Ver y Editar según rol y estatus', () => {
       const visibles = (c: any, estatus: string) =>
         c.acciones
           .filter((a: any) => a.visible?.(fila(estatus)) ?? true)
           .map((a: any) => a.etiqueta);
       const admin: any = crear().componentInstance;
-      expect(visibles(admin, 'obligado')).toEqual(['Ver movimientos', 'Editar', 'Dar de baja']);
-      expect(admin.acciones.at(-1).peligro).toBe(true);
+      expect(visibles(admin, 'obligado')).toEqual(['Ver movimientos', 'Editar']);
       expect(visibles(admin, 'baja')).toEqual([]);
 
       TestBed.resetTestingModule();

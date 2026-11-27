@@ -154,8 +154,4 @@
   </div>
 </section>
 
-@if (bajaFila(); as fila) {
-  <app-baja-servidor [servidor]="fila" (cerrar)="bajaFila.set(null)" (completada)="alDarDeBaja()" />
-}
-
 <router-outlet />
