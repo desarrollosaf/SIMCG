@@ -1,0 +1,25 @@
+<div class="grafica">
+  <div class="grafica__acciones">
+    <app-menu-acciones
+      variante="barra"
+      etiqueta="Exportar gráfica"
+      textoBoton="Exportar"
+      iconoBoton="descargar"
+      [acciones]="acciones"
+    />
+  </div>
+  <div class="grafica__marco" [style.height.px]="altura()">
+    <div
+      #lienzo
+      class="grafica__lienzo"
+      role="img"
+      [attr.aria-label]="etiqueta()"
+      [class.grafica__lienzo--oculto]="!lista()"
+    ></div>
+    @if (conError()) {
+      <p class="grafica__error" role="alert">No se pudo cargar la gráfica.</p>
+    } @else if (!lista()) {
+      <div class="grafica__skeleton" aria-busy="true" aria-label="Cargando la gráfica"></div>
+    }
+  </div>
+</div>

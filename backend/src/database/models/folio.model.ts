@@ -1,5 +1,9 @@
 import { Table, Column, Model, DataType } from 'sequelize-typescript';
 
+// Catálogo tipo_oficio.
+export const TIPO_OFICIO_PREVENTIVO = 2;
+export const TIPO_OFICIO_OMISO = 3;
+
 @Table({
   tableName: 'folios',
   underscored: true,

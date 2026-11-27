@@ -78,7 +78,8 @@ export const routes: Routes = [
         path: 'estadisticas',
         canActivate: [roleGuard('estadisticas')],
         data: { titulo: 'Estadísticas por tipo' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/estadisticas/estadisticas').then((m) => m.EstadisticasPagina),
       },
       {
         path: 'reportes/omisos',

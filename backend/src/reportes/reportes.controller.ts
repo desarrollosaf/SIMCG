@@ -20,6 +20,7 @@ import {
 import { respuestaExcel, respuestaPdf } from '../documentos/respuestas';
 import { ROLES_SIMCG } from '../roles/roles.constants';
 import {
+  EstadisticasDto,
   OficioOmisoDto,
   OficioPreventivoDto,
   RangoFechasDto,
@@ -31,6 +32,7 @@ import {
   TODOS_LOS_MOVIMIENTOS,
   ReporteCorreoDto,
 } from './dto/reportes.dto';
+import { EstadisticasService } from './estadisticas.service';
 import { OficiosService } from './oficios.service';
 import { ReportesService } from './reportes.service';
 import { SituacionServidorService } from './situacion-servidor.service';
@@ -48,7 +50,13 @@ export class ReportesController {
     private readonly reportes: ReportesService,
     private readonly oficios: OficiosService,
     private readonly situacionServidor: SituacionServidorService,
+    private readonly estadisticas: EstadisticasService,
   ) {}
+
+  @Get('estadisticas')
+  estadisticasPorRango(@Query() query: EstadisticasDto) {
+    return this.estadisticas.generar(query.fecha_inicio, query.fecha_fin);
+  }
 
   @Get('omisos')
   omisos(@Query() query: RangoFechasDto) {

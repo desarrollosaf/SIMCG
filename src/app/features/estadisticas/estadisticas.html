@@ -1,0 +1,169 @@
+<section class="reportes-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Estadísticas"
+      subtitulo="Gráficas de servidores públicos y oficios por rango de fechas"
+    >
+      @if (datos(); as d) {
+        <div barra-acciones class="chips" aria-label="Totales de las gráficas">
+          <span class="chip-total">Obligados: {{ d.totalObligados }}</span>
+          <span class="chip-total">No obligados: {{ d.noObligados.total }}</span>
+        </div>
+      }
+    </app-barra-acciones>
+
+    <form class="filtros" (submit)="$event.preventDefault(); generar()" novalidate>
+      <div class="campo">
+        <label for="est-inicio">Fecha de inicio *</label>
+        <input
+          id="est-inicio"
+          type="date"
+          required
+          [value]="fechaInicio()"
+          (input)="alCambiar('fechaInicio', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="est-fin">Fecha de término *</label>
+        <input
+          id="est-fin"
+          type="date"
+          required
+          [value]="fechaFin()"
+          (input)="alCambiar('fechaFin', $event)"
+        />
+      </div>
+      <div class="filtros__acciones">
+        <button type="submit" class="btn btn--primary" [disabled]="cargando()">
+          <app-icono nombre="grafica" />
+          {{ cargando() ? 'Generando…' : 'Generar' }}
+        </button>
+      </div>
+    </form>
+
+    @if (!datos() && !cargando() && !conError()) {
+      <p class="ayuda">
+        Selecciona un rango de fechas y da clic en «Generar» para ver las gráficas de servidores
+        públicos por tipo de movimiento y de oficios preventivos y por omisión. Después podrás
+        exportar el reporte en Excel.
+      </p>
+    }
+  </div>
+
+  @if (cargando()) {
+    <div class="card" aria-live="polite">
+      <p class="cargando">Generando Gráficas</p>
+      <div class="grafica-skeleton" aria-busy="true" aria-label="Generando Gráficas"></div>
+    </div>
+  } @else if (conError()) {
+    <div class="card">
+      <app-estado-error
+        titulo="No se pudieron generar las gráficas"
+        mensaje="Revisa tu conexión e intenta de nuevo."
+        (reintentar)="generar()"
+      />
+    </div>
+  } @else if (datos()) {
+    @if (opcionesMovimientos(); as opciones) {
+      @if (tablaMovimientos(); as tabla) {
+        <div class="card">
+          <header class="encabezado-grafica">
+            <h3>{{ tituloMovimientos }}</h3>
+            <p>{{ subtituloMovimientos() }}</p>
+          </header>
+          <app-grafica
+            [opciones]="opciones"
+            [tabla]="tabla"
+            [altura]="400"
+            nombre="servidores-por-tipo-de-movimiento"
+            [etiqueta]="tituloMovimientos + '. ' + subtituloMovimientos()"
+          />
+        </div>
+      }
+    }
+
+    @if (opcionesOficios(); as opciones) {
+      @if (tablaOficios(); as tabla) {
+        <div class="card">
+          <header class="encabezado-grafica">
+            <h3>{{ tituloOficios }}</h3>
+            <p>{{ subtituloOficios }}</p>
+          </header>
+          <app-grafica
+            [opciones]="opciones"
+            [tabla]="tabla"
+            [altura]="260"
+            nombre="oficios-preventivos-y-omisos"
+            [etiqueta]="tituloOficios"
+          />
+        </div>
+      }
+    }
+
+    <div class="card">
+      <header class="encabezado-grafica">
+        <h3>Exportar reporte en Excel</h3>
+        @if (datos(); as d) {
+          <p>
+            Declaraciones del {{ formatearFecha(d.fechaInicio) }} al
+            {{ formatearFecha(d.fechaFin) }}
+          </p>
+        }
+      </header>
+      <form
+        class="filtros filtros--excel"
+        (submit)="$event.preventDefault(); generarExcel()"
+        novalidate
+      >
+        <div class="campo campo--ancho">
+          <label for="est-dependencia">Seleccionar dependencia *</label>
+          <select
+            id="est-dependencia"
+            required
+            [value]="dependencia()"
+            (change)="alCambiar('dependencia', $event)"
+          >
+            <option value="" disabled [selected]="!dependencia()">Selecciona una opción</option>
+            <option [value]="todas">TODAS LAS DEPENDENCIAS</option>
+            @for (d of dependencias(); track d.id) {
+              <option [value]="d.id">{{ d.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div class="campo">
+          <label for="est-movimiento">Seleccionar movimiento *</label>
+          <select
+            id="est-movimiento"
+            required
+            [value]="tipoMovimiento()"
+            (change)="alCambiar('tipoMovimiento', $event)"
+          >
+            <option value="" disabled [selected]="!tipoMovimiento()">Selecciona una opción</option>
+            @for (t of tiposMovimiento(); track t.id) {
+              <option [value]="t.id">{{ t.valor }}</option>
+            }
+          </select>
+        </div>
+        <div class="campo">
+          <label for="est-enviados">Enviados *</label>
+          <select
+            id="est-enviados"
+            required
+            [value]="enviados()"
+            (change)="alCambiar('enviados', $event)"
+          >
+            <option value="" disabled [selected]="!enviados()">Selecciona una opción</option>
+            <option value="1">Enviados</option>
+            <option value="0">No Enviados</option>
+          </select>
+        </div>
+        <div class="filtros__acciones">
+          <button type="submit" class="btn btn--primary" [disabled]="exportando()">
+            <app-icono nombre="descargar" />
+            {{ exportando() ? 'Generando…' : 'Generar Excel' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</section>

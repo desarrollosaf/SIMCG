@@ -124,6 +124,20 @@ const NoAnteriorA = (otro: string, opciones?: ValidationOptions) =>
     opciones,
   );
 
+/** Rango de fechas de las estadísticas: la de término no puede ser anterior a la de inicio. */
+export class EstadisticasDto {
+  @Recortar()
+  @FechaReal({ message: 'La fecha de inicio no es válida' })
+  fecha_inicio!: string;
+
+  @Recortar()
+  @FechaReal({ message: 'La fecha de término no es válida' })
+  @NoAnteriorA('fecha_inicio', {
+    message: 'La fecha de término no puede ser anterior a la de inicio',
+  })
+  fecha_fin!: string;
+}
+
 export class ReporteNoObligadosDto {
   @Recortar()
   @Matches(/^(TODAS|[1-9]\d*)$/, {

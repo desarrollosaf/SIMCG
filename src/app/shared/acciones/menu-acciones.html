@@ -9,9 +9,9 @@
     (click)="$event.stopPropagation()"
     (dblclick)="$event.stopPropagation()"
   >
-    <app-icono nombre="mas" />
+    <app-icono [nombre]="iconoBoton()" />
     @if (variante() === 'barra') {
-      <span>Más</span>
+      <span>{{ textoBoton() }}</span>
     }
   </button>
 }

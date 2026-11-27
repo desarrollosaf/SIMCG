@@ -78,6 +78,29 @@ export interface ReporteDependencias {
   totalSinEnvio: number;
 }
 
+/** Declaraciones del rango que presentaron (con fecha de envío) y que no. */
+export interface ConteoEnvio {
+  presentaron: number;
+  noPresentaron: number;
+  total: number;
+}
+
+export interface ConteoMovimiento extends ConteoEnvio {
+  /** 1 inicial, 2 inicial (reingreso), 3 modificación, 4 conclusión. */
+  tipoMovimientoId: number;
+}
+
+/** Datos de las gráficas de «Estadísticas». */
+export interface Estadisticas {
+  fechaInicio: string;
+  fechaFin: string;
+  movimientos: ConteoMovimiento[];
+  /** Suma de los cuatro movimientos de servidores obligados. */
+  totalObligados: number;
+  noObligados: ConteoEnvio;
+  oficios: { preventivo: number; omiso: number };
+}
+
 export interface OficioOmisoSolicitud {
   declaracionId: number;
   folio: string;
@@ -149,6 +172,12 @@ export class ReportesService {
       .set('fecha_fin', datos.fechaFin)
       .set('movimiento', String(datos.movimiento));
     return this.http.get<ReporteDependencias>(`${this.base}/dependencias`, { params });
+  }
+
+  /** Conteos de servidores por movimiento y de oficios en un rango de fechas. */
+  estadisticas(fechaInicio: string, fechaFin: string): Observable<Estadisticas> {
+    const params = new HttpParams().set('fecha_inicio', fechaInicio).set('fecha_fin', fechaFin);
+    return this.http.get<Estadisticas>(`${this.base}/estadisticas`, { params });
   }
 
   /** Servidores vigentes para elegir a quién generar el PDF individual. */

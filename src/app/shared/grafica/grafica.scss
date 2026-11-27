@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+.grafica {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  &__acciones {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  &__marco {
+    position: relative;
+    width: 100%;
+    min-height: 200px;
+  }
+
+  &__lienzo {
+    width: 100%;
+    height: 100%;
+
+    &--oculto {
+      visibility: hidden;
+    }
+  }
+
+  &__skeleton {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: linear-gradient(
+      90deg,
+      var(--surface-2) 0%,
+      var(--skeleton-shine) 50%,
+      var(--surface-2) 100%
+    );
+    background-size: 200% 100%;
+    animation: grafica-brillo 1.4s linear infinite;
+  }
+
+  &__error {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    color: var(--brand-danger);
+    font-size: 0.9rem;
+  }
+}
+
+@keyframes grafica-brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grafica__skeleton {
+    animation: none;
+  }
+}

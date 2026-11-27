@@ -26,6 +26,15 @@ describe('ReportesService', () => {
     req.flush([]);
   });
 
+  it('consulta las estadísticas por rango de fechas', () => {
+    servicio.estadisticas('2025-01-01', '2025-12-31').subscribe();
+    const req = http.expectOne((r) => r.url === '/api/reportes/estadisticas');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('fecha_inicio')).toBe('2025-01-01');
+    expect(req.request.params.get('fecha_fin')).toBe('2025-12-31');
+    req.flush({});
+  });
+
   it('consulta preventivos sin filtros', () => {
     servicio.preventivos().subscribe();
     const req = http.expectOne('/api/reportes/preventivos');

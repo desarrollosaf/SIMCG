@@ -34,6 +34,10 @@ export class MenuAcciones<T = unknown> {
   readonly etiqueta = input('Más acciones');
   /** 'celda' = botón de icono; 'barra' = botón con texto «Más». */
   readonly variante = input<'celda' | 'barra'>('celda');
+  /** Texto del botón en la variante 'barra'. */
+  readonly textoBoton = input('Más');
+  /** Icono del botón (por defecto, los tres puntos). */
+  readonly iconoBoton = input<NombreIcono>('mas');
 
   /** Acciones ofrecidas; las peligrosas siempre al final. */
   protected readonly visibles = computed(() => {

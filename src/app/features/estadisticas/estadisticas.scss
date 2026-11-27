@@ -1,0 +1,112 @@
+@use '../reportes/reportes';
+
+:host {
+  display: block;
+}
+
+.reportes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+
+  .campo {
+    flex: 1 1 180px;
+    max-width: 260px;
+
+    &--ancho {
+      flex-basis: 280px;
+      max-width: 360px;
+    }
+  }
+
+  &__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  // El último bloque de una tarjeta no necesita separación inferior.
+  &--excel {
+    margin-bottom: 0;
+  }
+}
+
+.ayuda {
+  margin: 0 0 0.5rem;
+  color: var(--brand-muted);
+  font-size: 0.9rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.encabezado-grafica {
+  margin-bottom: 0.75rem;
+
+  h3 {
+    margin: 0 0 0.15rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--brand-ink);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--brand-muted);
+  }
+}
+
+.cargando {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+.grafica-skeleton {
+  height: 260px;
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    var(--skeleton-shine) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: brillo 1.4s linear infinite;
+}
+
+@keyframes brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grafica-skeleton {
+    animation: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .filtros .campo,
+  .filtros .campo--ancho {
+    max-width: none;
+  }
+}
