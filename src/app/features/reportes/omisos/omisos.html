@@ -108,6 +108,7 @@
               [suppressMovableColumns]="true"
               [suppressDragLeaveHidesColumns]="true"
               [suppressMultiSort]="true"
+              (gridReady)="alIniciarGrid($event)"
               (sortChanged)="alOrdenar($event)"
             />
           }

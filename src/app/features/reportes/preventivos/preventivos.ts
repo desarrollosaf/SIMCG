@@ -1,8 +1,8 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
-import { ColDef, SortChangedEvent } from 'ag-grid-community';
+import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
 import { map } from 'rxjs';
 import { FilaReporte, ReportesService } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -21,16 +21,20 @@ import { Icono } from '../../../shared/icono/icono';
 import { Paginador } from '../../../shared/paginador/paginador';
 import { OficioPreventivoModal } from '../modales/oficio-preventivo-modal';
 import { ReporteCorreosModal } from '../modales/reporte-correos-modal';
-import { columnasReporte, ordenDeGrid } from '../reportes-columnas';
+import {
+  CONSULTA_MEDIA,
+  ajustarColumnasMedias,
+  columnasReporte,
+  ordenDeGrid,
+} from '../reportes-columnas';
 import {
   Orden,
   TAMANOS_PAGINA_REPORTE,
-  envioFila,
+  detalleTarjetaReporte,
   estatusVisual,
   filtrarFilas,
   nombreFila,
   ordenarFilas,
-  textoFila,
 } from '../reportes-presentacion';
 
 const CONSULTA_MOVIL = '(max-width: 767.98px)';
@@ -58,6 +62,7 @@ export class ReportesPreventivos {
   private readonly toast = inject(ToastService);
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly breakpoints = inject(BreakpointObserver);
+  private api: GridApi<FilaReporte> | null = null;
 
   protected readonly filas = signal<FilaReporte[]>([]);
   protected readonly cargando = signal(true);
@@ -74,6 +79,10 @@ export class ReportesPreventivos {
   protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
   protected readonly esMovil = toSignal(
     this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+  protected readonly esMedio = toSignal(
+    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
     { initialValue: false },
   );
 
@@ -94,9 +103,8 @@ export class ReportesPreventivos {
   // Tarjetas móviles: las mismas filas que el grid.
   protected readonly idTarjeta = (f: FilaReporte) => f.id;
   protected readonly tituloTarjeta = (f: FilaReporte) => nombreFila(f, true);
-  protected readonly subtituloTarjeta = (f: FilaReporte) => textoFila(f.curp, true);
-  protected readonly detalleTarjeta = (f: FilaReporte) =>
-    [textoFila(f.dependencia, true), f.tipoMovimiento, envioFila(f)].filter(Boolean).join(' · ');
+  protected readonly subtituloTarjeta = (f: FilaReporte) => (f.curp ?? '').toUpperCase();
+  protected readonly detalleTarjeta = (f: FilaReporte) => detalleTarjetaReporte(f, true);
   protected readonly estatusTarjeta = estatusVisual;
 
   protected readonly acciones: AccionFila<FilaReporte>[] = [
@@ -117,9 +125,9 @@ export class ReportesPreventivos {
     ...columnasReporte(true),
     {
       colId: 'oficio',
-      headerName: 'OFICIO PREVENTIVO',
-      minWidth: 170,
-      flex: 1,
+      headerName: 'Oficio preventivo',
+      width: 140,
+      minWidth: 120,
       sortable: false,
       cellRenderer: BotonIconoCelda,
       cellRendererParams: {
@@ -130,9 +138,9 @@ export class ReportesPreventivos {
     },
     {
       colId: 'correo',
-      headerName: 'ENVIO CORREO',
-      minWidth: 160,
-      flex: 1,
+      headerName: 'Envío de correo',
+      width: 140,
+      minWidth: 120,
       sortable: false,
       cellRenderer: BotonIconoCelda,
       cellRendererParams: {
@@ -145,6 +153,8 @@ export class ReportesPreventivos {
   ];
 
   constructor() {
+    // Entre 768 y 1100 px se ocultan las columnas secundarias para evitar scroll horizontal.
+    effect(() => ajustarColumnasMedias(this.api, this.esMedio()));
     this.cargar();
   }
 
@@ -163,6 +173,11 @@ export class ReportesPreventivos {
         this.toast.errorHttp(err, 'No se pudo consultar el reporte.');
       },
     });
+  }
+
+  protected alIniciarGrid(evento: GridReadyEvent<FilaReporte>): void {
+    this.api = evento.api;
+    ajustarColumnasMedias(this.api, this.esMedio());
   }
 
   protected alOrdenar(evento: SortChangedEvent<FilaReporte>): void {
@@ -196,9 +211,10 @@ export class ReportesPreventivos {
 
     this.marcarEnvio(fila.id, true);
     this.reportes.enviarCorreoPreventivo(fila.id).subscribe({
-      next: () => {
+      next: (r) => {
         this.marcarEnvio(fila.id, false);
-        this.toast.success('Correo enviado con éxito.');
+        if (r?.simulado) this.toast.info('Modo desarrollo: no se envió el correo.');
+        else this.toast.success('Correo enviado con éxito.');
       },
       error: (err: unknown) => {
         this.marcarEnvio(fila.id, false);

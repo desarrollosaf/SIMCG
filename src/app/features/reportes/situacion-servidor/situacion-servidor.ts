@@ -15,8 +15,6 @@ import {
 import { inicialesDe } from '../../../shared/ag-grid/avatar-iniciales';
 import { BotonIconoCelda } from '../../../shared/ag-grid/boton-icono-celda';
 import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
-import { CeldaEstatus } from '../../../shared/ag-grid/celda-estatus';
-import { EstadoVisual } from '../../../shared/ag-grid/estado-celda';
 import { ListaTarjetas } from '../../../shared/ag-grid/lista-tarjetas';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
@@ -27,7 +25,9 @@ import { TAMANOS_PAGINA_REPORTE } from '../reportes-presentacion';
 
 const CONSULTA_MOVIL = '(max-width: 767.98px)';
 
-export type ClaveOrdenServidor = 'nombre' | 'curp';
+const SIN_REGISTRO = 'Sin registro';
+
+export type ClaveOrdenServidor = 'nombre';
 
 export interface OrdenServidor {
   clave: ClaveOrdenServidor;
@@ -62,10 +62,8 @@ export function ordenarServidores(
 ): ServidorSituacion[] {
   if (!orden) return filas;
   const signo = orden.direccion === 'asc' ? 1 : -1;
-  const valor = (s: ServidorSituacion) =>
-    orden.clave === 'curp' ? (s.curp ?? '') : nombreServidor(s);
   return filas
-    .map((fila) => ({ fila, v: valor(fila) }))
+    .map((fila) => ({ fila, v: nombreServidor(fila) }))
     .sort((a, b) => signo * colador.compare(a.v, b.v))
     .map((x) => x.fila);
 }
@@ -133,7 +131,7 @@ export class ReportesSituacionServidor {
   protected readonly tituloTarjeta = (s: ServidorSituacion) => nombreServidor(s);
   protected readonly subtituloTarjeta = (s: ServidorSituacion) => s.curp;
   protected readonly detalleTarjeta = (s: ServidorSituacion) =>
-    [s.dependencia, s.direccion ?? 'SIN REGISTRO'].filter(Boolean).join(' · ');
+    [s.dependencia, s.direccion ?? SIN_REGISTRO].filter(Boolean).join(' · ');
   protected readonly inicialesTarjeta = (s: ServidorSituacion) =>
     inicialesDe(s.nombre, s.primerApellido);
 
@@ -141,57 +139,40 @@ export class ReportesSituacionServidor {
     { etiqueta: 'Generar PDF', icono: 'documento', ejecutar: (s) => this.abrirPdf(s) },
   ];
 
-  private readonly sinRegistro = (s: ServidorSituacion): EstadoVisual | null =>
-    s.direccion ? null : { texto: 'SIN REGISTRO', tono: 'neutro' };
-
   protected readonly columnas: ColDef<ServidorSituacion>[] = [
     {
       colId: 'nombre',
-      headerName: 'NOMBRE',
+      headerName: 'Servidor público',
       minWidth: 200,
-      flex: 1.6,
+      flex: 2,
       sortable: true,
       sort: 'asc',
       comparator: SIN_ORDEN_LOCAL,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: {
         avatar: true,
-        principal: (s: ServidorSituacion) => nombreServidor(s),
         iniciales: this.inicialesTarjeta,
+        monoSecundario: true,
+        principal: (s: ServidorSituacion) => nombreServidor(s),
+        secundario: (s: ServidorSituacion) => s.curp,
       },
     },
     {
-      colId: 'curp',
-      headerName: 'CURP',
-      minWidth: 170,
-      flex: 1.1,
-      sortable: true,
-      comparator: SIN_ORDEN_LOCAL,
-      valueGetter: (p) => p.data?.curp ?? '',
-    },
-    {
       colId: 'dependencia',
-      headerName: 'DEPENDENCIA',
-      minWidth: 200,
-      flex: 1.6,
-      valueGetter: (p) => p.data?.dependencia ?? '',
-    },
-    {
-      colId: 'direccion',
-      headerName: 'DIRECCIÓN',
-      minWidth: 200,
-      flex: 1.6,
-      valueGetter: (p) => p.data?.direccion ?? '',
-      cellRendererSelector: (p) =>
-        p.data?.direccion
-          ? undefined
-          : { component: CeldaEstatus, params: { estatus: this.sinRegistro } },
+      headerName: 'Dependencia / dirección',
+      minWidth: 220,
+      flex: 2.4,
+      cellRenderer: CeldaDosNiveles,
+      cellRendererParams: {
+        principal: (s: ServidorSituacion) => s.dependencia,
+        secundario: (s: ServidorSituacion) => s.direccion ?? SIN_REGISTRO,
+      },
     },
     {
       colId: 'pdf',
-      headerName: 'ARCHIVO PDF',
-      minWidth: 150,
-      flex: 0.9,
+      headerName: 'PDF',
+      width: 110,
+      minWidth: 100,
       cellRenderer: BotonIconoCelda,
       cellRendererParams: {
         etiqueta: 'Generar PDF',

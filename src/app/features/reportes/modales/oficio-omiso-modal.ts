@@ -56,7 +56,9 @@ export class OficioOmisoModal implements OnInit {
     this.consultarFolio();
   }
 
-  protected invalido(campo: 'folio' | 'folioDadp' | 'fechaOficio' | 'fechaPadron' | 'soporte'): boolean {
+  protected invalido(
+    campo: 'folio' | 'folioDadp' | 'fechaOficio' | 'fechaPadron' | 'soporte',
+  ): boolean {
     const c = this.form.controls[campo];
     return c.invalid && (c.touched || this.intentado());
   }

@@ -82,18 +82,15 @@ describe('ReportesFiscal', () => {
     expect(c.filas().length).toBe(1);
   });
 
-  it('las columnas son las del sistema anterior, en orden', () => {
+  it('las columnas siguen la estructura del padrón, con el documento al final', () => {
     const c = crear();
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
-      'NOMBRE',
-      'CURP',
-      'CARGO',
-      'DEPENDENCIA',
-      'T. DE MOVIMIENTO',
-      'F. DE MOVIMIENTO',
-      'ENVÍO',
-      'ESTADO DEL SP',
-      'DOCUMENTO FISCAL',
+      'Servidor público',
+      'Dependencia / cargo',
+      'Tipo y fecha de movimiento',
+      'Envío',
+      'Estado',
+      'Documento fiscal',
     ]);
   });
 

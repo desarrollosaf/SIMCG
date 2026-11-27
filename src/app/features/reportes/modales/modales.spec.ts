@@ -182,7 +182,9 @@ describe('modales de reportes', () => {
         of(
           new HttpResponse({
             body: blob,
-            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="correo.xlsx"' }),
+            headers: new HttpHeaders({
+              'Content-Disposition': 'attachment; filename="correo.xlsx"',
+            }),
           }),
         ),
       );
@@ -194,8 +196,8 @@ describe('modales de reportes', () => {
       c.generar();
       expect(servicio.excelCorreos).toHaveBeenCalledWith('PREVENTIVO', '2026-11-01', '2026-11-30');
       expect(descargar).toHaveBeenCalledTimes(1);
-    expect(descargar.mock.contexts[0]).toBeInstanceOf(HTMLAnchorElement);
-    expect((descargar.mock.contexts[0] as HTMLAnchorElement).download).toBe('correo.xlsx');
+      expect(descargar.mock.contexts[0]).toBeInstanceOf(HTMLAnchorElement);
+      expect((descargar.mock.contexts[0] as HTMLAnchorElement).download).toBe('correo.xlsx');
       expect(cerrado).toHaveBeenCalled();
     });
   });

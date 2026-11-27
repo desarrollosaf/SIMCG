@@ -67,15 +67,12 @@ describe('ReportesAclaraciones', () => {
     expect(c.filas().length).toBe(1);
   });
 
-  it('las columnas son las del sistema anterior, en orden', () => {
+  it('las columnas siguen la estructura del padrón', () => {
     const c = crear();
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
-      'NOMBRE',
-      'CARGO',
-      'CURP',
-      'DEPENDENCIA',
-      'DIRECCIÓN',
-      'TIPO DE MOVIMIENTO',
+      'Servidor público',
+      'Dependencia / cargo',
+      'Tipo de movimiento',
       'PDF',
     ]);
   });

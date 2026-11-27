@@ -20,6 +20,7 @@ import {
   AG_GRID_LOCALE,
   simcgGridTheme,
 } from '../../../shared/ag-grid/ag-grid-setup';
+import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
 import { CeldaEstatus } from '../../../shared/ag-grid/celda-estatus';
 import { ChipEstatus } from '../../../shared/ag-grid/chip-estatus';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
@@ -83,23 +84,26 @@ export class ReportesDependencias {
   protected readonly columnas: ColDef<FilaDependencia>[] = [
     {
       colId: 'dependencia',
-      headerName: 'DEPENDENCIA',
-      field: 'dependencia',
-      minWidth: 220,
-      flex: 2,
+      headerName: 'Dependencia / movimiento',
+      minWidth: 240,
+      flex: 2.4,
+      cellRenderer: CeldaDosNiveles,
+      cellRendererParams: {
+        principal: (f: FilaDependencia) => f.dependencia,
+        secundario: (f: FilaDependencia) => f.movimiento,
+      },
     },
-    { colId: 'total', headerName: 'TOTAL SP', field: 'total', minWidth: 100, flex: 0.7 },
     {
-      colId: 'fechaInicio',
-      headerName: 'FECHA INICIO',
-      field: 'fechaInicio',
-      minWidth: 120,
-      flex: 0.9,
+      colId: 'periodo',
+      headerName: 'Periodo',
+      minWidth: 190,
+      flex: 1.3,
+      valueGetter: (p) => (p.data ? `${p.data.fechaInicio} a ${p.data.fechaFin}` : ''),
     },
-    { colId: 'fechaFin', headerName: 'FECHA FIN', field: 'fechaFin', minWidth: 120, flex: 0.9 },
+    { colId: 'total', headerName: 'Total de servidores', field: 'total', minWidth: 110, flex: 0.8 },
     {
       colId: 'enviado',
-      headerName: 'ENVIADO',
+      headerName: 'Enviadas',
       field: 'enviado',
       minWidth: 110,
       flex: 0.8,
@@ -110,7 +114,7 @@ export class ReportesDependencias {
     },
     {
       colId: 'sinEnvio',
-      headerName: 'SIN ENVÍO',
+      headerName: 'Sin envío',
       field: 'sinEnvio',
       minWidth: 110,
       flex: 0.8,
@@ -118,13 +122,6 @@ export class ReportesDependencias {
       cellRendererParams: {
         estatus: (f: FilaDependencia) => ({ texto: String(f.sinEnvio), tono: 'error' }),
       },
-    },
-    {
-      colId: 'movimiento',
-      headerName: 'MOVIMIENTO',
-      field: 'movimiento',
-      minWidth: 160,
-      flex: 1.2,
     },
   ];
 

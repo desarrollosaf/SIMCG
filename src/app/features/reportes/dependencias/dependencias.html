@@ -103,8 +103,8 @@
                   {{ f.movimiento }} · {{ f.fechaInicio }} a {{ f.fechaFin }}
                 </span>
                 <div class="tarjeta__cifras">
-                  <span class="tarjeta__total">Total SP: {{ f.total }}</span>
-                  <app-chip-estatus [texto]="'Enviado: ' + f.enviado" tono="ok" />
+                  <span class="tarjeta__total">Total de servidores: {{ f.total }}</span>
+                  <app-chip-estatus [texto]="'Enviadas: ' + f.enviado" tono="ok" />
                   <app-chip-estatus [texto]="'Sin envío: ' + f.sinEnvio" tono="error" />
                 </div>
               </li>
@@ -119,7 +119,7 @@
             [rowData]="filas()"
             [columnDefs]="columnas"
             [getRowId]="obtenerIdFila"
-            [rowHeight]="50"
+            [rowHeight]="56"
             [domLayout]="'autoHeight'"
             [enableCellTextSelection]="true"
             [ensureDomOrder]="true"

@@ -143,20 +143,18 @@ describe('ReportesDependencias', () => {
     expect(c.resultado()).not.toBeNull();
   });
 
-  it('las columnas van en el orden del sistema anterior', () => {
+  it('las columnas siguen la estructura de dos niveles', () => {
     const c = crear();
     expect(c.columnas.map((col: { headerName: string }) => col.headerName)).toEqual([
-      'DEPENDENCIA',
-      'TOTAL SP',
-      'FECHA INICIO',
-      'FECHA FIN',
-      'ENVIADO',
-      'SIN ENVÍO',
-      'MOVIMIENTO',
+      'Dependencia / movimiento',
+      'Periodo',
+      'Total de servidores',
+      'Enviadas',
+      'Sin envío',
     ]);
     const fila = resultado().filas[0];
-    const enviado = c.columnas[4].cellRendererParams.estatus(fila);
-    const sinEnvio = c.columnas[5].cellRendererParams.estatus(fila);
+    const enviado = c.columnas[3].cellRendererParams.estatus(fila);
+    const sinEnvio = c.columnas[4].cellRendererParams.estatus(fila);
     expect(enviado).toEqual({ texto: '3', tono: 'ok' });
     expect(sinEnvio).toEqual({ texto: '2', tono: 'error' });
   });

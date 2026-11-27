@@ -77,29 +77,26 @@ describe('ReportesSituacionServidor', () => {
     expect(c.pagina()).toBe(0);
   });
 
-  it('las columnas son las del sistema anterior; solo NOMBRE y CURP ordenan', () => {
+  it('las columnas son de dos niveles y solo «Servidor público» ordena', () => {
     const c = crear();
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
-      'NOMBRE',
-      'CURP',
-      'DEPENDENCIA',
-      'DIRECCIÓN',
-      'ARCHIVO PDF',
+      'Servidor público',
+      'Dependencia / dirección',
+      'PDF',
     ]);
     expect(
       c.columnas
         .filter((x: { sortable?: boolean }) => x.sortable)
         .map((x: { colId: string }) => x.colId),
-    ).toEqual(['nombre', 'curp']);
+    ).toEqual(['nombre']);
   });
 
-  it('DIRECCIÓN sin dato usa el chip SIN REGISTRO', () => {
+  it('la dirección sin dato se muestra como «Sin registro»', () => {
     const c = crear();
-    const dir = c.columnas.find((x: { colId: string }) => x.colId === 'direccion');
-    expect(dir.cellRendererSelector({ data: servidor(1) })).toBeUndefined();
-    const sel = dir.cellRendererSelector({ data: servidor(1, { direccion: null }) });
-    expect(sel.params.estatus(servidor(1, { direccion: null })).texto).toBe('SIN REGISTRO');
-    expect(sel.params.estatus(servidor(1))).toBeNull();
+    const dep = c.columnas.find((x: { colId: string }) => x.colId === 'dependencia');
+    const sec = dep.cellRendererParams.secundario;
+    expect(sec(servidor(1, { direccion: null }))).toBe('Sin registro');
+    expect(sec(servidor(1))).toBe(servidor(1).direccion);
   });
 
   it('abrir el PDF de un servidor muestra el modal con ese servidor', () => {
@@ -109,9 +106,9 @@ describe('ReportesSituacionServidor', () => {
     expect(c.servidorPdf()).toBe(s);
   });
 
-  it('en tarjetas móviles la dirección vacía dice SIN REGISTRO', () => {
+  it('en tarjetas móviles la dirección vacía dice Sin registro', () => {
     const c = crear();
-    expect(c.detalleTarjeta(servidor(1, { direccion: null }))).toContain('SIN REGISTRO');
+    expect(c.detalleTarjeta(servidor(1, { direccion: null }))).toContain('Sin registro');
   });
 });
 
@@ -127,13 +124,13 @@ describe('filtrarServidores / ordenarServidores', () => {
     expect(filtrarServidores(lista, '  ')).toBe(lista);
   });
 
-  it('ordena por nombre o por CURP', () => {
+  it('ordena por nombre', () => {
     expect(
       ordenarServidores(lista, { clave: 'nombre', direccion: 'asc' }).map((s) => s.id),
     ).toEqual([2, 1]);
-    expect(ordenarServidores(lista, { clave: 'curp', direccion: 'desc' }).map((s) => s.id)).toEqual(
-      [1, 2],
-    );
+    expect(
+      ordenarServidores(lista, { clave: 'nombre', direccion: 'desc' }).map((s) => s.id),
+    ).toEqual([1, 2]);
     expect(ordenarServidores(lista, null)).toBe(lista);
   });
 });

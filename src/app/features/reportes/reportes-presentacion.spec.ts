@@ -1,7 +1,9 @@
 import { FilaReporte } from '../../core/services/reportes.service';
 import {
   adscripcionSecundaria,
+  detalleTarjetaReporte,
   envioFila,
+  movimientoFila,
   estatusVisual,
   filtrarFilas,
   nombreFila,
@@ -35,13 +37,24 @@ describe('reportes-presentacion', () => {
   });
 
   it('dirección y departamento debajo de la dependencia', () => {
-    expect(adscripcionSecundaria(fila())).toBe('Dirección de Apoyo · Departamento X');
-    expect(adscripcionSecundaria(fila({ departamento: '' }), true)).toBe('DIRECCIÓN DE APOYO');
+    expect(adscripcionSecundaria(fila())).toBe(
+      'Jefa de Unidad · Dirección de Apoyo · Departamento X',
+    );
+    expect(adscripcionSecundaria(fila({ departamento: '' }), true)).toBe(
+      'JEFA DE UNIDAD · DIRECCIÓN DE APOYO',
+    );
   });
 
-  it('columna ENVÍO: «ENVIADA EL: …» o «SIN ENVIO»', () => {
-    expect(envioFila(fila())).toBe('SIN ENVIO');
-    expect(envioFila(fila({ fechaEnvio: '2026-03-05' }))).toBe('ENVIADA EL: 2026-03-05');
+  it('columna Envío: «Enviada el …» o «Sin envío»', () => {
+    expect(envioFila(fila())).toBe('Sin envío');
+    expect(envioFila(fila({ fechaEnvio: '2026-03-05' }))).toBe('Enviada el 5 mar 2026');
+  });
+
+  it('tipo y fecha de movimiento, y detalle de las tarjetas', () => {
+    expect(movimientoFila(fila())).toBe('INGRESO · 15 ene 2026');
+    expect(detalleTarjetaReporte(fila())).toBe(
+      'Secretaría General · Jefa de Unidad · INGRESO · 15 ene 2026 · Sin envío',
+    );
   });
 
   it('etiqueta de color por estatus', () => {
@@ -66,6 +79,8 @@ describe('reportes-presentacion', () => {
     expect(filtrarFilas(filas, 'en tiempo').map((f) => f.id)).toEqual([2]);
     expect(filtrarFilas(filas, 'secretaria general').length).toBe(2);
     expect(filtrarFilas(filas, 'zzz')).toEqual([]);
+    expect(filtrarFilas(filas, 'sin envio 15 ene 2026').length).toBe(2);
+    expect(filtrarFilas([fila({ fechaEnvio: '2026-03-05' })], 'enviada el 5 mar').length).toBe(1);
   });
 
   it('ordena por columna sin alterar el arreglo original', () => {

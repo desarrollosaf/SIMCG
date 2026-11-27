@@ -28,8 +28,7 @@ const CONSULTA_MOVIL = '(max-width: 767.98px)';
 
 export const SIN_REGISTRO = 'SIN REGISTRO';
 
-export type ClaveOrdenAclaracion =
-  'nombre' | 'cargo' | 'curp' | 'dependencia' | 'direccion' | 'tipoMovimiento';
+export type ClaveOrdenAclaracion = 'nombre' | 'tipoMovimiento';
 
 export interface OrdenAclaracion {
   clave: ClaveOrdenAclaracion;
@@ -55,14 +54,6 @@ function valorOrden(f: FilaAclaracion, clave: ClaveOrdenAclaracion): string {
   switch (clave) {
     case 'nombre':
       return nombreAclaracion(f);
-    case 'cargo':
-      return mayusculas(f.cargo);
-    case 'curp':
-      return mayusculas(f.curp);
-    case 'dependencia':
-      return mayusculas(f.dependencia);
-    case 'direccion':
-      return direccionAclaracion(f);
     case 'tipoMovimiento':
       return mayusculas(f.tipoMovimiento);
   }
@@ -186,48 +177,35 @@ export class ReportesAclaraciones {
   protected readonly columnas: ColDef<FilaAclaracion>[] = [
     ordenable({
       colId: 'nombre',
-      headerName: 'NOMBRE',
+      headerName: 'Servidor público',
       minWidth: 200,
-      flex: 1.6,
+      flex: 2,
       sort: 'asc',
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: {
         avatar: true,
-        principal: nombreAclaracion,
         iniciales: this.inicialesTarjeta,
+        monoSecundario: true,
+        principal: nombreAclaracion,
+        secundario: (f: FilaAclaracion) => mayusculas(f.curp),
       },
     }),
-    ordenable({
-      colId: 'cargo',
-      headerName: 'CARGO',
-      minWidth: 150,
-      flex: 1.3,
-      valueGetter: (p) => mayusculas(p.data?.cargo),
-    }),
-    ordenable({
-      colId: 'curp',
-      headerName: 'CURP',
-      minWidth: 170,
-      flex: 1.2,
-      valueGetter: (p) => mayusculas(p.data?.curp),
-    }),
-    ordenable({
+    {
       colId: 'dependencia',
-      headerName: 'DEPENDENCIA',
+      headerName: 'Dependencia / cargo',
       minWidth: 200,
-      flex: 1.6,
-      valueGetter: (p) => mayusculas(p.data?.dependencia),
-    }),
-    ordenable({
-      colId: 'direccion',
-      headerName: 'DIRECCIÓN',
-      minWidth: 170,
-      flex: 1.4,
-      valueGetter: (p) => (p.data ? direccionAclaracion(p.data) : ''),
-    }),
+      flex: 2.4,
+      sortable: false,
+      cellRenderer: CeldaDosNiveles,
+      cellRendererParams: {
+        principal: (f: FilaAclaracion) => mayusculas(f.dependencia),
+        secundario: (f: FilaAclaracion) =>
+          [mayusculas(f.cargo), direccionAclaracion(f)].filter(Boolean).join(' · '),
+      },
+    },
     ordenable({
       colId: 'tipoMovimiento',
-      headerName: 'TIPO DE MOVIMIENTO',
+      headerName: 'Tipo de movimiento',
       minWidth: 150,
       flex: 1.1,
       valueGetter: (p) => mayusculas(p.data?.tipoMovimiento),
@@ -235,8 +213,8 @@ export class ReportesAclaraciones {
     {
       colId: 'pdf',
       headerName: 'PDF',
-      minWidth: 130,
-      flex: 0.8,
+      width: 110,
+      minWidth: 100,
       sortable: false,
       cellRenderer: BotonIconoCelda,
       cellRendererParams: {

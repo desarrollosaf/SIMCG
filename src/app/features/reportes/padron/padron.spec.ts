@@ -94,34 +94,33 @@ describe('ReportesPadron', () => {
     expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([1]);
   });
 
-  it('arranca ordenado por nombre y ordena CARGO y DEPENDENCIA por su propio valor', () => {
+  it('arranca ordenado por nombre y ordena por estado', () => {
     servicio.padron.mockReturnValue(
       of([
-        fila(1, { nombre: 'Ana', cargo: 'Zeta', dependencia: 'Alfa' }),
-        fila(2, { nombre: 'Beto', cargo: 'Alfa', dependencia: 'Zeta' }),
+        fila(1, { nombre: 'Ana', estatus: 'OMISO' }),
+        fila(2, { nombre: 'Beto', estatus: 'EN TIEMPO' }),
       ]),
     );
     const c = crear();
     expect(c.orden()).toEqual({ clave: 'nombre', direccion: 'asc' });
     expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([1, 2]);
-    c.orden.set({ clave: 'cargo', direccion: 'asc' });
-    expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([2, 1]);
-    c.orden.set({ clave: 'dependencia', direccion: 'desc' });
+    c.orden.set({ clave: 'estatus', direccion: 'asc' });
     expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([2, 1]);
   });
 
-  it('las columnas son las del sistema anterior, en orden y todas ordenables', () => {
+  it('las columnas siguen la estructura del padrón y solo ordenan nombre, envío y estado', () => {
     const c = crear();
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
-      'NOMBRE',
-      'CURP',
-      'CARGO',
-      'DEPENDENCIA',
-      'T. DE MOVIMIENTO',
-      'F. DE MOVIMIENTO',
-      'ENVÍO',
-      'ESTADO DEL SP',
+      'Servidor público',
+      'Dependencia / cargo',
+      'Tipo y fecha de movimiento',
+      'Envío',
+      'Estado',
     ]);
-    expect(c.columnas.every((x: { sortable?: boolean }) => x.sortable)).toBe(true);
+    expect(
+      c.columnas
+        .filter((x: { sortable?: boolean }) => x.sortable)
+        .map((x: { colId: string }) => x.colId),
+    ).toEqual(['nombre', 'envio', 'estatus']);
   });
 });

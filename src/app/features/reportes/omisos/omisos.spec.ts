@@ -124,7 +124,11 @@ describe('ReportesOmisos', () => {
 
   it('filtra, ordena y pagina en el navegador', () => {
     servicio.omisos.mockReturnValue(
-      of(Array.from({ length: 25 }, (_, i) => fila(i + 1, { nombre: `N${String(i).padStart(2, '0')}` }))),
+      of(
+        Array.from({ length: 25 }, (_, i) =>
+          fila(i + 1, { nombre: `N${String(i).padStart(2, '0')}` }),
+        ),
+      ),
     );
     const c = crear();
     c.fechaInicio.set('2026-01-01');
@@ -148,18 +152,15 @@ describe('ReportesOmisos', () => {
     expect(c.oficioFila()).toBe(f);
   });
 
-  it('las columnas son las del sistema anterior, en orden', () => {
+  it('las columnas siguen la estructura del padrón', () => {
     const c = crear();
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
-      'NOMBRE',
-      'CURP',
-      'CARGO',
-      'DEPENDENCIA',
-      'T. DE MOVIMIENTO',
-      'F. DE MOVIMIENTO',
-      'ENVÍO',
-      'ESTADO DEL SP',
-      'OFICIO DE REMISIÓN (OMISO)',
+      'Servidor público',
+      'Dependencia / cargo',
+      'Tipo y fecha de movimiento',
+      'Envío',
+      'Estado',
+      'Oficio de remisión',
     ]);
   });
 });

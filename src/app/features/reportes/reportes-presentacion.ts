@@ -1,17 +1,10 @@
 import { FilaReporte } from '../../core/services/reportes.service';
 import { EstadoVisual } from '../../shared/ag-grid/estado-celda';
+import { formatearFecha } from '../../shared/utils/fecha';
 
 export const TAMANOS_PAGINA_REPORTE = [10, 20, 50, 100];
 
-export type ClaveOrden =
-  | 'nombre'
-  | 'curp'
-  | 'cargo'
-  | 'dependencia'
-  | 'tipoMovimiento'
-  | 'fechaDeclaracion'
-  | 'envio'
-  | 'estatus';
+export type ClaveOrden = 'nombre' | 'envio' | 'estatus';
 
 export interface Orden {
   clave: ClaveOrden;
@@ -31,15 +24,33 @@ export function textoFila(valor: string | null | undefined, mayusculas = false):
   return mayusculas ? texto.toUpperCase() : texto;
 }
 
-/** Dirección y departamento, que van debajo de la dependencia en gris. */
+/** Debajo de la dependencia: cargo, dirección y departamento (lo que haya). */
 export function adscripcionSecundaria(f: FilaReporte, mayusculas = false): string {
-  const texto = [f.direccion, f.departamento].filter((p) => !!p).join(' · ');
+  const texto = [f.cargo, f.direccion, f.departamento].filter((p) => !!p).join(' · ');
   return mayusculas ? texto.toUpperCase() : texto;
 }
 
-/** Columna ENVÍO: «ENVIADA EL: aaaa-mm-dd» o «SIN ENVIO». */
+/** Tipo de movimiento y su fecha: «Inicial · 12 mar 2026». */
+export function movimientoFila(f: FilaReporte): string {
+  return [f.tipoMovimiento, formatearFecha(f.fechaDeclaracion)].filter(Boolean).join(' · ');
+}
+
+/** Columna «Envío»: «Enviada el 29 nov 2021» o «Sin envío». */
 export function envioFila(f: FilaReporte): string {
-  return f.fechaEnvio ? `ENVIADA EL: ${f.fechaEnvio ?? ''}` : 'SIN ENVIO';
+  const fecha = formatearFecha(f.fechaEnvio);
+  return f.fechaEnvio ? `Enviada el ${fecha || f.fechaEnvio}` : 'Sin envío';
+}
+
+/** Detalle de las tarjetas móviles: dependencia, cargo, movimiento y envío. */
+export function detalleTarjetaReporte(f: FilaReporte, mayusculas = false): string {
+  return [
+    textoFila(f.dependencia, mayusculas),
+    textoFila(f.cargo, mayusculas),
+    movimientoFila(f),
+    envioFila(f),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Etiqueta de color del estado del servidor público. */
@@ -72,9 +83,10 @@ export function filtrarFilas<T extends FilaReporte>(filas: T[], texto: string): 
           f.dependencia,
           f.direccion,
           f.departamento,
-          f.tipoMovimiento,
+          movimientoFila(f),
           f.fechaDeclaracion,
           envioFila(f),
+          f.fechaEnvio,
           f.estatus,
         ].join(' '),
       );
@@ -88,16 +100,6 @@ function valorOrden(f: FilaReporte, clave: ClaveOrden): string {
   switch (clave) {
     case 'nombre':
       return nombreFila(f);
-    case 'curp':
-      return f.curp ?? '';
-    case 'cargo':
-      return f.cargo;
-    case 'dependencia':
-      return f.dependencia;
-    case 'tipoMovimiento':
-      return f.tipoMovimiento;
-    case 'fechaDeclaracion':
-      return f.fechaDeclaracion;
     case 'envio':
       return f.fechaEnvio ?? '';
     case 'estatus':

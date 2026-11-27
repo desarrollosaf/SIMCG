@@ -284,8 +284,11 @@ export class ReportesService {
       .pipe(leerErrorDeBlob());
   }
 
-  enviarCorreoPreventivo(declaracionId: number): Observable<{ ok: boolean }> {
-    return this.http.post<{ ok: boolean }>(`${this.base}/preventivos/${declaracionId}/correo`, {});
+  enviarCorreoPreventivo(declaracionId: number): Observable<{ ok: boolean; simulado?: boolean }> {
+    return this.http.post<{ ok: boolean; simulado?: boolean }>(
+      `${this.base}/preventivos/${declaracionId}/correo`,
+      {},
+    );
   }
 
   excelCorreos(

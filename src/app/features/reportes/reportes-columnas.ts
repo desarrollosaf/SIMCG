@@ -1,7 +1,9 @@
-import { ColDef, SortChangedEvent } from 'ag-grid-community';
+import { ColDef, GridApi, SortChangedEvent } from 'ag-grid-community';
 import { FilaReporte } from '../../core/services/reportes.service';
+import { inicialesDe } from '../../shared/ag-grid/avatar-iniciales';
 import { CeldaDosNiveles } from '../../shared/ag-grid/celda-dos-niveles';
 import { CeldaEstatus } from '../../shared/ag-grid/celda-estatus';
+import { formatearFecha } from '../../shared/utils/fecha';
 import {
   ClaveOrden,
   Orden,
@@ -21,70 +23,82 @@ const ordenable = (col: ColDef<FilaReporte>): ColDef<FilaReporte> => ({
   comparator: SIN_ORDEN_LOCAL,
 });
 
+/** Entre 768 y 1100 px se ocultan las columnas secundarias para evitar scroll horizontal. */
+export const CONSULTA_MEDIA = '(max-width: 1100px)';
+
+/** Columnas que se ocultan en pantallas medias (el tipo y la fecha del movimiento). */
+export const COLUMNAS_SECUNDARIAS = ['fechaDeclaracion'];
+
+/** Muestra u oculta las columnas secundarias según el ancho de la pantalla. */
+export function ajustarColumnasMedias(api: GridApi | null | undefined, medio: boolean): void {
+  api?.setColumnsVisible(COLUMNAS_SECUNDARIAS, !medio);
+}
+
+/** Avatar de iniciales de la fila (nombre + primer apellido). */
+export const inicialesFila = (f: FilaReporte): string => inicialesDe(f.nombre, f.primerApellido);
+
 /**
- * Las ocho primeras columnas de los reportes de omisos y preventivos (NOMBRE … ESTADO DEL SP).
- * Preventivos muestra los textos en mayúsculas; omisos tal como están guardados.
+ * Columnas comunes de omisos, preventivos, padrón y comprobante fiscal, con la misma estructura
+ * que la lista del Padrón de servidores: Servidor público, Dependencia / cargo, Tipo y fecha de
+ * movimiento, Envío y Estado. Preventivos muestra los textos en mayúsculas.
  */
-export function columnasReporte(mayusculas: boolean): ColDef<FilaReporte>[] {
+export function columnasReporte(
+  mayusculas: boolean,
+  nombreAscendente = false,
+): ColDef<FilaReporte>[] {
   return [
     ordenable({
       colId: 'nombre',
-      headerName: 'NOMBRE',
+      headerName: 'Servidor público',
       minWidth: 170,
-      flex: 1.6,
-      valueGetter: (p) => (p.data ? nombreFila(p.data, mayusculas) : ''),
+      flex: 2,
+      ...(nombreAscendente ? { sort: 'asc' as const } : {}),
+      cellRenderer: CeldaDosNiveles,
+      cellRendererParams: {
+        avatar: true,
+        iniciales: inicialesFila,
+        monoSecundario: true,
+        principal: (f: FilaReporte) => nombreFila(f, mayusculas),
+        secundario: (f: FilaReporte) => textoFila(f.curp, mayusculas),
+      },
     }),
-    ordenable({
-      colId: 'curp',
-      headerName: 'CURP',
-      minWidth: 170,
-      flex: 1.2,
-      valueGetter: (p) => textoFila(p.data?.curp, mayusculas),
-    }),
-    ordenable({
-      colId: 'cargo',
-      headerName: 'CARGO',
-      minWidth: 150,
-      flex: 1.3,
-      valueGetter: (p) => textoFila(p.data?.cargo, mayusculas),
-    }),
-    ordenable({
+    // Las columnas que juntan dos datos no ordenan: los dos datos entrarían en conflicto.
+    {
       colId: 'dependencia',
-      headerName: 'DEPENDENCIA',
-      minWidth: 200,
-      flex: 1.8,
+      headerName: 'Dependencia / cargo',
+      minWidth: 180,
+      flex: 2.2,
+      sortable: false,
       cellRenderer: CeldaDosNiveles,
       cellRendererParams: {
         principal: (f: FilaReporte) => textoFila(f.dependencia, mayusculas),
         secundario: (f: FilaReporte) => adscripcionSecundaria(f, mayusculas),
       },
-    }),
-    ordenable({
-      colId: 'tipoMovimiento',
-      headerName: 'T. DE MOVIMIENTO',
-      minWidth: 140,
-      flex: 1,
-      valueGetter: (p) => p.data?.tipoMovimiento ?? '',
-    }),
-    ordenable({
+    },
+    {
       colId: 'fechaDeclaracion',
-      headerName: 'F. DE MOVIMIENTO',
-      minWidth: 130,
-      flex: 0.9,
-      valueGetter: (p) => p.data?.fechaDeclaracion ?? '',
-    }),
+      headerName: 'Tipo y fecha de movimiento',
+      minWidth: 140,
+      flex: 1.2,
+      sortable: false,
+      cellRenderer: CeldaDosNiveles,
+      cellRendererParams: {
+        principal: (f: FilaReporte) => f.tipoMovimiento,
+        secundario: (f: FilaReporte) => formatearFecha(f.fechaDeclaracion),
+      },
+    },
     ordenable({
       colId: 'envio',
-      headerName: 'ENVÍO',
-      minWidth: 160,
+      headerName: 'Envío',
+      minWidth: 130,
       flex: 1.1,
       valueGetter: (p) => (p.data ? envioFila(p.data) : ''),
     }),
     ordenable({
       colId: 'estatus',
-      headerName: 'ESTADO DEL SP',
-      minWidth: 170,
-      flex: 1.1,
+      headerName: 'Estado',
+      minWidth: 120,
+      flex: 1,
       cellRenderer: CeldaEstatus,
       cellRendererParams: { estatus: estatusVisual },
     }),

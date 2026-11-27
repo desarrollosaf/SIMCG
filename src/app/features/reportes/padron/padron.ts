@@ -1,8 +1,8 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
-import { ColDef, SortChangedEvent } from 'ag-grid-community';
+import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
 import { map } from 'rxjs';
 import { FilaReporte, ReportesService } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -11,18 +11,22 @@ import {
   AG_GRID_LOCALE,
   simcgGridTheme,
 } from '../../../shared/ag-grid/ag-grid-setup';
-import { inicialesDe } from '../../../shared/ag-grid/avatar-iniciales';
-import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
 import { ListaTarjetas } from '../../../shared/ag-grid/lista-tarjetas';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
 import { Icono } from '../../../shared/icono/icono';
 import { Paginador } from '../../../shared/paginador/paginador';
-import { columnasReporte, ordenDeGrid } from '../reportes-columnas';
+import {
+  CONSULTA_MEDIA,
+  ajustarColumnasMedias,
+  columnasReporte,
+  inicialesFila,
+  ordenDeGrid,
+} from '../reportes-columnas';
 import {
   Orden,
   TAMANOS_PAGINA_REPORTE,
-  envioFila,
+  detalleTarjetaReporte,
   estatusVisual,
   filtrarFilas,
   nombreFila,
@@ -55,6 +59,7 @@ export class ReportesPadron {
   private readonly reportes = inject(ReportesService);
   private readonly toast = inject(ToastService);
   private readonly breakpoints = inject(BreakpointObserver);
+  private api: GridApi<FilaReporte> | null = null;
 
   protected readonly filas = signal<FilaReporte[]>([]);
   protected readonly cargando = signal(true);
@@ -68,6 +73,10 @@ export class ReportesPadron {
   protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
   protected readonly esMovil = toSignal(
     this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+  protected readonly esMedio = toSignal(
+    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
     { initialValue: false },
   );
 
@@ -89,29 +98,16 @@ export class ReportesPadron {
   protected readonly idTarjeta = (f: FilaReporte) => f.id;
   protected readonly tituloTarjeta = (f: FilaReporte) => nombreFila(f);
   protected readonly subtituloTarjeta = (f: FilaReporte) => f.curp;
-  protected readonly detalleTarjeta = (f: FilaReporte) =>
-    [f.dependencia, f.tipoMovimiento, envioFila(f)].filter(Boolean).join(' · ');
+  protected readonly detalleTarjeta = (f: FilaReporte) => detalleTarjetaReporte(f, false);
   protected readonly estatusTarjeta = estatusVisual;
-  protected readonly inicialesTarjeta = (f: FilaReporte) => inicialesDe(f.nombre, f.primerApellido);
+  protected readonly inicialesTarjeta = inicialesFila;
 
-  // NOMBRE con avatar de iniciales y ordenado ascendente de inicio, como el viejo.
-  protected readonly columnas: ColDef<FilaReporte>[] = columnasReporte(false).map((col) =>
-    col.colId === 'nombre'
-      ? {
-          ...col,
-          sort: 'asc' as const,
-          valueGetter: undefined,
-          cellRenderer: CeldaDosNiveles,
-          cellRendererParams: {
-            avatar: true,
-            principal: (f: FilaReporte) => nombreFila(f),
-            iniciales: this.inicialesTarjeta,
-          },
-        }
-      : col,
-  );
+  // Ordenado por nombre ascendente de inicio, como el viejo.
+  protected readonly columnas: ColDef<FilaReporte>[] = columnasReporte(false, true);
 
   constructor() {
+    // Entre 768 y 1100 px se ocultan las columnas secundarias para evitar scroll horizontal.
+    effect(() => ajustarColumnasMedias(this.api, this.esMedio()));
     this.cargar();
   }
 
@@ -130,6 +126,11 @@ export class ReportesPadron {
         this.toast.errorHttp(err, 'No se pudo consultar el padrón.');
       },
     });
+  }
+
+  protected alIniciarGrid(evento: GridReadyEvent<FilaReporte>): void {
+    this.api = evento.api;
+    ajustarColumnasMedias(this.api, this.esMedio());
   }
 
   protected alOrdenar(evento: SortChangedEvent<FilaReporte>): void {

@@ -80,7 +80,12 @@
   </form>
 
   <div modal-pie>
-    <button type="submit" form="form-oficio-omiso" class="btn btn--primary" [disabled]="guardando()">
+    <button
+      type="submit"
+      form="form-oficio-omiso"
+      class="btn btn--primary"
+      [disabled]="guardando()"
+    >
       @if (guardando()) {
         <span class="spinner" aria-hidden="true"></span>
         <span>Generando…</span>

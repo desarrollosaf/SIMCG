@@ -25,7 +25,7 @@ const fila = (id: number): FilaReporte => ({
 
 describe('ReportesPreventivos', () => {
   const servicio = { preventivos: vi.fn(), enviarCorreoPreventivo: vi.fn() };
-  const toast = { success: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
+  const toast = { success: vi.fn(), info: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
   const confirmacion = { confirmar: vi.fn() };
 
   const crear = (): any => {
@@ -62,19 +62,16 @@ describe('ReportesPreventivos', () => {
     expect(toast.errorHttp).toHaveBeenCalledWith(error, expect.any(String));
   });
 
-  it('las columnas son las del sistema anterior, en orden', () => {
+  it('las columnas siguen la estructura del padrón', () => {
     const c = crear();
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
-      'NOMBRE',
-      'CURP',
-      'CARGO',
-      'DEPENDENCIA',
-      'T. DE MOVIMIENTO',
-      'F. DE MOVIMIENTO',
-      'ENVÍO',
-      'ESTADO DEL SP',
-      'OFICIO PREVENTIVO',
-      'ENVIO CORREO',
+      'Servidor público',
+      'Dependencia / cargo',
+      'Tipo y fecha de movimiento',
+      'Envío',
+      'Estado',
+      'Oficio preventivo',
+      'Envío de correo',
     ]);
   });
 
@@ -86,6 +83,14 @@ describe('ReportesPreventivos', () => {
     expect(servicio.enviarCorreoPreventivo).toHaveBeenCalledWith(1);
     expect(toast.success).toHaveBeenCalledWith('Correo enviado con éxito.');
     expect(c.enviando().size).toBe(0);
+  });
+
+  it('con envíos apagados avisa «Modo desarrollo: no se envió»', async () => {
+    servicio.enviarCorreoPreventivo.mockReturnValue(of({ ok: true, simulado: true }));
+    const c = crear();
+    await c.enviarCorreo(fila(1));
+    expect(toast.info).toHaveBeenCalledWith('Modo desarrollo: no se envió el correo.');
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('si se cancela la confirmación no envía nada', async () => {

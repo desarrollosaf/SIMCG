@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { AgGridAngular } from 'ag-grid-angular';
@@ -13,9 +13,7 @@ import {
   AG_GRID_LOCALE,
   simcgGridTheme,
 } from '../../../shared/ag-grid/ag-grid-setup';
-import { inicialesDe } from '../../../shared/ag-grid/avatar-iniciales';
 import { BotonIconoCelda } from '../../../shared/ag-grid/boton-icono-celda';
-import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
 import { ListaTarjetas } from '../../../shared/ag-grid/lista-tarjetas';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
@@ -26,11 +24,17 @@ import {
   descargarBlob,
   nombreDeContentDisposition,
 } from '../../../shared/utils/descarga';
-import { columnasReporte, ordenDeGrid } from '../reportes-columnas';
+import {
+  CONSULTA_MEDIA,
+  ajustarColumnasMedias,
+  columnasReporte,
+  inicialesFila,
+  ordenDeGrid,
+} from '../reportes-columnas';
 import {
   Orden,
   TAMANOS_PAGINA_REPORTE,
-  envioFila,
+  detalleTarjetaReporte,
   estatusVisual,
   filtrarFilas,
   nombreFila,
@@ -39,7 +43,7 @@ import {
 
 const CONSULTA_MOVIL = '(max-width: 767.98px)';
 
-/** Texto de la columna DOCUMENTO FISCAL cuando la declaración no tiene documento. */
+/** Texto de la columna «Documento fiscal» cuando la declaración no tiene documento. */
 export const SIN_DOCUMENTO = '—';
 
 interface TextosFiscal {
@@ -103,6 +107,10 @@ export class ReportesFiscal {
   protected readonly pagina = signal(0);
   protected readonly limite = signal(TAMANOS_PAGINA_REPORTE[0]);
   protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
+  protected readonly esMedio = toSignal(
+    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
   protected readonly esMovil = toSignal(
     this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
     { initialValue: false },
@@ -127,10 +135,9 @@ export class ReportesFiscal {
   protected readonly idTarjeta = (f: FilaFiscal) => f.id;
   protected readonly tituloTarjeta = (f: FilaFiscal) => nombreFila(f);
   protected readonly subtituloTarjeta = (f: FilaFiscal) => f.curp;
-  protected readonly detalleTarjeta = (f: FilaFiscal) =>
-    [f.dependencia, f.tipoMovimiento, envioFila(f)].filter(Boolean).join(' · ');
+  protected readonly detalleTarjeta = (f: FilaFiscal) => detalleTarjetaReporte(f);
   protected readonly estatusTarjeta = estatusVisual;
-  protected readonly inicialesTarjeta = (f: FilaFiscal) => inicialesDe(f.nombre, f.primerApellido);
+  protected readonly inicialesTarjeta = inicialesFila;
   protected readonly accionesTarjeta: AccionFila<FilaFiscal>[] = [
     {
       etiqueta: 'Ver documento',
@@ -140,28 +147,14 @@ export class ReportesFiscal {
     },
   ];
 
-  // NOMBRE con avatar y orden ascendente de inicio; al final, la columna del documento.
+  // Ordenado por nombre ascendente de inicio; al final, la columna del documento.
   protected readonly columnas: ColDef<FilaFiscal>[] = [
-    ...columnasReporte(false).map((col) =>
-      col.colId === 'nombre'
-        ? {
-            ...col,
-            sort: 'asc' as const,
-            valueGetter: undefined,
-            cellRenderer: CeldaDosNiveles,
-            cellRendererParams: {
-              avatar: true,
-              principal: (f: FilaFiscal) => nombreFila(f),
-              iniciales: this.inicialesTarjeta,
-            },
-          }
-        : col,
-    ),
+    ...columnasReporte(false, true),
     {
       colId: 'documento',
-      headerName: 'DOCUMENTO FISCAL',
-      minWidth: 170,
-      flex: 1,
+      headerName: 'Documento fiscal',
+      width: 140,
+      minWidth: 120,
       sortable: false,
       valueGetter: () => SIN_DOCUMENTO,
       cellRendererSelector: (p) =>
@@ -180,6 +173,8 @@ export class ReportesFiscal {
   ] as ColDef<FilaFiscal>[];
 
   constructor() {
+    // Entre 768 y 1100 px se ocultan las columnas secundarias para evitar scroll horizontal.
+    effect(() => ajustarColumnasMedias(this.api, this.esMedio()));
     this.cargar();
   }
 
@@ -243,6 +238,7 @@ export class ReportesFiscal {
 
   protected alIniciarGrid(evento: GridReadyEvent<FilaFiscal>): void {
     this.api = evento.api;
+    ajustarColumnasMedias(this.api, this.esMedio());
   }
 
   protected alOrdenar(evento: SortChangedEvent<FilaFiscal>): void {
