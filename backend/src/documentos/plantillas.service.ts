@@ -9,7 +9,7 @@ const TIPOS_IMAGEN: Record<string, string> = {
   '.gif': 'image/gif',
 };
 
-const escaparHtml = (valor: string): string =>
+export const escaparHtml = (valor: string): string =>
   valor
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

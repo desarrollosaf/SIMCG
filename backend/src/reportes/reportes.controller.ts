@@ -25,11 +25,13 @@ import {
   RangoFechasDto,
   ReporteGeneralDto,
   ReporteNoObligadosDto,
+  SituacionServidorPdfDto,
   TODAS_LAS_DEPENDENCIAS,
   ReporteCorreoDto,
 } from './dto/reportes.dto';
 import { OficiosService } from './oficios.service';
 import { ReportesService } from './reportes.service';
+import { SituacionServidorService } from './situacion-servidor.service';
 
 const usuarioId = (req: Request) => (req['user'] as JwtPayload).sub;
 
@@ -43,6 +45,7 @@ export class ReportesController {
   constructor(
     private readonly reportes: ReportesService,
     private readonly oficios: OficiosService,
+    private readonly situacionServidor: SituacionServidorService,
   ) {}
 
   @Get('omisos')
@@ -58,6 +61,23 @@ export class ReportesController {
   @Get('padron')
   padron() {
     return this.reportes.padron();
+  }
+
+  @Get('situacion-servidor/servidores')
+  servidoresSituacion() {
+    return this.situacionServidor.servidores();
+  }
+
+  @Post('situacion-servidor/:servidorId/pdf')
+  async situacionServidorPdf(
+    @Param('servidorId', ParseIntPipe) servidorId: number,
+    @Body() dto: SituacionServidorPdfDto,
+  ) {
+    const pdf = await this.situacionServidor.generarPdf(
+      servidorId,
+      dto.observaciones,
+    );
+    return respuestaPdf(pdf.buffer, pdf.nombre);
   }
 
   @Get('omisos/:declaracionId/oficio-previo')

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @page {
+        size: letter;
+        margin: 3cm 2cm 2cm 2cm;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
+        font-size: 9px;
+        color: #000;
+      }
+      h2 {
+        margin: 0 0 1.4em;
+        font-size: 14px;
+        font-weight: bold;
+        text-align: center;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      th {
+        padding: 4px 3px;
+        border: 1px solid #b5b6b8;
+        background-color: #d2d3d5;
+        font-weight: bold;
+        text-align: center;
+      }
+      td {
+        padding: 4px 3px;
+        border: 1px solid #b5b6b8;
+        text-align: center;
+        vertical-align: middle;
+        overflow-wrap: break-word;
+      }
+      tr {
+        break-inside: avoid;
+      }
+      .observaciones {
+        margin-top: 1.6em;
+        break-inside: avoid;
+      }
+      .observaciones .texto {
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>CONSULTA INDIVIDUAL POR SERVIDOR PÚBLICO</h2>
+    <table>
+      <colgroup>
+        <col style="width: 22%" />
+        <col style="width: 37%" />
+        <col style="width: 18%" />
+        <col style="width: 11%" />
+        <col style="width: 11%" />
+        <col style="width: 10%" />
+        <col style="width: 13%" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>NOMBRE</th>
+          <th>DEPENDENCIA</th>
+          <th>T. DE MOVIMIENTO</th>
+          <th>F. DE MOVIMIENTO</th>
+          <th>ESTADO</th>
+          <th>ENVÍO</th>
+          <th>ESTADO DEL SP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{{ filas }}}
+      </tbody>
+    </table>
+    <div class="observaciones">
+      OBSERVACIONES:<br />
+      <span class="texto">{{ observaciones }}</span>
+    </div>
+  </body>
+</html>

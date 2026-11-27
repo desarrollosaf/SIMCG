@@ -156,3 +156,14 @@ export class ReporteGeneralDto extends ReporteNoObligadosDto {
   })
   enviados!: number;
 }
+
+/** Cuerpo del PDF individual por servidor público. */
+export class SituacionServidorPdfDto {
+  @Recortar()
+  @IsString({ message: 'La documentación soporte es obligatoria' })
+  @IsNotEmpty({ message: 'La documentación soporte es obligatoria' })
+  @MaxLength(5000, {
+    message: 'La documentación soporte admite hasta 5000 caracteres',
+  })
+  observaciones!: string;
+}

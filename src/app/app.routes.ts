@@ -96,7 +96,10 @@ export const routes: Routes = [
         path: 'reportes/situacion-servidor',
         canActivate: [roleGuard('reportes')],
         data: { titulo: 'Consultar situación del Servidor Público' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/reportes/situacion-servidor/situacion-servidor').then(
+            (m) => m.ReportesSituacionServidor,
+          ),
       },
       {
         path: 'reportes/situacion-dependencias',

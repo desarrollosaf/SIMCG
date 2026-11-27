@@ -143,4 +143,24 @@ describe('ReportesService', () => {
     expect(error?.status).toBe(404);
     expect(error?.error?.message).toBe('Declaración no encontrada.');
   });
+
+  it('consulta la lista de servidores de situación', () => {
+    servicio.servidoresSituacion().subscribe();
+    const req = http.expectOne('/api/reportes/situacion-servidor/servidores');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('pide el PDF individual con la documentación soporte en el cuerpo, no en la URL', () => {
+    let blob: Blob | undefined;
+    servicio.pdfSituacionServidor(7, 'Oficio 1 & más').subscribe((b) => (blob = b));
+    const req = http.expectOne('/api/reportes/situacion-servidor/7/pdf');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ observaciones: 'Oficio 1 & más' });
+    expect(req.request.url).not.toContain('Oficio');
+    expect(req.request.params.keys()).toEqual([]);
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF']));
+    expect(blob).toBeInstanceOf(Blob);
+  });
 });

@@ -22,6 +22,18 @@ export interface FilaReporte {
   estatus: string;
 }
 
+/** Servidor público de la lista «Situación por servidor público». */
+export interface ServidorSituacion {
+  id: number;
+  nombre: string;
+  primerApellido: string;
+  segundoApellido: string | null;
+  curp: string | null;
+  dependencia: string;
+  /** null = sin dirección registrada. */
+  direccion: string | null;
+}
+
 export type TipoReporteCorreo = 'PREVENTIVO' | 'REMISION';
 
 export interface ReporteNoObligadosSolicitud {
@@ -97,6 +109,22 @@ export class ReportesService {
   /** Padrón: todas las declaraciones obligadas (sin intereses) con su estado. */
   padron(): Observable<FilaReporte[]> {
     return this.http.get<FilaReporte[]>(`${this.base}/padron`);
+  }
+
+  /** Servidores vigentes para elegir a quién generar el PDF individual. */
+  servidoresSituacion(): Observable<ServidorSituacion[]> {
+    return this.http.get<ServidorSituacion[]>(`${this.base}/situacion-servidor/servidores`);
+  }
+
+  /** PDF individual del servidor; la documentación soporte viaja en el cuerpo, no en la URL. */
+  pdfSituacionServidor(servidorId: number, observaciones: string): Observable<Blob> {
+    return this.http
+      .post(
+        `${this.base}/situacion-servidor/${servidorId}/pdf`,
+        { observaciones },
+        { responseType: 'blob' },
+      )
+      .pipe(leerErrorDeBlob());
   }
 
   preventivos(): Observable<FilaReporte[]> {

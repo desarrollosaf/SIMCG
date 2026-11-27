@@ -5,6 +5,7 @@ import { MODELOS_DECLARANET, MODELOS_SERVIDORES } from '../database/models';
 import { OficiosService } from './oficios.service';
 import { ReportesController } from './reportes.controller';
 import { ReportesService } from './reportes.service';
+import { SituacionServidorService } from './situacion-servidor.service';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { ReportesService } from './reportes.service';
     JwtAuthModule,
   ],
   controllers: [ReportesController],
-  providers: [ReportesService, OficiosService],
+  providers: [ReportesService, OficiosService, SituacionServidorService],
   exports: [ReportesService],
 })
 export class ReportesModule {}
