@@ -105,7 +105,10 @@ export const routes: Routes = [
         path: 'reportes/situacion-dependencias',
         canActivate: [roleGuard('reportes')],
         data: { titulo: 'Consultar situación Dependencias' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/reportes/dependencias/dependencias').then(
+            (m) => m.ReportesDependencias,
+          ),
       },
       {
         path: 'reportes/no-obligados',

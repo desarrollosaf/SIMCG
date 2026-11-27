@@ -18,7 +18,11 @@ import {
 import { ColumnaExcel, ExcelService } from '../documentos/excel.service';
 import { User } from '../database/models/user.model';
 import { hoyMexico } from '../servidores/movimientos.reglas';
-import { TipoReporteCorreo } from './dto/reportes.dto';
+import {
+  TIPOS_MOVIMIENTO_REPORTE,
+  TipoReporteCorreo,
+} from './dto/reportes.dto';
+import { contarPorDependencia } from './dependencias';
 import { columnasGeneral, filaGeneral } from './general';
 import { estatusGeneral, estatusOmisos, estatusPreventivo } from './plazos';
 
@@ -29,6 +33,35 @@ export interface ParametrosGeneral {
   fechaFin: string;
   tipoMovimientoId: number;
   enviados: boolean;
+}
+
+export interface ParametrosDependencias {
+  /** null = todas las dependencias. */
+  dependenciaId: number | null;
+  fechaInicio: string;
+  fechaFin: string;
+  /** null = los cuatro movimientos (1 a 4). */
+  tipoMovimientoId: number | null;
+}
+
+export interface FilaDependencia {
+  dependenciaId: number;
+  dependencia: string;
+  tipoMovimientoId: number;
+  movimiento: string;
+  /** Enviado + sin envío. */
+  total: number;
+  fechaInicio: string;
+  fechaFin: string;
+  enviado: number;
+  sinEnvio: number;
+}
+
+export interface ReporteDependencias {
+  filas: FilaDependencia[];
+  total: number;
+  totalEnviados: number;
+  totalSinEnvio: number;
 }
 
 export type ParametrosNoObligados = Omit<ParametrosGeneral, 'enviados'>;
@@ -179,6 +212,119 @@ export class ReportesService {
         hoy,
       }),
     );
+  }
+
+  /**
+   * Situación de dependencias (PDFController::ReporteDependencia): por
+   * dependencia y movimiento, servidores con envío y declaraciones sin envío.
+   * Tres consultas en total (servidores, declaraciones, tipos), sin N+1.
+   */
+  async dependencias(p: ParametrosDependencias): Promise<ReporteDependencias> {
+    const movimientoIds =
+      p.tipoMovimientoId === null
+        ? TIPOS_MOVIMIENTO_REPORTE
+        : [p.tipoMovimientoId];
+
+    const servidores = await this.servidorModel.findAll({
+      attributes: ['id', 'tipoDependenciaId'],
+      where:
+        p.dependenciaId === null ? {} : { tipoDependenciaId: p.dependenciaId },
+      include: [
+        {
+          model: TipoDependencia,
+          attributes: ['id', 'nombre'],
+          paranoid: false,
+        },
+      ],
+    });
+    const dependenciaDe = new Map(
+      servidores.map((s) => [Number(s.id), Number(s.tipoDependenciaId)]),
+    );
+    const nombreDependencia = new Map<number, string>();
+    for (const s of servidores) {
+      nombreDependencia.set(
+        Number(s.tipoDependenciaId),
+        s.dependencia?.nombre ?? '',
+      );
+    }
+
+    const declaraciones =
+      servidores.length === 0
+        ? []
+        : await this.declaracionModel.findAll({
+            attributes: [
+              'id',
+              'servidorPublicoId',
+              'tipoMovimientoId',
+              'fechaDeclaracion',
+              'fechaEnvio',
+            ],
+            where: {
+              servidorPublicoId: [...dependenciaDe.keys()],
+              tipoMovimientoId: movimientoIds,
+              obligado: { [Op.ne]: false },
+              // Enviadas: fecha de envío en el rango. Sin enviar: no tienen fecha
+              // de envío, así que cuenta su fecha de declaración (igual que general).
+              [Op.or]: [
+                { fechaEnvio: { [Op.between]: [p.fechaInicio, p.fechaFin] } },
+                {
+                  fechaEnvio: null,
+                  fechaDeclaracion: {
+                    [Op.between]: [p.fechaInicio, p.fechaFin],
+                  },
+                },
+              ],
+            },
+            order: [['id', 'ASC']],
+          });
+
+    const conteos = contarPorDependencia(
+      dependenciaDe,
+      declaraciones.map((d) => ({
+        id: Number(d.id),
+        servidorPublicoId: Number(d.servidorPublicoId),
+        tipoMovimientoId: Number(d.tipoMovimientoId),
+        fechaDeclaracion: d.fechaDeclaracion,
+        fechaEnvio: d.fechaEnvio,
+      })),
+      p.fechaInicio,
+      p.fechaFin,
+    );
+
+    const tipos = await this.tipoMovimientoModel.findAll({ paranoid: false });
+    const valorTipo = new Map(tipos.map((t) => [Number(t.id), t.valor]));
+
+    // Solo dependencias con servidores; ordenadas por nombre y luego por movimiento.
+    const dependencias = [...nombreDependencia].sort(([, a], [, b]) =>
+      a.localeCompare(b, 'es'),
+    );
+    const filas: FilaDependencia[] = [];
+    for (const [dependenciaId, dependencia] of dependencias) {
+      for (const tipoMovimientoId of movimientoIds) {
+        const c = conteos.get(`${dependenciaId}:${tipoMovimientoId}`);
+        const enviado = c?.enviado ?? 0;
+        const sinEnvio = c?.sinEnvio ?? 0;
+        filas.push({
+          dependenciaId,
+          dependencia: mayusculas(dependencia),
+          tipoMovimientoId,
+          movimiento: valorTipo.get(tipoMovimientoId) ?? '',
+          total: enviado + sinEnvio,
+          fechaInicio: p.fechaInicio,
+          fechaFin: p.fechaFin,
+          enviado,
+          sinEnvio,
+        });
+      }
+    }
+    const suma = (campo: 'total' | 'enviado' | 'sinEnvio') =>
+      filas.reduce((acc, f) => acc + f[campo], 0);
+    return {
+      filas,
+      total: suma('total'),
+      totalEnviados: suma('enviado'),
+      totalSinEnvio: suma('sinEnvio'),
+    };
   }
 
   /** Excel de los oficios/correos registrados en envio_correos (ReporteCorreo). */

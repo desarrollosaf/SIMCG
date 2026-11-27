@@ -111,6 +111,24 @@ describe('ReportesService', () => {
     req.flush(new Blob(['x']));
   });
 
+  it('consulta la situación de dependencias con los filtros como parámetros', () => {
+    servicio
+      .dependencias({
+        dependencia: 'TODAS',
+        fechaInicio: '2025-01-01',
+        fechaFin: '2025-12-31',
+        movimiento: 3,
+      })
+      .subscribe();
+    const req = http.expectOne((r) => r.url === '/api/reportes/dependencias');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('dependencia')).toBe('TODAS');
+    expect(req.request.params.get('fecha_inicio')).toBe('2025-01-01');
+    expect(req.request.params.get('fecha_fin')).toBe('2025-12-31');
+    expect(req.request.params.get('movimiento')).toBe('3');
+    req.flush({ filas: [], total: 0, totalEnviados: 0, totalSinEnvio: 0 });
+  });
+
   it('descarga el Excel de no obligados sin parámetro de enviados', () => {
     servicio
       .excelNoObligados({

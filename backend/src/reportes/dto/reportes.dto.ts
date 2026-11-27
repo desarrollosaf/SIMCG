@@ -149,6 +149,56 @@ export class ReporteNoObligadosDto {
   tipo_movimiento_id!: number;
 }
 
+/** Valor de «movimiento» que pide los cuatro movimientos a la vez. */
+export const TODOS_LOS_MOVIMIENTOS = 'TODOS';
+
+export const MENSAJE_TODAS_Y_TODOS =
+  'Seleccionar tipo de movimiento para todas las dependencias.';
+
+// Con todas las dependencias no se permite pedir todos los movimientos.
+const NoTodosConTodas = (opciones?: ValidationOptions) =>
+  ValidateBy(
+    {
+      name: 'noTodosConTodas',
+      validator: {
+        validate: (valor: unknown, args?: ValidationArguments) =>
+          !(
+            valor === TODOS_LOS_MOVIMIENTOS &&
+            (args?.object as Record<string, unknown>)['dependencia'] ===
+              TODAS_LAS_DEPENDENCIAS
+          ),
+      },
+    },
+    opciones,
+  );
+
+/** Consulta de «Situación de dependencias». */
+export class ReporteDependenciasDto {
+  @Recortar()
+  @Matches(/^(TODAS|[1-9]\d*)$/, {
+    message: 'Selecciona una dependencia válida o TODAS',
+  })
+  dependencia!: string;
+
+  @Recortar()
+  @FechaReal({ message: 'La fecha de inicio no es válida' })
+  fecha_inicio!: string;
+
+  @Recortar()
+  @FechaReal({ message: 'La fecha de término no es válida' })
+  @NoAnteriorA('fecha_inicio', {
+    message: 'La fecha de término no puede ser anterior a la de inicio',
+  })
+  fecha_fin!: string;
+
+  @Recortar()
+  @Matches(/^(TODOS|[1-4])$/, {
+    message: 'El tipo de movimiento no es válido',
+  })
+  @NoTodosConTodas({ message: MENSAJE_TODAS_Y_TODOS })
+  movimiento!: string;
+}
+
 export class ReporteGeneralDto extends ReporteNoObligadosDto {
   @Transform(aEntero)
   @IsIn([0, 1], {

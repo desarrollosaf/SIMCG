@@ -1,0 +1,141 @@
+<section class="reportes-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Reporte General Dependencias"
+      subtitulo="Resumen de enviados/sin envío por dependencia y tipo de movimiento"
+    >
+      @if (resultado(); as r) {
+        <div barra-acciones class="chips" aria-label="Totales del reporte">
+          <span class="chip-total">Total: {{ r.total }}</span>
+          <span class="chip-total chip-total--ok">Enviados: {{ r.totalEnviados }}</span>
+          <span class="chip-total chip-total--error">Sin envío: {{ r.totalSinEnvio }}</span>
+        </div>
+      }
+    </app-barra-acciones>
+
+    <form class="filtros" (submit)="$event.preventDefault(); generar()" novalidate>
+      <div class="campo campo--ancho">
+        <label for="dep-dependencia">Seleccionar dependencia *</label>
+        <select
+          id="dep-dependencia"
+          required
+          [value]="dependencia()"
+          (change)="alCambiar('dependencia', $event)"
+        >
+          <option value="" disabled [selected]="!dependencia()">Selecciona una opción</option>
+          <option [value]="todas">TODAS LAS DEPENDENCIAS</option>
+          @for (d of dependencias(); track d.id) {
+            <option [value]="d.id">{{ d.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="dep-inicio">Fecha de inicio *</label>
+        <input
+          id="dep-inicio"
+          type="date"
+          required
+          [value]="fechaInicio()"
+          (input)="alCambiar('fechaInicio', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="dep-fin">Fecha de término *</label>
+        <input
+          id="dep-fin"
+          type="date"
+          required
+          [value]="fechaFin()"
+          (input)="alCambiar('fechaFin', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="dep-movimiento">Seleccionar movimiento *</label>
+        <select
+          id="dep-movimiento"
+          required
+          [value]="movimiento()"
+          (change)="alCambiar('movimiento', $event)"
+        >
+          <option value="" disabled [selected]="!movimiento()">Selecciona una opción</option>
+          @for (t of tiposMovimiento(); track t.id) {
+            <option [value]="t.id">{{ t.valor }}</option>
+          }
+          <option [value]="todos">TODOS LOS MOVIMIENTOS</option>
+        </select>
+      </div>
+      <div class="filtros__acciones">
+        <button type="submit" class="btn btn--primary" [disabled]="cargando()">
+          <app-icono nombre="buscar" />
+          {{ cargando() ? 'Generando…' : 'Generar' }}
+        </button>
+      </div>
+    </form>
+
+    <div class="cuerpo">
+      @if (conError()) {
+        <app-estado-error
+          titulo="No se pudo consultar el reporte"
+          mensaje="Revisa tu conexión e intenta de nuevo."
+          (reintentar)="generar()"
+        />
+      } @else if (cargando()) {
+        <div class="tabla-skeleton" aria-busy="true" aria-label="Consultando el reporte">
+          <div class="tabla-skeleton__header"></div>
+          @for (n of [1, 2, 3, 4]; track n) {
+            <div class="tabla-skeleton__row"></div>
+          }
+        </div>
+      } @else if (!resultado()) {
+        <p class="ayuda">
+          Selecciona una dependencia (o todas), un rango de fechas y el tipo de movimiento (o «todos
+          los movimientos») para ver cuántas declaraciones se enviaron y cuántas siguen sin envío.
+        </p>
+      } @else if (filas().length === 0) {
+        <app-estado-vacio titulo="Sin registros" />
+      } @else {
+        @if (esMovil()) {
+          <ul class="tarjetas" aria-label="Situación de dependencias">
+            @for (f of filas(); track f.dependenciaId + ':' + f.tipoMovimientoId) {
+              <li class="tarjeta">
+                <strong class="tarjeta__titulo">{{ f.dependencia }}</strong>
+                <span class="tarjeta__detalle">
+                  {{ f.movimiento }} · {{ f.fechaInicio }} a {{ f.fechaFin }}
+                </span>
+                <div class="tarjeta__cifras">
+                  <span class="tarjeta__total">Total SP: {{ f.total }}</span>
+                  <app-chip-estatus [texto]="'Enviado: ' + f.enviado" tono="ok" />
+                  <app-chip-estatus [texto]="'Sin envío: ' + f.sinEnvio" tono="error" />
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <ag-grid-angular
+            class="grid"
+            [theme]="gridTheme"
+            [defaultColDef]="columnaBase"
+            [localeText]="localeText"
+            [rowData]="filas()"
+            [columnDefs]="columnas"
+            [getRowId]="obtenerIdFila"
+            [rowHeight]="50"
+            [domLayout]="'autoHeight'"
+            [enableCellTextSelection]="true"
+            [ensureDomOrder]="true"
+            [suppressMovableColumns]="true"
+            [suppressDragLeaveHidesColumns]="true"
+            [suppressMultiSort]="true"
+          />
+        }
+        @if (resultado(); as r) {
+          <p class="totales">
+            <strong>Total: {{ r.total }}</strong>
+            <strong>Total Enviados: {{ r.totalEnviados }}</strong>
+            <strong>Total Sin Envío: {{ r.totalSinEnvio }}</strong>
+          </p>
+        }
+      }
+    </div>
+  </div>
+</section>

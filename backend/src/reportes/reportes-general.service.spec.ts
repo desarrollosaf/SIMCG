@@ -375,3 +375,185 @@ describe('tipoDeclaracion', () => {
     expect(tipoDeclaracion(nivel, larga)).toBe(esperado);
   });
 });
+
+describe('ReportesService.dependencias', () => {
+  let servicio: ReportesService;
+  const servidorModel = { findAll: jest.fn() };
+  const tipoMovimientoModel = { findAll: jest.fn() };
+  const declaracionModel = { findAll: jest.fn() };
+
+  const params = {
+    dependenciaId: 10 as number | null,
+    fechaInicio: '2026-01-01',
+    fechaFin: '2026-06-30',
+    tipoMovimientoId: 1 as number | null,
+  };
+  const srv = (id: number, depId: number, nombre: string) => ({
+    id,
+    tipoDependenciaId: depId,
+    dependencia: { nombre },
+  });
+  const consultaDeclaraciones = () =>
+    (declaracionModel.findAll.mock.calls as unknown[][])[0][0] as {
+      where: Record<string | symbol, unknown>;
+    };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    tipoMovimientoModel.findAll.mockResolvedValue([
+      { id: 1, valor: 'INGRESO' },
+      { id: 2, valor: 'REINGRESO' },
+      { id: 3, valor: 'MODIFICACION' },
+      { id: 4, valor: 'CONCLUSION' },
+    ]);
+    const modulo = await Test.createTestingModule({
+      providers: [
+        ReportesService,
+        ExcelService,
+        { provide: getModelToken(ServidorPublico), useValue: servidorModel },
+        {
+          provide: getModelToken(TipoMovimientoMcg),
+          useValue: tipoMovimientoModel,
+        },
+        {
+          provide: getModelToken(EnvioCorreo),
+          useValue: { findAll: jest.fn() },
+        },
+        {
+          provide: getModelToken(Declaracion, 'declaranet'),
+          useValue: declaracionModel,
+        },
+      ],
+    }).compile();
+    servicio = modulo.get(ReportesService);
+  });
+
+  it('un movimiento: una fila por dependencia con enviado, sin envío, total y totales', async () => {
+    servidorModel.findAll.mockResolvedValue([
+      srv(1, 10, 'Salud'),
+      srv(2, 10, 'Salud'),
+    ]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1, { servidorPublicoId: 1, fechaEnvio: '2026-02-01' }),
+      declaracion(2, { servidorPublicoId: 2, fechaDeclaracion: '2026-03-01' }),
+    ]);
+    const r = await servicio.dependencias(params);
+
+    expect(r.filas).toEqual([
+      {
+        dependenciaId: 10,
+        dependencia: 'SALUD',
+        tipoMovimientoId: 1,
+        movimiento: 'INGRESO',
+        total: 2,
+        fechaInicio: '2026-01-01',
+        fechaFin: '2026-06-30',
+        enviado: 1,
+        sinEnvio: 1,
+      },
+    ]);
+    expect([r.total, r.totalEnviados, r.totalSinEnvio]).toEqual([2, 1, 1]);
+  });
+
+  it('consulta solo obligados, el movimiento elegido y envío o declaración sin envío en el rango', async () => {
+    servidorModel.findAll.mockResolvedValue([srv(1, 10, 'Salud')]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.dependencias(params);
+
+    const { where } = consultaDeclaraciones();
+    expect(where.servidorPublicoId).toEqual([1]);
+    expect(where.tipoMovimientoId).toEqual([1]);
+    expect(Object.getOwnPropertySymbols(where.obligado as object)).toHaveLength(
+      1,
+    );
+    const o = where[Object.getOwnPropertySymbols(where)[0]] as Record<
+      string,
+      unknown
+    >[];
+    expect(o).toHaveLength(2);
+    expect(o[0].fechaEnvio).toBeDefined();
+    expect(o[1].fechaEnvio).toBeNull();
+    expect(o[1].fechaDeclaracion).toBeDefined();
+  });
+
+  it('TODOS los movimientos: 1 a 4 (nunca 5), una fila por dependencia y movimiento', async () => {
+    servidorModel.findAll.mockResolvedValue([srv(1, 10, 'Salud')]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1, {
+        servidorPublicoId: 1,
+        tipoMovimientoId: 3,
+        fechaEnvio: '2026-02-01',
+      }),
+      declaracion(2, {
+        servidorPublicoId: 1,
+        tipoMovimientoId: 4,
+        fechaDeclaracion: '2026-03-01',
+      }),
+    ]);
+    const r = await servicio.dependencias({
+      ...params,
+      tipoMovimientoId: null,
+    });
+
+    expect(consultaDeclaraciones().where.tipoMovimientoId).toEqual([
+      1, 2, 3, 4,
+    ]);
+    expect(
+      r.filas.map((f) => [
+        f.tipoMovimientoId,
+        f.movimiento,
+        f.enviado,
+        f.sinEnvio,
+      ]),
+    ).toEqual([
+      [1, 'INGRESO', 0, 0],
+      [2, 'REINGRESO', 0, 0],
+      [3, 'MODIFICACION', 1, 0],
+      [4, 'CONCLUSION', 0, 1],
+    ]);
+    expect([r.total, r.totalEnviados, r.totalSinEnvio]).toEqual([2, 1, 1]);
+  });
+
+  it('TODAS: no filtra servidores, ordena por nombre y omite dependencias sin servidores', async () => {
+    servidorModel.findAll.mockResolvedValue([
+      srv(1, 20, 'Obras'),
+      srv(2, 10, 'Agua'),
+    ]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    const r = await servicio.dependencias({ ...params, dependenciaId: null });
+
+    const consulta = (
+      servidorModel.findAll.mock.calls as unknown[][]
+    )[0][0] as {
+      where: unknown;
+    };
+    expect(consulta.where).toEqual({});
+    expect(r.filas.map((f) => f.dependencia)).toEqual(['AGUA', 'OBRAS']);
+  });
+
+  it('TODOS: un servidor con envíos de dos movimientos cuenta en cada uno', async () => {
+    servidorModel.findAll.mockResolvedValue([srv(1, 10, 'Salud')]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(8, { tipoMovimientoId: 4, fechaEnvio: '2026-05-01' }),
+      declaracion(3, { tipoMovimientoId: 1, fechaEnvio: '2026-02-01' }),
+    ]);
+    const r = await servicio.dependencias({
+      ...params,
+      tipoMovimientoId: null,
+    });
+    expect(r.filas.map((f) => f.enviado)).toEqual([1, 0, 0, 1]);
+    expect(r.totalEnviados).toBe(2);
+  });
+
+  it('sin servidores no consulta declaraciones y devuelve todo en cero', async () => {
+    servidorModel.findAll.mockResolvedValue([]);
+    const r = await servicio.dependencias(params);
+    expect(declaracionModel.findAll).not.toHaveBeenCalled();
+    expect(r).toEqual({
+      filas: [],
+      total: 0,
+      totalEnviados: 0,
+      totalSinEnvio: 0,
+    });
+  });
+});

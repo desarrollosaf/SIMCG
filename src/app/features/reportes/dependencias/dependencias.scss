@@ -1,0 +1,132 @@
+@use '../reportes';
+@use '../../../shared/ag-grid/tabla-skeleton';
+
+:host {
+  display: block;
+}
+
+.reportes-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+
+  .campo {
+    flex: 1 1 180px;
+    max-width: 260px;
+
+    &--ancho {
+      flex-basis: 280px;
+      max-width: 360px;
+    }
+  }
+
+  &__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+}
+
+.ayuda {
+  margin: 0 0 0.5rem;
+  color: var(--brand-muted);
+  font-size: 0.9rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip-total {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--ok {
+    background: var(--success-bg);
+    color: var(--success-ink);
+  }
+
+  &--error {
+    background: var(--danger-soft);
+    color: var(--brand-danger);
+  }
+}
+
+.totales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  border-top: 2px solid var(--border);
+  border-radius: 0 0 12px 12px;
+  background: var(--surface-2);
+  font-size: 0.85rem;
+  color: var(--brand-ink);
+}
+
+.tarjetas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--brand-border);
+  border-radius: 12px;
+  background: var(--surface);
+  user-select: text;
+
+  &__titulo {
+    font-size: 0.92rem;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  &__detalle {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  &__cifras {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    margin-top: 0.3rem;
+  }
+
+  &__total {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+}

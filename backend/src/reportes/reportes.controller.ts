@@ -23,10 +23,12 @@ import {
   OficioOmisoDto,
   OficioPreventivoDto,
   RangoFechasDto,
+  ReporteDependenciasDto,
   ReporteGeneralDto,
   ReporteNoObligadosDto,
   SituacionServidorPdfDto,
   TODAS_LAS_DEPENDENCIAS,
+  TODOS_LOS_MOVIMIENTOS,
   ReporteCorreoDto,
 } from './dto/reportes.dto';
 import { OficiosService } from './oficios.service';
@@ -61,6 +63,22 @@ export class ReportesController {
   @Get('padron')
   padron() {
     return this.reportes.padron();
+  }
+
+  @Get('dependencias')
+  dependencias(@Query() query: ReporteDependenciasDto) {
+    return this.reportes.dependencias({
+      dependenciaId:
+        query.dependencia === TODAS_LAS_DEPENDENCIAS
+          ? null
+          : Number(query.dependencia),
+      fechaInicio: query.fecha_inicio,
+      fechaFin: query.fecha_fin,
+      tipoMovimientoId:
+        query.movimiento === TODOS_LOS_MOVIMIENTOS
+          ? null
+          : Number(query.movimiento),
+    });
   }
 
   @Get('situacion-servidor/servidores')

@@ -48,6 +48,36 @@ export interface ReporteGeneralSolicitud extends ReporteNoObligadosSolicitud {
   enviados: boolean;
 }
 
+export interface ReporteDependenciasSolicitud {
+  /** Id de la dependencia o 'TODAS'. */
+  dependencia: number | 'TODAS';
+  fechaInicio: string;
+  fechaFin: string;
+  /** Id del movimiento (1 a 4) o 'TODOS'. */
+  movimiento: number | 'TODOS';
+}
+
+/** Una fila de «Situación de dependencias»: una dependencia en un movimiento. */
+export interface FilaDependencia {
+  dependenciaId: number;
+  dependencia: string;
+  tipoMovimientoId: number;
+  movimiento: string;
+  /** Enviado + sin envío. */
+  total: number;
+  fechaInicio: string;
+  fechaFin: string;
+  enviado: number;
+  sinEnvio: number;
+}
+
+export interface ReporteDependencias {
+  filas: FilaDependencia[];
+  total: number;
+  totalEnviados: number;
+  totalSinEnvio: number;
+}
+
 export interface OficioOmisoSolicitud {
   declaracionId: number;
   folio: string;
@@ -109,6 +139,16 @@ export class ReportesService {
   /** Padrón: todas las declaraciones obligadas (sin intereses) con su estado. */
   padron(): Observable<FilaReporte[]> {
     return this.http.get<FilaReporte[]>(`${this.base}/padron`);
+  }
+
+  /** Resumen de enviados y sin envío por dependencia y movimiento. */
+  dependencias(datos: ReporteDependenciasSolicitud): Observable<ReporteDependencias> {
+    const params = new HttpParams()
+      .set('dependencia', String(datos.dependencia))
+      .set('fecha_inicio', datos.fechaInicio)
+      .set('fecha_fin', datos.fechaFin)
+      .set('movimiento', String(datos.movimiento));
+    return this.http.get<ReporteDependencias>(`${this.base}/dependencias`, { params });
   }
 
   /** Servidores vigentes para elegir a quién generar el PDF individual. */
