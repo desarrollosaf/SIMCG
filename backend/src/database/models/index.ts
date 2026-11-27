@@ -1,3 +1,4 @@
+import { Aclaracion } from './aclaracion.model';
 import { ActivityLog } from './activity-log.model';
 import { Declaracion } from './declaracion.model';
 import { DocumentoSat } from './documento-sat.model';
@@ -51,5 +52,6 @@ export const MODELOS_DECLARANET = [
   Declaracion,
   MotivoNoObligado,
   DocumentoSat,
+  Aclaracion,
   EstatusDeclaracion,
 ];

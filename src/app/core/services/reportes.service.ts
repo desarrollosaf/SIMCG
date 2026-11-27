@@ -22,6 +22,17 @@ export interface FilaReporte {
   estatus: string;
 }
 
+/**
+ * Fila de «Comprobante Fiscal»: una declaración con su documento. `documentoId` es el
+ * id del documento del SAT (fiscal) o de la aclaración (aclaraciones); null = sin documento.
+ */
+export interface FilaFiscal extends FilaReporte {
+  documentoId: number | null;
+}
+
+/** Los dos reportes de comprobante fiscal comparten pantalla, columnas y Excel. */
+export type ModoFiscal = 'fiscal' | 'aclaraciones';
+
 /** Una fila de «Consulta de Aclaraciones». */
 export interface FilaAclaracion {
   /** Id de la declaración (para abrir su PDF). */
@@ -183,6 +194,33 @@ export class ReportesService {
   /** Declaraciones con aclaración enviada por el servidor público. */
   aclaraciones(): Observable<FilaAclaracion[]> {
     return this.http.get<FilaAclaracion[]>(`${this.base}/aclaraciones`);
+  }
+
+  /** Declaraciones con documento del SAT pendiente de evidencia (modo fiscal) o con aclaración. */
+  fiscal(modo: ModoFiscal): Observable<FilaFiscal[]> {
+    return this.http.get<FilaFiscal[]>(`${this.base}/${this.rutaFiscal(modo)}`);
+  }
+
+  excelFiscal(modo: ModoFiscal): Observable<HttpResponse<Blob>> {
+    return this.http
+      .get(`${this.base}/${this.rutaFiscal(modo)}/excel`, {
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(leerErrorDeBlob());
+  }
+
+  /** PDF del documento en Declaranet; el servidor lo pide y lo pasa tal cual. */
+  documentoFiscal(modo: ModoFiscal, documentoId: number): Observable<Blob> {
+    return this.http
+      .get(`${this.base}/${this.rutaFiscal(modo)}/documento/${documentoId}`, {
+        responseType: 'blob',
+      })
+      .pipe(leerErrorDeBlob());
+  }
+
+  private rutaFiscal(modo: ModoFiscal): string {
+    return modo === 'fiscal' ? 'fiscal' : 'fiscal/aclaraciones';
   }
 
   /** Resumen de enviados y sin envío por dependencia y movimiento. */

@@ -469,7 +469,7 @@ export class ReportesService {
   }
 
   /** Servidores de la dependencia (o todos) + sus declaraciones que cumplen la condición. */
-  private async excelDeclaraciones(
+  async excelDeclaraciones(
     hoja: string,
     dependenciaId: number | null,
     condicion: WhereOptions,
@@ -536,7 +536,7 @@ export class ReportesService {
     return new Map(servidores.map((s) => [Number(s.id), s]));
   }
 
-  private async filas(
+  async filas(
     declaraciones: Declaracion[],
     estatusDe: (d: Declaracion) => string | null,
   ): Promise<FilaReporte[]> {

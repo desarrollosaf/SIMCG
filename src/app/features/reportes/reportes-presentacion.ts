@@ -58,7 +58,7 @@ const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g,
 const pajares = new WeakMap<FilaReporte, string>();
 
 /** Búsqueda en el navegador sobre las columnas visibles (como el buscador de DataTables). */
-export function filtrarFilas(filas: FilaReporte[], texto: string): FilaReporte[] {
+export function filtrarFilas<T extends FilaReporte>(filas: T[], texto: string): T[] {
   const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return filas;
   return filas.filter((f) => {
@@ -107,7 +107,7 @@ function valorOrden(f: FilaReporte, clave: ClaveOrden): string {
 
 const colador = new Intl.Collator('es', { sensitivity: 'base' });
 
-export function ordenarFilas(filas: FilaReporte[], orden: Orden | null): FilaReporte[] {
+export function ordenarFilas<T extends FilaReporte>(filas: T[], orden: Orden | null): T[] {
   if (!orden) return filas;
   const signo = orden.direccion === 'asc' ? 1 : -1;
   // Se calcula el valor de cada fila una vez (no en cada comparación).

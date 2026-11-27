@@ -92,7 +92,7 @@ export function columnasReporte(mayusculas: boolean): ColDef<FilaReporte>[] {
 }
 
 /** Orden elegido en el encabezado del grid (null = sin orden). */
-export function ordenDeGrid(evento: SortChangedEvent<FilaReporte>): Orden | null {
+export function ordenDeGrid<T extends FilaReporte>(evento: SortChangedEvent<T>): Orden | null {
   const columna = evento.api.getColumnState().find((c) => c.sort);
   return columna?.sort ? { clave: columna.colId as ClaveOrden, direccion: columna.sort } : null;
 }

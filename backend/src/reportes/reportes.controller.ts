@@ -33,6 +33,7 @@ import {
   ReporteCorreoDto,
 } from './dto/reportes.dto';
 import { EstadisticasService } from './estadisticas.service';
+import { FiscalService } from './fiscal.service';
 import { OficiosService } from './oficios.service';
 import { ReportesService } from './reportes.service';
 import { SituacionServidorService } from './situacion-servidor.service';
@@ -51,6 +52,7 @@ export class ReportesController {
     private readonly oficios: OficiosService,
     private readonly situacionServidor: SituacionServidorService,
     private readonly estadisticas: EstadisticasService,
+    private readonly fiscal: FiscalService,
   ) {}
 
   @Get('estadisticas')
@@ -71,6 +73,45 @@ export class ReportesController {
   @Get('aclaraciones')
   aclaraciones() {
     return this.reportes.aclaraciones();
+  }
+
+  @Get('fiscal')
+  fiscalFilas() {
+    return this.fiscal.fiscal();
+  }
+
+  @Get('fiscal/excel')
+  async fiscalExcel() {
+    return respuestaExcel(await this.fiscal.excelFiscal(), 'fiscal.xlsx');
+  }
+
+  @Get('fiscal/aclaraciones')
+  fiscalAclaraciones() {
+    return this.fiscal.aclaraciones();
+  }
+
+  @Get('fiscal/aclaraciones/excel')
+  async fiscalAclaracionesExcel() {
+    return respuestaExcel(
+      await this.fiscal.excelAclaraciones(),
+      'fiscal-aclaraciones.xlsx',
+    );
+  }
+
+  @Get('fiscal/documento/:documentoSatId')
+  async fiscalDocumento(
+    @Param('documentoSatId', ParseIntPipe) documentoSatId: number,
+  ) {
+    const pdf = await this.fiscal.pdfFiscal(documentoSatId);
+    return respuestaPdf(pdf, `comprobante-fiscal-${documentoSatId}.pdf`);
+  }
+
+  @Get('fiscal/aclaraciones/documento/:aclaracionId')
+  async fiscalAclaracionDocumento(
+    @Param('aclaracionId', ParseIntPipe) aclaracionId: number,
+  ) {
+    const pdf = await this.fiscal.pdfAclaracion(aclaracionId);
+    return respuestaPdf(pdf, `aclaracion-fiscal-${aclaracionId}.pdf`);
   }
 
   @Get('padron')

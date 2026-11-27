@@ -120,6 +120,31 @@ describe('ReportesService', () => {
     req.flush(new Blob(['x']));
   });
 
+  it('consulta el reporte de comprobante fiscal y el de aclaraciones', () => {
+    servicio.fiscal('fiscal').subscribe();
+    http.expectOne('/api/reportes/fiscal').flush([]);
+    servicio.fiscal('aclaraciones').subscribe();
+    http.expectOne('/api/reportes/fiscal/aclaraciones').flush([]);
+  });
+
+  it('descarga el Excel fiscal de cada modo como blob', () => {
+    servicio.excelFiscal('fiscal').subscribe();
+    const a = http.expectOne('/api/reportes/fiscal/excel');
+    expect(a.request.responseType).toBe('blob');
+    a.flush(new Blob(['x']));
+    servicio.excelFiscal('aclaraciones').subscribe();
+    http.expectOne('/api/reportes/fiscal/aclaraciones/excel').flush(new Blob(['x']));
+  });
+
+  it('pide el documento por la ruta de cada modo', () => {
+    servicio.documentoFiscal('fiscal', 5).subscribe();
+    const a = http.expectOne('/api/reportes/fiscal/documento/5');
+    expect(a.request.responseType).toBe('blob');
+    a.flush(new Blob(['%PDF']));
+    servicio.documentoFiscal('aclaraciones', 30).subscribe();
+    http.expectOne('/api/reportes/fiscal/aclaraciones/documento/30').flush(new Blob(['%PDF']));
+  });
+
   it('consulta la situación de dependencias con los filtros como parámetros', () => {
     servicio
       .dependencias({

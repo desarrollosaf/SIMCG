@@ -59,14 +59,16 @@ export const routes: Routes = [
       {
         path: 'declaraciones/fiscal',
         canActivate: [roleGuard('declaraciones')],
-        data: { titulo: 'Declaración fiscal' },
-        loadComponent: proximamente,
+        data: { titulo: 'Reporte de Comprobante Fiscal', modo: 'fiscal' },
+        loadComponent: () =>
+          import('./features/reportes/fiscal/fiscal').then((m) => m.ReportesFiscal),
       },
       {
         path: 'declaraciones/fiscal-aclaraciones',
         canActivate: [roleGuard('declaraciones')],
-        data: { titulo: 'Aclaraciones de declaración fiscal' },
-        loadComponent: proximamente,
+        data: { titulo: 'Comprobante Fiscal - Aclaraciones', modo: 'aclaraciones' },
+        loadComponent: () =>
+          import('./features/reportes/fiscal/fiscal').then((m) => m.ReportesFiscal),
       },
       {
         path: 'declaraciones/aclaraciones',
