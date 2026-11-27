@@ -17,7 +17,7 @@ import {
 import { EstadoCelda, EstadoVisual } from '../../shared/ag-grid/estado-celda';
 import { Ayuda } from '../../shared/ayuda/ayuda';
 import { FileUpload } from '../../shared/file-upload/file-upload';
-import { descargarBlob, mensajeDeError } from '../../shared/utils/descarga';
+import { mensajeDeError } from '../../shared/utils/descarga';
 
 export interface ColumnaAyuda {
   nombre: string;
@@ -93,13 +93,6 @@ export class CargaServidores {
     this.archivo.set(archivo);
     this.vista.set(null);
     this.soloErrores.set(false);
-  }
-
-  descargarLayout(): void {
-    this.cargasService.descargarLayoutServidores().subscribe({
-      next: (blob) => descargarBlob(blob, 'layout-servidores.csv'),
-      error: () => this.toastService.error('No se pudo descargar el layout.'),
-    });
   }
 
   /**
