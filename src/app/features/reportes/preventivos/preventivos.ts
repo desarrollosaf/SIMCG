@@ -6,13 +6,12 @@ import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-commu
 import { map } from 'rxjs';
 import { FilaReporte, ReportesService } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { AccionFila } from '../../../shared/acciones/acciones-celda';
+import { AccionFila, columnaAcciones } from '../../../shared/acciones/acciones-celda';
 import {
   AG_GRID_COLUMNA_BASE,
   AG_GRID_LOCALE,
   simcgGridTheme,
 } from '../../../shared/ag-grid/ag-grid-setup';
-import { BotonIconoCelda } from '../../../shared/ag-grid/boton-icono-celda';
 import { ListaTarjetas } from '../../../shared/ag-grid/lista-tarjetas';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { ConfirmacionService } from '../../../shared/confirmacion/confirmacion.service';
@@ -123,33 +122,8 @@ export class ReportesPreventivos {
 
   protected readonly columnas: ColDef<FilaReporte>[] = [
     ...columnasReporte(true),
-    {
-      colId: 'oficio',
-      headerName: 'Oficio preventivo',
-      width: 140,
-      minWidth: 120,
-      sortable: false,
-      cellRenderer: BotonIconoCelda,
-      cellRendererParams: {
-        etiqueta: 'Generar oficio',
-        icono: 'documento',
-        ejecutar: (fila: FilaReporte) => this.abrirOficio(fila),
-      },
-    },
-    {
-      colId: 'correo',
-      headerName: 'Envío de correo',
-      width: 140,
-      minWidth: 120,
-      sortable: false,
-      cellRenderer: BotonIconoCelda,
-      cellRendererParams: {
-        etiqueta: 'Enviar correo',
-        icono: 'sobre',
-        deshabilitado: (fila: FilaReporte) => this.enviando().has(fila.id),
-        ejecutar: (fila: FilaReporte) => void this.enviarCorreo(fila),
-      },
-    },
+    // Generar oficio y enviar correo van en el menú ⋮, como en el Padrón.
+    columnaAcciones(this.acciones),
   ];
 
   constructor() {

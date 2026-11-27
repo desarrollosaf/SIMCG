@@ -71,4 +71,3 @@ describe('ListaTarjetas', () => {
     expect(f.componentInstance.editar).toHaveBeenCalledWith(f.componentInstance.filas[0]);
   });
 });
-

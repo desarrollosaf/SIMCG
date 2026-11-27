@@ -48,24 +48,35 @@ interface Contenido {
       gap: 0.65rem;
       min-height: 100%;
       min-width: 0;
+      width: 100%;
+      overflow: hidden;
       padding: 8px 0;
     }
 
     .textos {
       display: flex;
+      overflow: hidden;
       flex-direction: column;
       justify-content: center;
       min-width: 0;
       line-height: 1.25;
     }
 
+    /* Cada nivel en una línea; el texto completo queda en el title. */
     .principal,
     .secundario {
-      overflow-wrap: break-word;
-      white-space: normal;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
+    /* El principal (nombre, dependencia) puede usar dos líneas antes de recortar. */
     .principal {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: break-word;
       font-weight: 600;
       color: var(--ink);
     }

@@ -50,7 +50,7 @@ export function columnasReporte(
     ordenable({
       colId: 'nombre',
       headerName: 'Servidor público',
-      minWidth: 170,
+      minWidth: 160,
       flex: 2,
       ...(nombreAscendente ? { sort: 'asc' as const } : {}),
       cellRenderer: CeldaDosNiveles,
@@ -66,7 +66,7 @@ export function columnasReporte(
     {
       colId: 'dependencia',
       headerName: 'Dependencia / cargo',
-      minWidth: 180,
+      minWidth: 160,
       flex: 2.2,
       sortable: false,
       cellRenderer: CeldaDosNiveles,
@@ -78,7 +78,7 @@ export function columnasReporte(
     {
       colId: 'fechaDeclaracion',
       headerName: 'Tipo y fecha de movimiento',
-      minWidth: 140,
+      minWidth: 135,
       flex: 1.2,
       sortable: false,
       cellRenderer: CeldaDosNiveles,
@@ -90,7 +90,7 @@ export function columnasReporte(
     ordenable({
       colId: 'envio',
       headerName: 'Envío',
-      minWidth: 130,
+      minWidth: 110,
       flex: 1.1,
       valueGetter: (p) => (p.data ? envioFila(p.data) : ''),
     }),

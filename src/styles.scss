@@ -457,3 +457,18 @@ body,
     display: none;
   }
 }
+
+// Celda de dos niveles: ocupa el ancho de la columna y recorta con «…» (texto completo en el title).
+.ag-cell:has(app-celda-dos-niveles) {
+  overflow: hidden;
+
+  .ag-cell-wrapper {
+    width: 100%;
+  }
+
+  .ag-cell-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+}

@@ -70,8 +70,7 @@ describe('ReportesPreventivos', () => {
       'Tipo y fecha de movimiento',
       'Envío',
       'Estado',
-      'Oficio preventivo',
-      'Envío de correo',
+      'Acciones',
     ]);
   });
 
