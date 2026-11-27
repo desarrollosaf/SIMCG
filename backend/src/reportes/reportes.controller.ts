@@ -68,6 +68,11 @@ export class ReportesController {
     return this.reportes.preventivos();
   }
 
+  @Get('aclaraciones')
+  aclaraciones() {
+    return this.reportes.aclaraciones();
+  }
+
   @Get('padron')
   padron() {
     return this.reportes.padron();

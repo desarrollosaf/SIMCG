@@ -64,6 +64,22 @@ export interface ReporteDependencias {
   totalSinEnvio: number;
 }
 
+/** Una fila de «Consulta de Aclaraciones» (PDFController::getAclaraciones). */
+export interface FilaAclaracion {
+  /** Id de la declaración (para abrir su PDF). */
+  id: number;
+  servidorId: number;
+  nombre: string;
+  primerApellido: string;
+  segundoApellido: string | null;
+  curp: string | null;
+  cargo: string;
+  dependencia: string;
+  /** null = sin dirección registrada (el viejo mostraba SIN REGISTRO). */
+  direccion: string | null;
+  tipoMovimiento: string;
+}
+
 export type ParametrosNoObligados = Omit<ParametrosGeneral, 'enviados'>;
 
 export interface FilaReporte {
@@ -212,6 +228,43 @@ export class ReportesService {
         hoy,
       }),
     );
+  }
+
+  /**
+   * Consulta de aclaraciones (PDFController::getAclaraciones): declaraciones
+   * con aclaración enviada por el servidor, obligadas y sin las de intereses.
+   * Reusa filas(): una consulta de declaraciones, una de servidores y una de tipos.
+   */
+  async aclaraciones(): Promise<FilaAclaracion[]> {
+    const declaraciones = await this.declaracionModel.findAll({
+      attributes: [
+        'id',
+        'servidorPublicoId',
+        'tipoMovimientoId',
+        'fechaDeclaracion',
+        'fechaEnvio',
+      ],
+      where: {
+        fechaEnvioAclaracion: { [Op.ne]: null },
+        obligado: { [Op.ne]: false },
+        tipoMovimientoId: { [Op.ne]: TIPO_MOV_INTERESES },
+      },
+      order: [['id', 'ASC']],
+    });
+    // Los servidores dados de baja no salen (el viejo pintaba una fila vacía y la contaba).
+    const filas = await this.filas(declaraciones, () => 'ACLARACION');
+    return filas.map((f) => ({
+      id: f.id,
+      servidorId: f.servidorId,
+      nombre: f.nombre,
+      primerApellido: f.primerApellido,
+      segundoApellido: f.segundoApellido,
+      curp: f.curp,
+      cargo: f.cargo,
+      dependencia: f.dependencia,
+      direccion: f.direccion || null,
+      tipoMovimiento: f.tipoMovimiento,
+    }));
   }
 
   /**

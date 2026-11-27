@@ -438,6 +438,13 @@ kbd {
   align-items: center;
   min-height: 100%;
 }
+// AG Grid usa el alto de la fila como interlineado; en celdas de varias líneas
+// eso separa cada renglón como si fuera otra fila.
+.ag-cell-wrap-text {
+  line-height: 1.35;
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
 
 // Sin barras de desplazamiento visibles en toda la app: se sigue desplazando
 // con rueda, teclado, touchpad o dedo, pero sin pintar la barra.

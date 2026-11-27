@@ -13,4 +13,17 @@ describe('ReportesController', () => {
       ROLES_REPORTES,
     );
   });
+
+  it('GET /reportes/aclaraciones devuelve las filas del servicio', async () => {
+    const filas = [{ id: 1 }];
+    const reportes = { aclaraciones: jest.fn().mockResolvedValue(filas) };
+    const controlador = new ReportesController(
+      reportes as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    expect(await controlador.aclaraciones()).toBe(filas);
+    expect(reportes.aclaraciones).toHaveBeenCalledTimes(1);
+  });
 });

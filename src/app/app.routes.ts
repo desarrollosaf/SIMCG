@@ -72,7 +72,10 @@ export const routes: Routes = [
         path: 'declaraciones/aclaraciones',
         canActivate: [roleGuard('declaraciones')],
         data: { titulo: 'Aclaraciones' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/reportes/aclaraciones/aclaraciones').then(
+            (m) => m.ReportesAclaraciones,
+          ),
       },
       {
         path: 'estadisticas',

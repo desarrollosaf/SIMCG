@@ -22,6 +22,22 @@ export interface FilaReporte {
   estatus: string;
 }
 
+/** Una fila de «Consulta de Aclaraciones». */
+export interface FilaAclaracion {
+  /** Id de la declaración (para abrir su PDF). */
+  id: number;
+  servidorId: number;
+  nombre: string;
+  primerApellido: string;
+  segundoApellido: string | null;
+  curp: string | null;
+  cargo: string;
+  dependencia: string;
+  /** null = sin dirección registrada. */
+  direccion: string | null;
+  tipoMovimiento: string;
+}
+
 /** Servidor público de la lista «Situación por servidor público». */
 export interface ServidorSituacion {
   id: number;
@@ -162,6 +178,11 @@ export class ReportesService {
   /** Padrón: todas las declaraciones obligadas (sin intereses) con su estado. */
   padron(): Observable<FilaReporte[]> {
     return this.http.get<FilaReporte[]>(`${this.base}/padron`);
+  }
+
+  /** Declaraciones con aclaración enviada por el servidor público. */
+  aclaraciones(): Observable<FilaAclaracion[]> {
+    return this.http.get<FilaAclaracion[]>(`${this.base}/aclaraciones`);
   }
 
   /** Resumen de enviados y sin envío por dependencia y movimiento. */

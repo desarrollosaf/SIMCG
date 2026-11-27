@@ -213,6 +213,58 @@ describe('ReportesService', () => {
     });
   });
 
+  describe('aclaraciones', () => {
+    it('filtra en SQL por aclaración enviada, obligadas y sin intereses', async () => {
+      declaracionModel.findAll.mockResolvedValue([]);
+      await servicio.aclaraciones();
+      const { where } = (
+        declaracionModel.findAll.mock.calls as unknown[][]
+      )[0][0] as { where: Record<string, unknown> };
+      expect(Object.keys(where).sort()).toEqual([
+        'fechaEnvioAclaracion',
+        'obligado',
+        'tipoMovimientoId',
+      ]);
+      expect(servidorModel.findAll).not.toHaveBeenCalled();
+    });
+
+    it('devuelve los datos de la fila, SIN dirección como null y omite servidores dados de baja', async () => {
+      declaracionModel.findAll.mockResolvedValue([
+        declaracion(1),
+        declaracion(2, { servidorPublicoId: 2, tipoMovimientoId: 3 }),
+        declaracion(3, { servidorPublicoId: 99 }), // servidor dado de baja
+      ]);
+      servidorModel.findAll.mockResolvedValue([
+        servidor(1),
+        { ...servidor(2), direccion: null },
+      ]);
+
+      const filas = await servicio.aclaraciones();
+
+      expect(filas).toEqual([
+        {
+          id: 1,
+          servidorId: 1,
+          nombre: 'Ana',
+          primerApellido: 'Ruiz',
+          segundoApellido: 'Gómez',
+          curp: 'abcd800101hmcxxx01',
+          cargo: 'Jefa',
+          dependencia: 'Dep',
+          direccion: 'Dir',
+          tipoMovimiento: 'INGRESO',
+        },
+        expect.objectContaining({
+          id: 2,
+          direccion: null,
+          tipoMovimiento: 'MODIFICACION',
+        }),
+      ]);
+      expect(servidorModel.findAll).toHaveBeenCalledTimes(1);
+      expect(tipoMovimientoModel.findAll).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('preventivos', () => {
     it('devuelve solo EN TIEMPO (sin envío y límite posterior a hoy)', async () => {
       declaracionModel.findAll.mockResolvedValue([
