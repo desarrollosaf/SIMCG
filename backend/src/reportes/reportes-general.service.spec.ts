@@ -1,0 +1,275 @@
+import { getModelToken } from '@nestjs/sequelize';
+import { Test } from '@nestjs/testing';
+import * as XLSX from 'xlsx-js-style';
+import { Declaracion } from '../database/models/declaracion.model';
+import { EnvioCorreo } from '../database/models/envio-correo.model';
+import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
+import { ExcelService } from '../documentos/excel.service';
+import { hoyMexico, sumarDias } from '../servidores/movimientos.reglas';
+import { COLUMNAS_GENERAL, tipoDeclaracion } from './general';
+import { ReportesService } from './reportes.service';
+
+const ENCABEZADOS_GENERAL = [
+  'NOMBRE',
+  'APELLIDO PATERNO',
+  'APELLIDO MATERNO',
+  'CURP',
+  'RFC',
+  'CARGO',
+  'DEPENDENCIA',
+  'DIRECCION',
+  'DEPARTAMENTO',
+  'NIVEL CARGO',
+  'CORREO',
+  'TELEFONO',
+  'T. DE MOVIMIENTO',
+  'F. DE MOVIMIENTO',
+  'TIPO DECLARACION',
+  'ENVÍO',
+  'ESTADO DEL SP',
+  'ESTATUS',
+];
+
+const HOY = hoyMexico();
+
+const servidor = (id: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  nombre: 'Ana',
+  primerApellido: 'Ruiz',
+  segundoApellido: 'Gómez',
+  curp: 'abcd800101hmcxxx01',
+  rfc: 'ruga800101',
+  homoclave: 'ab1',
+  cargo: 'Jefa',
+  nivelCargo: '25-1',
+  presentaVersionLarga: false,
+  dependencia: { nombre: 'Dep' },
+  direccion: { nombre: 'Dir' },
+  departamento: { nombre: 'Depto' },
+  usuario: null,
+  ...extra,
+});
+
+const declaracion = (id: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  servidorPublicoId: 1,
+  tipoMovimientoId: 1,
+  fechaDeclaracion: '2026-01-01',
+  fechaEnvio: null,
+  obligado: true,
+  telefonoPersonal: null,
+  ...extra,
+});
+
+const leer = (buffer: Buffer) => {
+  const libro = XLSX.read(buffer, { type: 'buffer' });
+  return XLSX.utils.sheet_to_json<unknown[]>(
+    libro.Sheets[libro.SheetNames[0]],
+    { header: 1, defval: '' },
+  );
+};
+
+describe('ReportesService.general', () => {
+  let servicio: ReportesService;
+  const servidorModel = { findAll: jest.fn() };
+  const tipoMovimientoModel = { findAll: jest.fn() };
+  const declaracionModel = { findAll: jest.fn() };
+
+  const params = {
+    dependenciaId: 4 as number | null,
+    fechaInicio: '2026-01-01',
+    fechaFin: '2026-06-30',
+    tipoMovimientoId: 1,
+    enviados: true,
+  };
+  const consultaServidores = () =>
+    (servidorModel.findAll.mock.calls as unknown[][])[0][0] as {
+      where: Record<string, unknown>;
+    };
+  const consultaDeclaraciones = () =>
+    (declaracionModel.findAll.mock.calls as unknown[][])[0][0] as {
+      where: Record<string, unknown>;
+      order: unknown;
+    };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    tipoMovimientoModel.findAll.mockResolvedValue([
+      { id: 1, valor: 'INGRESO' },
+      { id: 3, valor: 'MODIFICACION' },
+    ]);
+    const modulo = await Test.createTestingModule({
+      providers: [
+        ReportesService,
+        ExcelService,
+        { provide: getModelToken(ServidorPublico), useValue: servidorModel },
+        {
+          provide: getModelToken(TipoMovimientoMcg),
+          useValue: tipoMovimientoModel,
+        },
+        {
+          provide: getModelToken(EnvioCorreo),
+          useValue: { findAll: jest.fn() },
+        },
+        {
+          provide: getModelToken(Declaracion, 'declaranet'),
+          useValue: declaracionModel,
+        },
+      ],
+    }).compile();
+    servicio = modulo.get(ReportesService);
+  });
+
+  it('las 18 columnas van en el orden del sistema anterior', () => {
+    expect(COLUMNAS_GENERAL.map((c) => c.encabezado)).toEqual(
+      ENCABEZADOS_GENERAL,
+    );
+  });
+
+  it('enviados: filtra por fecha de envío y por la dependencia elegida', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.general(params);
+
+    expect(consultaServidores().where).toEqual({ tipoDependenciaId: 4 });
+    const { where, order } = consultaDeclaraciones();
+    expect(where.servidorPublicoId).toEqual([1]);
+    expect(where.tipoMovimientoId).toBe(1);
+    expect(Object.getOwnPropertySymbols(where.obligado as object)).toHaveLength(
+      1,
+    );
+    expect(where.fechaEnvio).toBeDefined();
+    expect(where.fechaEnvio).not.toBeNull();
+    expect(where).not.toHaveProperty('fechaDeclaracion');
+    expect(order).toEqual([['id', 'ASC']]);
+  });
+
+  it('no enviados: fecha de declaración en el rango y sin fecha de envío', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.general({ ...params, enviados: false });
+
+    const { where } = consultaDeclaraciones();
+    expect(where.fechaEnvio).toBeNull();
+    expect(where.fechaDeclaracion).toBeDefined();
+  });
+
+  it('todas las dependencias: no filtra los servidores por dependencia', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.general({ ...params, dependenciaId: null });
+
+    expect(consultaServidores().where).toEqual({});
+  });
+
+  it('sin servidores no consulta declaraciones y trae solo encabezados', async () => {
+    servidorModel.findAll.mockResolvedValue([]);
+    const filas = leer(await servicio.general(params));
+    expect(declaracionModel.findAll).not.toHaveBeenCalled();
+    expect(filas).toEqual([ENCABEZADOS_GENERAL]);
+  });
+
+  it('arma los valores: Sin Correo, Sin telefono, ENVIADA EL y tipo de declaración', async () => {
+    servidorModel.findAll.mockResolvedValue([
+      servidor(1),
+      servidor(2, {
+        nivelCargo: '10-1',
+        usuario: { email: 'ana@correo.mx' },
+      }),
+    ]);
+    const viejo = sumarDias(HOY, -100);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1, {
+        servidorPublicoId: 1,
+        fechaDeclaracion: viejo,
+        fechaEnvio: sumarDias(viejo, 90),
+      }),
+      declaracion(2, {
+        servidorPublicoId: 2,
+        tipoMovimientoId: 3,
+        fechaDeclaracion: viejo,
+        obligado: false,
+        telefonoPersonal: '7221234567',
+      }),
+      declaracion(3, { servidorPublicoId: 99 }), // sin servidor: se omite
+    ]);
+
+    const filas = leer(await servicio.general(params));
+
+    expect(filas[0]).toEqual(ENCABEZADOS_GENERAL);
+    expect(filas).toHaveLength(3);
+    expect(filas[1]).toEqual([
+      'ANA',
+      'RUIZ',
+      'GÓMEZ',
+      'ABCD800101HMCXXX01',
+      'RUGA800101AB1',
+      'JEFA',
+      'DEP',
+      'DIR',
+      'DEPTO',
+      '25-1',
+      'Sin Correo',
+      'Sin telefono',
+      'INGRESO',
+      viejo,
+      'DECLARACION COMPLETA',
+      `ENVIADA EL: ${sumarDias(viejo, 90)}`,
+      'OBLIGADO',
+      'ENVIO EXTEMPORANEO',
+    ]);
+    expect(filas[2].slice(9)).toEqual([
+      '10-1',
+      'ana@correo.mx',
+      '7221234567',
+      'MODIFICACION',
+      viejo,
+      'DECLARACION SIMPLIFICADA',
+      'SIN ENVIO',
+      'NO OBLIGADO',
+      'OMISO',
+    ]);
+  });
+
+  it('ENVIO EN TIEMPO sale sin espacio final', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1, {
+        fechaDeclaracion: '2026-01-01',
+        fechaEnvio: '2026-01-05',
+      }),
+    ]);
+    const filas = leer(await servicio.general(params));
+    expect(filas[1][17]).toBe('ENVIO EN TIEMPO');
+  });
+
+  it('carga los tipos de movimiento una sola vez', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1),
+      declaracion(2),
+      declaracion(3),
+    ]);
+    await servicio.general(params);
+    expect(tipoMovimientoModel.findAll).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('tipoDeclaracion', () => {
+  it.each([
+    ['10-1', false, 'DECLARACION SIMPLIFICADA'],
+    ['24-3', false, 'DECLARACION SIMPLIFICADA'],
+    ['44-1', false, 'DECLARACION SIMPLIFICADA'],
+    ['45-2', false, 'DECLARACION SIMPLIFICADA'],
+    ['25-1', false, 'DECLARACION COMPLETA'],
+    ['25-1', true, 'DECLARACION SIMPLIFICADA'],
+    ['46-1', false, 'DECLARACION COMPLETA'],
+    [' 30-2', false, 'DECLARACION COMPLETA'],
+    ['AB', false, 'DECLARACION COMPLETA'],
+    ['', true, 'DECLARACION SIMPLIFICADA'],
+    [null, false, 'DECLARACION COMPLETA'],
+  ])('%s (versión larga: %s) es %s', (nivel, larga, esperado) => {
+    expect(tipoDeclaracion(nivel, larga)).toBe(esperado);
+  });
+});

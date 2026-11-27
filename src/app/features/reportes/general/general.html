@@ -1,0 +1,84 @@
+<section class="reportes-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Reporte General"
+      subtitulo="Exporta declaraciones por dependencia y rango de fechas"
+    />
+
+    <form class="filtros" (submit)="$event.preventDefault(); generar()" novalidate>
+      <div class="campo campo--ancho">
+        <label for="general-dependencia">Seleccionar dependencia *</label>
+        <select
+          id="general-dependencia"
+          required
+          [value]="dependencia()"
+          (change)="alCambiar('dependencia', $event)"
+        >
+          <option value="" disabled [selected]="!dependencia()">Selecciona una dependencia</option>
+          <option [value]="todas">TODAS LAS DEPENDENCIAS</option>
+          @for (d of dependencias(); track d.id) {
+            <option [value]="d.id">{{ d.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="general-inicio">Fecha de inicio *</label>
+        <input
+          id="general-inicio"
+          type="date"
+          required
+          [value]="fechaInicio()"
+          (input)="alCambiar('fechaInicio', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="general-fin">Fecha de término *</label>
+        <input
+          id="general-fin"
+          type="date"
+          required
+          [value]="fechaFin()"
+          (input)="alCambiar('fechaFin', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="general-movimiento">Tipo de Movimiento *</label>
+        <select
+          id="general-movimiento"
+          required
+          [value]="tipoMovimiento()"
+          (change)="alCambiar('tipoMovimiento', $event)"
+        >
+          <option value="" disabled [selected]="!tipoMovimiento()">Selecciona un movimiento</option>
+          @for (t of tiposMovimiento(); track t.id) {
+            <option [value]="t.id">{{ t.valor }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="general-enviados">Enviados *</label>
+        <select
+          id="general-enviados"
+          required
+          [value]="enviados()"
+          (change)="alCambiar('enviados', $event)"
+        >
+          <option value="" disabled [selected]="!enviados()">Selecciona una opción</option>
+          <option value="1">Enviados</option>
+          <option value="0">No Enviados</option>
+        </select>
+      </div>
+      <div class="filtros__acciones">
+        <button type="submit" class="btn btn--primary" [disabled]="exportando()">
+          <app-icono nombre="descargar" />
+          {{ exportando() ? 'Generando…' : 'Generar EXCEL' }}
+        </button>
+      </div>
+    </form>
+
+    <p class="ayuda">
+      Selecciona una dependencia (o todas), un rango de fechas y el tipo de movimiento para generar
+      el reporte en Excel.
+    </p>
+  </div>
+</section>

@@ -24,6 +24,15 @@ export interface FilaReporte {
 
 export type TipoReporteCorreo = 'PREVENTIVO' | 'REMISION';
 
+export interface ReporteGeneralSolicitud {
+  /** Id de la dependencia o 'TODAS'. */
+  dependencia: number | 'TODAS';
+  fechaInicio: string;
+  fechaFin: string;
+  tipoMovimientoId: number;
+  enviados: boolean;
+}
+
 export interface OficioOmisoSolicitud {
   declaracionId: number;
   folio: string;
@@ -112,10 +121,7 @@ export class ReportesService {
   }
 
   enviarCorreoPreventivo(declaracionId: number): Observable<{ ok: boolean }> {
-    return this.http.post<{ ok: boolean }>(
-      `${this.base}/preventivos/${declaracionId}/correo`,
-      {},
-    );
+    return this.http.post<{ ok: boolean }>(`${this.base}/preventivos/${declaracionId}/correo`, {});
   }
 
   excelCorreos(
@@ -129,6 +135,18 @@ export class ReportesService {
       .set('fecha_fin', fechaFin);
     return this.http
       .get(`${this.base}/correos/excel`, { params, responseType: 'blob', observe: 'response' })
+      .pipe(leerErrorDeBlob());
+  }
+
+  excelGeneral(datos: ReporteGeneralSolicitud): Observable<HttpResponse<Blob>> {
+    const params = new HttpParams()
+      .set('dependencia', String(datos.dependencia))
+      .set('fecha_inicio', datos.fechaInicio)
+      .set('fecha_fin', datos.fechaFin)
+      .set('tipo_movimiento_id', datos.tipoMovimientoId)
+      .set('enviados', datos.enviados ? 1 : 0);
+    return this.http
+      .get(`${this.base}/general/excel`, { params, responseType: 'blob', observe: 'response' })
       .pipe(leerErrorDeBlob());
   }
 }

@@ -1,14 +1,16 @@
 import {
   IsIn,
+  Matches,
   IsInt,
   IsNotEmpty,
   IsString,
   Min,
   MaxLength,
   ValidateBy,
+  ValidationArguments,
   ValidationOptions,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { Recortar } from '../../servidores/dto/normalizar';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -89,4 +91,66 @@ export class OficioOmisoDto extends OficioPreventivoDto {
   @IsNotEmpty({ message: 'La documentación soporte es obligatoria' })
   @MaxLength(5000)
   soporte!: string;
+}
+
+/** Valor de «dependencia» que pide todas las dependencias. */
+export const TODAS_LAS_DEPENDENCIAS = 'TODAS';
+
+// Movimientos que se pueden reportar (sin 5 = intereses).
+export const TIPOS_MOVIMIENTO_REPORTE = [1, 2, 3, 4];
+
+// Convierte '3' en 3 y deja cualquier otra cosa tal cual para que IsIn la rechace.
+const aEntero = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && /^\d+$/.test(value.trim())
+    ? Number(value.trim())
+    : value;
+
+// La fecha del campo no puede ser anterior a la de otro campo del mismo objeto.
+const NoAnteriorA = (otro: string, opciones?: ValidationOptions) =>
+  ValidateBy(
+    {
+      name: 'noAnteriorA',
+      validator: {
+        validate: (valor: unknown, args?: ValidationArguments) => {
+          const inicio = (args?.object as Record<string, unknown>)[otro];
+          // Si alguna fecha es inválida, ya la reporta FechaReal.
+          if (typeof valor !== 'string' || typeof inicio !== 'string') {
+            return true;
+          }
+          return !FECHA.test(valor) || !FECHA.test(inicio) || valor >= inicio;
+        },
+      },
+    },
+    opciones,
+  );
+
+export class ReporteGeneralDto {
+  @Recortar()
+  @Matches(/^(TODAS|[1-9]\d*)$/, {
+    message: 'Selecciona una dependencia válida o TODAS',
+  })
+  dependencia!: string;
+
+  @Recortar()
+  @FechaReal({ message: 'La fecha de inicio no es válida' })
+  fecha_inicio!: string;
+
+  @Recortar()
+  @FechaReal({ message: 'La fecha de término no es válida' })
+  @NoAnteriorA('fecha_inicio', {
+    message: 'La fecha de término no puede ser anterior a la de inicio',
+  })
+  fecha_fin!: string;
+
+  @Transform(aEntero)
+  @IsIn(TIPOS_MOVIMIENTO_REPORTE, {
+    message: 'El tipo de movimiento no es válido',
+  })
+  tipo_movimiento_id!: number;
+
+  @Transform(aEntero)
+  @IsIn([0, 1], {
+    message: 'Indica si el reporte es de enviados o no enviados',
+  })
+  enviados!: number;
 }

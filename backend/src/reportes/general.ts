@@ -1,0 +1,96 @@
+import { ColumnaExcel } from '../documentos/excel.service';
+import { ServidorPublico } from '../database/models/servidor-publico.model';
+
+// Excel de 18 columnas del reporte general (general.blade.php del sistema
+// viejo). Lo comparten el reporte general, no obligados, estadísticas y fiscal.
+
+export const TIPO_DECLARACION_SIMPLIFICADA = 'DECLARACION SIMPLIFICADA';
+export const TIPO_DECLARACION_COMPLETA = 'DECLARACION COMPLETA';
+
+export const COLUMNAS_GENERAL: ColumnaExcel[] = [
+  { encabezado: 'NOMBRE', campo: 'nombre', ancho: 22 },
+  { encabezado: 'APELLIDO PATERNO', campo: 'primerApellido', ancho: 20 },
+  { encabezado: 'APELLIDO MATERNO', campo: 'segundoApellido', ancho: 20 },
+  { encabezado: 'CURP', campo: 'curp', ancho: 22 },
+  { encabezado: 'RFC', campo: 'rfc', ancho: 18 },
+  { encabezado: 'CARGO', campo: 'cargo', ancho: 30 },
+  { encabezado: 'DEPENDENCIA', campo: 'dependencia', ancho: 36 },
+  { encabezado: 'DIRECCION', campo: 'direccion', ancho: 36 },
+  { encabezado: 'DEPARTAMENTO', campo: 'departamento', ancho: 36 },
+  { encabezado: 'NIVEL CARGO', campo: 'nivelCargo', ancho: 12 },
+  { encabezado: 'CORREO', campo: 'correo', ancho: 30 },
+  { encabezado: 'TELEFONO', campo: 'telefono', ancho: 16 },
+  { encabezado: 'T. DE MOVIMIENTO', campo: 'tipoMovimiento', ancho: 22 },
+  { encabezado: 'F. DE MOVIMIENTO', campo: 'fechaDeclaracion', ancho: 16 },
+  { encabezado: 'TIPO DECLARACION', campo: 'tipoDeclaracion', ancho: 28 },
+  { encabezado: 'ENVÍO', campo: 'envio', ancho: 24 },
+  { encabezado: 'ESTADO DEL SP', campo: 'estadoSp', ancho: 16 },
+  { encabezado: 'ESTATUS', campo: 'estatus', ancho: 22 },
+];
+
+/** Columnas del Excel general, en orden. */
+export const columnasGeneral = (): ColumnaExcel[] => COLUMNAS_GENERAL;
+
+const mayusculas = (valor: string | null | undefined): string =>
+  (valor ?? '').toLocaleUpperCase('es-MX');
+
+/**
+ * Simplificada: niveles menores a 25 y 44 a 45; del resto, quien presenta
+ * versión larga (el viejo la llama también SIMPLIFICADA). Si el nivel no
+ * empieza con número, solo decide presenta_version_larga.
+ */
+export function tipoDeclaracion(
+  nivelCargo: string | null | undefined,
+  presentaVersionLarga: boolean,
+): string {
+  const nivel = Number.parseInt((nivelCargo ?? '').trim().slice(0, 2), 10);
+  if (!Number.isNaN(nivel) && (nivel < 25 || (nivel >= 44 && nivel < 46))) {
+    return TIPO_DECLARACION_SIMPLIFICADA;
+  }
+  return presentaVersionLarga
+    ? TIPO_DECLARACION_SIMPLIFICADA
+    : TIPO_DECLARACION_COMPLETA;
+}
+
+export interface DeclaracionGeneral {
+  tipoMovimientoId: number;
+  fechaDeclaracion: string;
+  fechaEnvio: string | null;
+  obligado: boolean;
+  telefonoPersonal: string | null;
+}
+
+/** Una fila de las 18 columnas; los campos de texto van en mayúsculas. */
+export function filaGeneral(
+  servidor: ServidorPublico,
+  declaracion: DeclaracionGeneral,
+  tipoMovimiento: string,
+  estatus: string,
+): Record<string, unknown> {
+  const telefono = declaracion.telefonoPersonal?.trim();
+  return {
+    nombre: mayusculas(servidor.nombre),
+    primerApellido: mayusculas(servidor.primerApellido),
+    segundoApellido: mayusculas(servidor.segundoApellido),
+    curp: mayusculas(servidor.curp),
+    rfc: mayusculas(`${servidor.rfc ?? ''}${servidor.homoclave ?? ''}`),
+    cargo: mayusculas(servidor.cargo),
+    dependencia: mayusculas(servidor.dependencia?.nombre),
+    direccion: mayusculas(servidor.direccion?.nombre),
+    departamento: mayusculas(servidor.departamento?.nombre),
+    nivelCargo: (servidor.nivelCargo ?? '').trim(),
+    correo: servidor.usuario?.email || 'Sin Correo',
+    telefono: telefono || 'Sin telefono',
+    tipoMovimiento,
+    fechaDeclaracion: declaracion.fechaDeclaracion,
+    tipoDeclaracion: tipoDeclaracion(
+      servidor.nivelCargo,
+      !!servidor.presentaVersionLarga,
+    ),
+    envio: declaracion.fechaEnvio
+      ? `ENVIADA EL: ${declaracion.fechaEnvio}`
+      : 'SIN ENVIO',
+    estadoSp: declaracion.obligado ? 'OBLIGADO' : 'NO OBLIGADO',
+    estatus,
+  };
+}

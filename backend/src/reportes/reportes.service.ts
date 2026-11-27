@@ -16,9 +16,20 @@ import {
   TipoMovimientoMcg,
 } from '../database/models/tipo-movimiento-mcg.model';
 import { ColumnaExcel, ExcelService } from '../documentos/excel.service';
+import { User } from '../database/models/user.model';
 import { hoyMexico } from '../servidores/movimientos.reglas';
 import { TipoReporteCorreo } from './dto/reportes.dto';
-import { estatusOmisos, estatusPreventivo } from './plazos';
+import { columnasGeneral, filaGeneral } from './general';
+import { estatusGeneral, estatusOmisos, estatusPreventivo } from './plazos';
+
+export interface ParametrosGeneral {
+  /** null = todas las dependencias. */
+  dependenciaId: number | null;
+  fechaInicio: string;
+  fechaFin: string;
+  tipoMovimientoId: number;
+  enviados: boolean;
+}
 
 export interface FilaReporte {
   /** Id de la declaración. */
@@ -190,6 +201,70 @@ export class ReportesService {
       });
     }
     return this.excel.generar('Correos', columnasCorreo(tipo), filas);
+  }
+
+  /**
+   * Excel general (PDFController::general): declaraciones obligadas de un
+   * movimiento, de una dependencia o de todas. Enviadas: fecha de envío en el
+   * rango; no enviadas: fecha de declaración en el rango y sin envío.
+   */
+  async general(p: ParametrosGeneral): Promise<Buffer> {
+    const servidores = await this.servidorModel.findAll({
+      where:
+        p.dependenciaId === null ? {} : { tipoDependenciaId: p.dependenciaId },
+      include: [
+        TipoDependencia,
+        TipoDireccion,
+        TipoDepartamento,
+        { model: User, attributes: ['id', 'servidorPublicoId', 'email'] },
+      ],
+    });
+    const servidorPorId = new Map(servidores.map((s) => [Number(s.id), s]));
+
+    const declaraciones =
+      servidores.length === 0
+        ? []
+        : await this.declaracionModel.findAll({
+            where: {
+              servidorPublicoId: [...servidorPorId.keys()],
+              tipoMovimientoId: p.tipoMovimientoId,
+              obligado: { [Op.ne]: false },
+              ...(p.enviados
+                ? { fechaEnvio: { [Op.between]: [p.fechaInicio, p.fechaFin] } }
+                : {
+                    fechaDeclaracion: {
+                      [Op.between]: [p.fechaInicio, p.fechaFin],
+                    },
+                    fechaEnvio: null,
+                  }),
+            },
+            order: [['id', 'ASC']],
+          });
+
+    const tipos = await this.tipoMovimientoModel.findAll({ paranoid: false });
+    const valorTipo = new Map(tipos.map((t) => [Number(t.id), t.valor]));
+    const hoy = hoyMexico();
+
+    const filas: Record<string, unknown>[] = [];
+    for (const d of declaraciones) {
+      const servidor = servidorPorId.get(Number(d.servidorPublicoId));
+      if (!servidor) continue;
+      const tipoMovimientoId = Number(d.tipoMovimientoId);
+      filas.push(
+        filaGeneral(
+          servidor,
+          d,
+          valorTipo.get(tipoMovimientoId) ?? '',
+          estatusGeneral({
+            tipoMovimientoId,
+            fechaDeclaracion: d.fechaDeclaracion,
+            fechaEnvio: d.fechaEnvio,
+            hoy,
+          }),
+        ),
+      );
+    }
+    return this.excel.generar('General', columnasGeneral(), filas);
   }
 
   // ---- Apoyo ----

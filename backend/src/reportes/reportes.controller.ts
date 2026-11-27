@@ -23,6 +23,8 @@ import {
   OficioOmisoDto,
   OficioPreventivoDto,
   RangoFechasDto,
+  ReporteGeneralDto,
+  TODAS_LAS_DEPENDENCIAS,
   ReporteCorreoDto,
 } from './dto/reportes.dto';
 import { OficiosService } from './oficios.service';
@@ -94,5 +96,20 @@ export class ReportesController {
       query.fecha_fin,
     );
     return respuestaExcel(buffer, 'correo.xlsx');
+  }
+
+  @Get('general/excel')
+  async generalExcel(@Query() query: ReporteGeneralDto) {
+    const buffer = await this.reportes.general({
+      dependenciaId:
+        query.dependencia === TODAS_LAS_DEPENDENCIAS
+          ? null
+          : Number(query.dependencia),
+      fechaInicio: query.fecha_inicio,
+      fechaFin: query.fecha_fin,
+      tipoMovimientoId: query.tipo_movimiento_id,
+      enviados: query.enviados === 1,
+    });
+    return respuestaExcel(buffer, 'general.xlsx');
   }
 }

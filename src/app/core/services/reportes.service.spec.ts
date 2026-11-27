@@ -91,6 +91,26 @@ describe('ReportesService', () => {
     req.flush(new Blob(['x']));
   });
 
+  it('descarga el Excel general con los filtros como parámetros', () => {
+    servicio
+      .excelGeneral({
+        dependencia: 'TODAS',
+        fechaInicio: '2026-01-01',
+        fechaFin: '2026-06-30',
+        tipoMovimientoId: 3,
+        enviados: false,
+      })
+      .subscribe();
+    const req = http.expectOne((r) => r.url === '/api/reportes/general/excel');
+    expect(req.request.params.get('dependencia')).toBe('TODAS');
+    expect(req.request.params.get('fecha_inicio')).toBe('2026-01-01');
+    expect(req.request.params.get('fecha_fin')).toBe('2026-06-30');
+    expect(req.request.params.get('tipo_movimiento_id')).toBe('3');
+    expect(req.request.params.get('enviados')).toBe('0');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['x']));
+  });
+
   it('un error JSON en una respuesta blob llega con el mensaje del servidor', async () => {
     let error: { error?: { message?: string }; status?: number } | undefined;
     servicio

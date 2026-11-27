@@ -1,0 +1,51 @@
+@use '../reportes';
+
+:host {
+  display: block;
+}
+
+.reportes-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+
+  .campo {
+    flex: 1 1 180px;
+    max-width: 260px;
+
+    &--ancho {
+      flex-basis: 280px;
+      max-width: 360px;
+    }
+  }
+
+  &__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+}
+
+.ayuda {
+  margin: 0 0 0.5rem;
+  color: var(--brand-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 767.98px) {
+  .filtros .campo,
+  .filtros .campo--ancho {
+    max-width: none;
+  }
+}

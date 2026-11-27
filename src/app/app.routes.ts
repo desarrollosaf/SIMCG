@@ -41,7 +41,8 @@ export const routes: Routes = [
         path: 'reportes',
         canActivate: [roleGuard('reportes')],
         data: { titulo: 'Reporte General' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/reportes/general/general').then((m) => m.ReportesGeneral),
       },
       {
         path: 'oficios',
@@ -82,7 +83,8 @@ export const routes: Routes = [
       {
         path: 'reportes/omisos',
         canActivate: [roleGuard('reportes')],
-        loadComponent: () => import('./features/reportes/omisos/omisos').then((m) => m.ReportesOmisos),
+        loadComponent: () =>
+          import('./features/reportes/omisos/omisos').then((m) => m.ReportesOmisos),
       },
       {
         path: 'reportes/preventivos',
