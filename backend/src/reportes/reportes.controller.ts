@@ -24,6 +24,7 @@ import {
   OficioPreventivoDto,
   RangoFechasDto,
   ReporteGeneralDto,
+  ReporteNoObligadosDto,
   TODAS_LAS_DEPENDENCIAS,
   ReporteCorreoDto,
 } from './dto/reportes.dto';
@@ -111,5 +112,19 @@ export class ReportesController {
       enviados: query.enviados === 1,
     });
     return respuestaExcel(buffer, 'general.xlsx');
+  }
+
+  @Get('no-obligados/excel')
+  async noObligadosExcel(@Query() query: ReporteNoObligadosDto) {
+    const buffer = await this.reportes.noObligados({
+      dependenciaId:
+        query.dependencia === TODAS_LAS_DEPENDENCIAS
+          ? null
+          : Number(query.dependencia),
+      fechaInicio: query.fecha_inicio,
+      fechaFin: query.fecha_fin,
+      tipoMovimientoId: query.tipo_movimiento_id,
+    });
+    return respuestaExcel(buffer, 'no-obligados.xlsx');
   }
 }

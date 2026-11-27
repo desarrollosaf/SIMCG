@@ -1,0 +1,71 @@
+<section class="reportes-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Reporte No Obligados"
+      subtitulo="Exporta declaraciones marcadas como no obligadas por dependencia y rango de fechas"
+    />
+
+    <form class="filtros" (submit)="$event.preventDefault(); generar()" novalidate>
+      <div class="campo campo--ancho">
+        <label for="no-obligados-dependencia">Seleccionar dependencia *</label>
+        <select
+          id="no-obligados-dependencia"
+          required
+          [value]="dependencia()"
+          (change)="alCambiar('dependencia', $event)"
+        >
+          <option value="" disabled [selected]="!dependencia()">Selecciona una dependencia</option>
+          <option [value]="todas">TODAS LAS DEPENDENCIAS</option>
+          @for (d of dependencias(); track d.id) {
+            <option [value]="d.id">{{ d.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="no-obligados-inicio">Fecha de inicio *</label>
+        <input
+          id="no-obligados-inicio"
+          type="date"
+          required
+          [value]="fechaInicio()"
+          (input)="alCambiar('fechaInicio', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="no-obligados-fin">Fecha de término *</label>
+        <input
+          id="no-obligados-fin"
+          type="date"
+          required
+          [value]="fechaFin()"
+          (input)="alCambiar('fechaFin', $event)"
+        />
+      </div>
+      <div class="campo">
+        <label for="no-obligados-movimiento">Tipo de Movimiento *</label>
+        <select
+          id="no-obligados-movimiento"
+          required
+          [value]="tipoMovimiento()"
+          (change)="alCambiar('tipoMovimiento', $event)"
+        >
+          <option value="" disabled [selected]="!tipoMovimiento()">Selecciona un movimiento</option>
+          @for (t of tiposMovimiento(); track t.id) {
+            <option [value]="t.id">{{ t.valor }}</option>
+          }
+        </select>
+      </div>
+      <div class="filtros__acciones">
+        <button type="submit" class="btn btn--primary" [disabled]="exportando()">
+          <app-icono nombre="descargar" />
+          {{ exportando() ? 'Generando…' : 'Generar EXCEL' }}
+        </button>
+      </div>
+    </form>
+
+    <p class="ayuda">
+      Selecciona una dependencia (o todas), un rango de fechas y el tipo de movimiento para generar
+      el reporte de servidores no obligados en Excel.
+    </p>
+  </div>
+</section>

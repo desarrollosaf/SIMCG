@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op } from 'sequelize';
+import { Op, WhereOptions } from 'sequelize';
 import { Declaracion } from '../database/models/declaracion.model';
 import {
   EnvioCorreo,
@@ -30,6 +30,8 @@ export interface ParametrosGeneral {
   tipoMovimientoId: number;
   enviados: boolean;
 }
+
+export type ParametrosNoObligados = Omit<ParametrosGeneral, 'enviados'>;
 
 export interface FilaReporte {
   /** Id de la declaración. */
@@ -209,9 +211,39 @@ export class ReportesService {
    * rango; no enviadas: fecha de declaración en el rango y sin envío.
    */
   async general(p: ParametrosGeneral): Promise<Buffer> {
+    return this.excelDeclaraciones('General', p.dependenciaId, {
+      tipoMovimientoId: p.tipoMovimientoId,
+      obligado: { [Op.ne]: false },
+      ...(p.enviados
+        ? { fechaEnvio: { [Op.between]: [p.fechaInicio, p.fechaFin] } }
+        : {
+            fechaDeclaracion: { [Op.between]: [p.fechaInicio, p.fechaFin] },
+            fechaEnvio: null,
+          }),
+    });
+  }
+
+  /**
+   * Excel de no obligados (PDFController::NObligados): declaraciones marcadas
+   * como no obligadas de un movimiento, con fecha de declaración en el rango,
+   * enviadas o no. Mismas 18 columnas que el general.
+   */
+  async noObligados(p: ParametrosNoObligados): Promise<Buffer> {
+    return this.excelDeclaraciones('No obligados', p.dependenciaId, {
+      tipoMovimientoId: p.tipoMovimientoId,
+      obligado: false,
+      fechaDeclaracion: { [Op.between]: [p.fechaInicio, p.fechaFin] },
+    });
+  }
+
+  /** Servidores de la dependencia (o todos) + sus declaraciones que cumplen la condición. */
+  private async excelDeclaraciones(
+    hoja: string,
+    dependenciaId: number | null,
+    condicion: WhereOptions,
+  ): Promise<Buffer> {
     const servidores = await this.servidorModel.findAll({
-      where:
-        p.dependenciaId === null ? {} : { tipoDependenciaId: p.dependenciaId },
+      where: dependenciaId === null ? {} : { tipoDependenciaId: dependenciaId },
       include: [
         TipoDependencia,
         TipoDireccion,
@@ -227,16 +259,7 @@ export class ReportesService {
         : await this.declaracionModel.findAll({
             where: {
               servidorPublicoId: [...servidorPorId.keys()],
-              tipoMovimientoId: p.tipoMovimientoId,
-              obligado: { [Op.ne]: false },
-              ...(p.enviados
-                ? { fechaEnvio: { [Op.between]: [p.fechaInicio, p.fechaFin] } }
-                : {
-                    fechaDeclaracion: {
-                      [Op.between]: [p.fechaInicio, p.fechaFin],
-                    },
-                    fechaEnvio: null,
-                  }),
+              ...condicion,
             },
             order: [['id', 'ASC']],
           });
@@ -264,7 +287,7 @@ export class ReportesService {
         ),
       );
     }
-    return this.excel.generar('General', columnasGeneral(), filas);
+    return this.excel.generar(hoja, columnasGeneral(), filas);
   }
 
   // ---- Apoyo ----

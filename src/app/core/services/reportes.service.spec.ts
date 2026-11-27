@@ -111,6 +111,23 @@ describe('ReportesService', () => {
     req.flush(new Blob(['x']));
   });
 
+  it('descarga el Excel de no obligados sin parámetro de enviados', () => {
+    servicio
+      .excelNoObligados({
+        dependencia: 4,
+        fechaInicio: '2026-01-01',
+        fechaFin: '2026-06-30',
+        tipoMovimientoId: 2,
+      })
+      .subscribe();
+    const req = http.expectOne((r) => r.url === '/api/reportes/no-obligados/excel');
+    expect(req.request.params.get('dependencia')).toBe('4');
+    expect(req.request.params.get('tipo_movimiento_id')).toBe('2');
+    expect(req.request.params.has('enviados')).toBe(false);
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['x']));
+  });
+
   it('un error JSON en una respuesta blob llega con el mensaje del servidor', async () => {
     let error: { error?: { message?: string }; status?: number } | undefined;
     servicio

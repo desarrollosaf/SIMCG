@@ -124,7 +124,7 @@ const NoAnteriorA = (otro: string, opciones?: ValidationOptions) =>
     opciones,
   );
 
-export class ReporteGeneralDto {
+export class ReporteNoObligadosDto {
   @Recortar()
   @Matches(/^(TODAS|[1-9]\d*)$/, {
     message: 'Selecciona una dependencia válida o TODAS',
@@ -147,7 +147,9 @@ export class ReporteGeneralDto {
     message: 'El tipo de movimiento no es válido',
   })
   tipo_movimiento_id!: number;
+}
 
+export class ReporteGeneralDto extends ReporteNoObligadosDto {
   @Transform(aEntero)
   @IsIn([0, 1], {
     message: 'Indica si el reporte es de enviados o no enviados',

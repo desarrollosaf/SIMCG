@@ -108,7 +108,10 @@ export const routes: Routes = [
         path: 'reportes/no-obligados',
         canActivate: [roleGuard('reportes')],
         data: { titulo: 'Reporte No Obligados' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/reportes/no-obligados/no-obligados').then(
+            (m) => m.ReportesNoObligados,
+          ),
       },
       {
         path: 'estadisticas/situacion-padron',

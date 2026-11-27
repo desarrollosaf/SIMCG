@@ -24,12 +24,15 @@ export interface FilaReporte {
 
 export type TipoReporteCorreo = 'PREVENTIVO' | 'REMISION';
 
-export interface ReporteGeneralSolicitud {
+export interface ReporteNoObligadosSolicitud {
   /** Id de la dependencia o 'TODAS'. */
   dependencia: number | 'TODAS';
   fechaInicio: string;
   fechaFin: string;
   tipoMovimientoId: number;
+}
+
+export interface ReporteGeneralSolicitud extends ReporteNoObligadosSolicitud {
   enviados: boolean;
 }
 
@@ -139,14 +142,27 @@ export class ReportesService {
   }
 
   excelGeneral(datos: ReporteGeneralSolicitud): Observable<HttpResponse<Blob>> {
-    const params = new HttpParams()
+    return this.excelDeclaraciones(
+      'general',
+      this.paramsNoObligados(datos).set('enviados', datos.enviados ? 1 : 0),
+    );
+  }
+
+  excelNoObligados(datos: ReporteNoObligadosSolicitud): Observable<HttpResponse<Blob>> {
+    return this.excelDeclaraciones('no-obligados', this.paramsNoObligados(datos));
+  }
+
+  private paramsNoObligados(datos: ReporteNoObligadosSolicitud): HttpParams {
+    return new HttpParams()
       .set('dependencia', String(datos.dependencia))
       .set('fecha_inicio', datos.fechaInicio)
       .set('fecha_fin', datos.fechaFin)
-      .set('tipo_movimiento_id', datos.tipoMovimientoId)
-      .set('enviados', datos.enviados ? 1 : 0);
+      .set('tipo_movimiento_id', datos.tipoMovimientoId);
+  }
+
+  private excelDeclaraciones(ruta: string, params: HttpParams): Observable<HttpResponse<Blob>> {
     return this.http
-      .get(`${this.base}/general/excel`, { params, responseType: 'blob', observe: 'response' })
+      .get(`${this.base}/${ruta}/excel`, { params, responseType: 'blob', observe: 'response' })
       .pipe(leerErrorDeBlob());
   }
 }

@@ -256,6 +256,108 @@ describe('ReportesService.general', () => {
   });
 });
 
+describe('ReportesService.noObligados', () => {
+  let servicio: ReportesService;
+  const servidorModel = { findAll: jest.fn() };
+  const tipoMovimientoModel = { findAll: jest.fn() };
+  const declaracionModel = { findAll: jest.fn() };
+
+  const params = {
+    dependenciaId: 4 as number | null,
+    fechaInicio: '2026-01-01',
+    fechaFin: '2026-06-30',
+    tipoMovimientoId: 2,
+  };
+  const consultaDeclaraciones = () =>
+    (declaracionModel.findAll.mock.calls as unknown[][])[0][0] as {
+      where: Record<string, unknown>;
+    };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+    tipoMovimientoModel.findAll.mockResolvedValue([
+      { id: 2, valor: 'CONCLUSION' },
+    ]);
+    const modulo = await Test.createTestingModule({
+      providers: [
+        ReportesService,
+        ExcelService,
+        { provide: getModelToken(ServidorPublico), useValue: servidorModel },
+        {
+          provide: getModelToken(TipoMovimientoMcg),
+          useValue: tipoMovimientoModel,
+        },
+        {
+          provide: getModelToken(EnvioCorreo),
+          useValue: { findAll: jest.fn() },
+        },
+        {
+          provide: getModelToken(Declaracion, 'declaranet'),
+          useValue: declaracionModel,
+        },
+      ],
+    }).compile();
+    servicio = modulo.get(ReportesService);
+  });
+
+  it('filtra no obligados, por fecha de declaración, sin filtrar por envío', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.noObligados(params);
+
+    expect(
+      (servidorModel.findAll.mock.calls as unknown[][])[0][0],
+    ).toMatchObject({ where: { tipoDependenciaId: 4 } });
+    const { where } = consultaDeclaraciones();
+    expect(where.servidorPublicoId).toEqual([1]);
+    expect(where.tipoMovimientoId).toBe(2);
+    expect(where.obligado).toBe(false);
+    expect(where.fechaDeclaracion).toBeDefined();
+    expect(where).not.toHaveProperty('fechaEnvio');
+  });
+
+  it('todas las dependencias: no filtra los servidores', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.noObligados({ ...params, dependenciaId: null });
+    expect(
+      (servidorModel.findAll.mock.calls as unknown[][])[0][0],
+    ).toMatchObject({ where: {} });
+  });
+
+  it('sin servidores no consulta declaraciones y trae solo encabezados', async () => {
+    servidorModel.findAll.mockResolvedValue([]);
+    const filas = leer(await servicio.noObligados(params));
+    expect(declaracionModel.findAll).not.toHaveBeenCalled();
+    expect(filas).toEqual([ENCABEZADOS_GENERAL]);
+  });
+
+  it('genera las 18 columnas con NO OBLIGADO, enviadas o no', async () => {
+    servidorModel.findAll.mockResolvedValue([servidor(1)]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1, {
+        tipoMovimientoId: 2,
+        obligado: false,
+        fechaDeclaracion: '2026-01-01',
+        fechaEnvio: '2026-01-05',
+      }),
+      declaracion(2, {
+        tipoMovimientoId: 2,
+        obligado: false,
+        fechaDeclaracion: '2026-01-02',
+      }),
+    ]);
+    const filas = leer(await servicio.noObligados(params));
+    expect(filas[0]).toEqual(ENCABEZADOS_GENERAL);
+    expect(filas).toHaveLength(3);
+    expect(filas[1][12]).toBe('CONCLUSION');
+    expect(filas[1][15]).toBe('ENVIADA EL: 2026-01-05');
+    expect(filas[1][16]).toBe('NO OBLIGADO');
+    expect(filas[2][15]).toBe('SIN ENVIO');
+    expect(filas[2][16]).toBe('NO OBLIGADO');
+  });
+});
+
 describe('tipoDeclaracion', () => {
   it.each([
     ['10-1', false, 'DECLARACION SIMPLIFICADA'],
