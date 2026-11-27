@@ -587,6 +587,14 @@ describe('OficiosService', () => {
       );
     });
 
+    it('con envíos apagados no registra envio_correos y devuelve simulado', async () => {
+      conImagenes([IMAGEN_ENCABEZADO_CORREO, IMAGEN_CORREO_INICIAL]);
+      correo.enviar.mockResolvedValue({ simulado: true });
+      const r = await servicio.enviarCorreoPreventivo(55, 20);
+      expect(r).toEqual({ simulado: true });
+      expect(envioCorreoModel.create).not.toHaveBeenCalled();
+    });
+
     it('ingreso/reingreso: asunto exacto, destinatario e imagen INICIAL por cid', async () => {
       conImagenes([
         IMAGEN_ENCABEZADO_CORREO,

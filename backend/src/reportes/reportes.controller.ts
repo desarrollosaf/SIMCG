@@ -182,8 +182,11 @@ export class ReportesController {
     @Param('declaracionId', ParseIntPipe) id: number,
     @Req() req: Request,
   ) {
-    await this.oficios.enviarCorreoPreventivo(id, usuarioId(req));
-    return { ok: true };
+    const { simulado } = await this.oficios.enviarCorreoPreventivo(
+      id,
+      usuarioId(req),
+    );
+    return { ok: true, simulado };
   }
 
   @Get('correos/excel')

@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { CorreoService } from './correo.service';
@@ -18,7 +18,9 @@ describe('CorreoService', () => {
   });
 
   it('sin MAIL_HOST lanza error claro', async () => {
-    const servicio = new CorreoService(configCon({}));
+    const servicio = new CorreoService(
+      configCon({ ENVIOS_HABILITADOS: 'true' }),
+    );
     const mensaje = { para: 'a@b.mx', asunto: 'x', html: '<p>x</p>' };
     await expect(servicio.enviar(mensaje)).rejects.toThrow(
       ServiceUnavailableException,
@@ -32,6 +34,7 @@ describe('CorreoService', () => {
   it('envía con la configuración y adjuntos por cid', async () => {
     const servicio = new CorreoService(
       configCon({
+        ENVIOS_HABILITADOS: 'true',
         MAIL_HOST: 'smtp.local',
         MAIL_PORT: '465',
         MAIL_USER: 'u',
@@ -43,7 +46,7 @@ describe('CorreoService', () => {
     const adjuntos = [
       { filename: 'i.png', content: Buffer.from('x'), cid: 'i' },
     ];
-    await servicio.enviar({
+    const resultado = await servicio.enviar({
       para: 'a@b.mx',
       asunto: 'Asunto',
       html: '<img src="cid:i">',
@@ -55,12 +58,52 @@ describe('CorreoService', () => {
       secure: true,
       auth: { user: 'u', pass: 'p' },
     });
+    expect(resultado).toEqual({ simulado: false });
     expect(sendMail).toHaveBeenCalledWith({
       from: 'Contraloría <c@local>',
       to: 'a@b.mx',
       subject: 'Asunto',
       html: '<img src="cid:i">',
       attachments: adjuntos,
+    });
+  });
+
+  describe('ENVIOS_HABILITADOS apagado', () => {
+    const mensaje = {
+      para: ['a@b.mx', 'c@d.mx'],
+      asunto: 'Asunto',
+      html: '<p>x</p>',
+      adjuntos: [{ filename: 'i.png', content: Buffer.from('x') }],
+    };
+
+    it.each<Record<string, string>>([{}, { ENVIOS_HABILITADOS: 'false' }, { ENVIOS_HABILITADOS: '' }])(
+      'no llama al transporte y devuelve simulado (%j)',
+      async (extra) => {
+        const servicio = new CorreoService(
+          configCon({ MAIL_HOST: 'smtp.local', ...extra }),
+        );
+        const aviso = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        await expect(servicio.enviar(mensaje)).resolves.toEqual({
+          simulado: true,
+        });
+        expect(nodemailer.createTransport).not.toHaveBeenCalled();
+        expect(sendMail).not.toHaveBeenCalled();
+        const registro = String(aviso.mock.calls[0][0]);
+        expect(registro).toContain('a@b.mx, c@d.mx');
+        expect(registro).toContain('Asunto');
+        expect(registro).toContain('i.png');
+        aviso.mockRestore();
+      },
+    );
+
+    it('apagado no exige MAIL_HOST', async () => {
+      const servicio = new CorreoService(configCon({}));
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      await expect(servicio.enviar(mensaje)).resolves.toEqual({
+        simulado: true,
+      });
     });
   });
 });

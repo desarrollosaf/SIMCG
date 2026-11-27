@@ -24,6 +24,16 @@ export interface MensajeCorreo {
   adjuntos?: AdjuntoCorreo[];
 }
 
+export interface ResultadoEnvio {
+  /** true: ENVIOS_HABILITADOS está apagado y no salió nada a nadie. */
+  simulado: boolean;
+}
+
+/** Solo el valor «true» enciende los envíos; ausente o cualquier otro = apagado. */
+export const enviosHabilitados = (config: ConfigService): boolean =>
+  (config.get<string>('ENVIOS_HABILITADOS') ?? '').trim().toLowerCase() ===
+  'true';
+
 @Injectable()
 export class CorreoService {
   private readonly logger = new Logger(CorreoService.name);
@@ -53,7 +63,15 @@ export class CorreoService {
     return this.transporte;
   }
 
-  async enviar(mensaje: MensajeCorreo): Promise<void> {
+  async enviar(mensaje: MensajeCorreo): Promise<ResultadoEnvio> {
+    if (!enviosHabilitados(this.config)) {
+      const para = ([] as string[]).concat(mensaje.para).join(', ');
+      const adjuntos = (mensaje.adjuntos ?? []).map((a) => a.filename);
+      this.logger.warn(
+        `[ENVIOS_HABILITADOS=false] Correo NO enviado. Para: ${para} | Asunto: ${mensaje.asunto} | Adjuntos: ${adjuntos.join(', ') || 'ninguno'}`,
+      );
+      return { simulado: true };
+    }
     const transporte = this.obtenerTransporte();
     const info = (await transporte.sendMail({
       from: this.config.get<string>('MAIL_FROM') || undefined,
@@ -63,5 +81,6 @@ export class CorreoService {
       attachments: mensaje.adjuntos,
     })) as { messageId?: string };
     this.logger.log(`Correo enviado (${info.messageId ?? 's/id'})`);
+    return { simulado: false };
   }
 }
