@@ -81,6 +81,15 @@ export class CorreoService {
     return this.captura;
   }
 
+  /** habilitados: salen al destinatario real; capturados: con envíos apagados van a Mailpit. */
+  modo(): { habilitados: boolean; capturados: boolean } {
+    const habilitados = enviosHabilitados(this.config);
+    const captura = (
+      this.config.get<string>('CORREO_CAPTURA_HOST') ?? ''
+    ).trim();
+    return { habilitados, capturados: !habilitados && captura !== '' };
+  }
+
   async enviar(mensaje: MensajeCorreo): Promise<ResultadoEnvio> {
     if (!enviosHabilitados(this.config)) {
       const para = ([] as string[]).concat(mensaje.para).join(', ');

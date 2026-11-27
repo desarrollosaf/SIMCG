@@ -177,6 +177,12 @@ export class ReportesController {
     return respuestaPdf(pdf.buffer, pdf.nombre);
   }
 
+  /** Si los correos salen de verdad o se quedan en desarrollo (para avisar antes de enviar). */
+  @Get('envios/modo')
+  modoEnvios() {
+    return this.oficios.modoEnvios();
+  }
+
   @Post('preventivos/:declaracionId/correo')
   async correoPreventivo(
     @Param('declaracionId', ParseIntPipe) id: number,

@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
+import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { FilaReporte, ReportesService } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AccionFila, columnaAcciones } from '../../../shared/acciones/acciones-celda';
@@ -176,9 +176,17 @@ export class ReportesPreventivos {
   /** Pide confirmación y envía el correo preventivo; muestra el éxito o el error del servidor. */
   protected async enviarCorreo(fila: FilaReporte): Promise<void> {
     if (this.enviando().has(fila.id)) return;
+    const modo = await firstValueFrom(this.reportes.modoEnvios().pipe(catchError(() => of(null))));
+    const aviso = !modo
+      ? ''
+      : modo.habilitados
+        ? ''
+        : modo.capturados
+          ? ' Modo desarrollo: no le llegará; quedará en el buzón de pruebas (Mailpit).'
+          : ' Modo desarrollo: no se enviará; solo se registra en el log.';
     const confirmado = await this.confirmacion.confirmar({
-      titulo: 'Enviar correo',
-      mensaje: `¿Enviar el correo preventivo a ${nombreFila(fila, true)}?`,
+      titulo: modo && !modo.habilitados ? 'Enviar correo (modo desarrollo)' : 'Enviar correo',
+      mensaje: `¿Enviar el correo preventivo a ${nombreFila(fila, true)}?${aviso}`,
       textoConfirmar: 'Enviar',
     });
     if (!confirmado) return;

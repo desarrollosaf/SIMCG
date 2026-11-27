@@ -24,7 +24,11 @@ const fila = (id: number): FilaReporte => ({
 });
 
 describe('ReportesPreventivos', () => {
-  const servicio = { preventivos: vi.fn(), enviarCorreoPreventivo: vi.fn() };
+  const servicio = {
+    preventivos: vi.fn(),
+    enviarCorreoPreventivo: vi.fn(),
+    modoEnvios: vi.fn(() => of({ habilitados: false, capturados: true })),
+  };
   const toast = { success: vi.fn(), info: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
   const confirmacion = { confirmar: vi.fn() };
 
@@ -79,6 +83,7 @@ describe('ReportesPreventivos', () => {
     const c = crear();
     await c.enviarCorreo(fila(1));
     expect(confirmacion.confirmar).toHaveBeenCalledTimes(1);
+    expect(confirmacion.confirmar.mock.calls[0][0].mensaje).toContain('Modo desarrollo');
     expect(servicio.enviarCorreoPreventivo).toHaveBeenCalledWith(1);
     expect(toast.success).toHaveBeenCalledWith('Correo enviado con éxito.');
     expect(c.enviando().size).toBe(0);

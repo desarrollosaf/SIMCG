@@ -284,6 +284,11 @@ export class ReportesService {
       .pipe(leerErrorDeBlob());
   }
 
+  /** Si los correos llegan al destinatario real o se quedan en desarrollo (Mailpit / log). */
+  modoEnvios(): Observable<{ habilitados: boolean; capturados: boolean }> {
+    return this.http.get<{ habilitados: boolean; capturados: boolean }>(`${this.base}/envios/modo`);
+  }
+
   enviarCorreoPreventivo(
     declaracionId: number,
   ): Observable<{ ok: boolean; simulado?: boolean; capturado?: boolean }> {

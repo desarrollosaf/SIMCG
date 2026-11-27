@@ -406,6 +406,10 @@ export class OficiosService {
     return { simulado: false };
   }
 
+  modoEnvios(): { habilitados: boolean; capturados: boolean } {
+    return this.correo.modo();
+  }
+
   // ---- Apoyo ----
 
   private async cargarContexto(declaracionId: number): Promise<{
