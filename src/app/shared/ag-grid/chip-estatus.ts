@@ -35,6 +35,11 @@ import { TonoEstado } from './estado-celda';
       background: var(--info-bg);
       color: var(--info-ink);
     }
+
+    :host([data-tono='aviso']) {
+      background: var(--warning-bg);
+      color: var(--warning-ink);
+    }
   `,
 })
 export class ChipEstatus {

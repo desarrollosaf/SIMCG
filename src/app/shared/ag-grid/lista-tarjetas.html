@@ -1,7 +1,7 @@
 <ul class="tarjetas" [attr.aria-label]="etiqueta()">
   @for (fila of filas(); track id()(fila)) {
     <li class="tarjeta">
-      <app-avatar-iniciales [nombre]="titulo()(fila)" />
+      <app-avatar-iniciales [nombre]="titulo()(fila)" [iniciales]="iniciales()?.(fila) ?? null" />
       <div class="tarjeta__textos">
         <strong class="tarjeta__titulo">{{ titulo()(fila) }}</strong>
         @if (subtitulo()?.(fila); as sub) {

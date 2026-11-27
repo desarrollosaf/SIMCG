@@ -16,6 +16,7 @@ import {
   AG_GRID_LOCALE,
   simcgGridTheme,
 } from '../../../shared/ag-grid/ag-grid-setup';
+import { inicialesDe } from '../../../shared/ag-grid/avatar-iniciales';
 import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
 import { CeldaEstatus } from '../../../shared/ag-grid/celda-estatus';
 import { ListaTarjetas } from '../../../shared/ag-grid/lista-tarjetas';
@@ -120,6 +121,8 @@ export class ServidoresLista implements OnDestroy {
   // Presentación de las tarjetas móviles (las mismas filas que el grid).
   protected readonly idTarjeta = (f: ServidorFila) => f.id;
   protected readonly tituloTarjeta = (f: ServidorFila) => f.nombre;
+  protected readonly inicialesTarjeta = (f: ServidorFila) =>
+    inicialesDe(f.nombre, f.primerApellido);
   protected readonly subtituloTarjeta = (f: ServidorFila) => f.curp;
   protected readonly detalleTarjeta = adscripcion;
   protected readonly estatusTarjeta = estatusServidor;
@@ -346,6 +349,7 @@ export class ServidoresLista implements OnDestroy {
         cellRenderer: CeldaDosNiveles,
         cellRendererParams: {
           avatar: true,
+          iniciales: (f: ServidorFila) => inicialesDe(f.nombre, f.primerApellido),
           monoSecundario: true,
           principal: (f: ServidorFila) => f.nombre,
           secundario: (f: ServidorFila) => f.curp,

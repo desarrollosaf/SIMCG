@@ -10,6 +10,8 @@ export interface CeldaDosNivelesParams<T = unknown> extends ICellRendererParams<
   secundario?: (fila: T) => string | null | undefined;
   /** Muestra un avatar con las iniciales del texto principal. */
   avatar?: boolean;
+  /** Iniciales del avatar (nombre + primer apellido); si falta, se derivan del texto principal. */
+  iniciales?: (fila: T) => string;
   /** Secundario en tipografía monoespaciada (CURP, folios…). */
   monoSecundario?: boolean;
 }
@@ -17,6 +19,7 @@ export interface CeldaDosNivelesParams<T = unknown> extends ICellRendererParams<
 interface Contenido {
   principal: string;
   secundario: string;
+  iniciales: string | null;
 }
 
 /** Celda de dos niveles (principal + secundario) para tablas sin scroll horizontal. */
@@ -27,7 +30,7 @@ interface Contenido {
   imports: [AvatarIniciales],
   template: `
     @if (avatar()) {
-      <app-avatar-iniciales [nombre]="contenido().principal" />
+      <app-avatar-iniciales [nombre]="contenido().principal" [iniciales]="contenido().iniciales" />
     }
     <div class="textos">
       <span class="principal" [title]="contenido().principal">{{ contenido().principal }}</span>
@@ -80,7 +83,11 @@ interface Contenido {
   `,
 })
 export class CeldaDosNiveles<T = unknown> implements ICellRendererAngularComp {
-  protected readonly contenido = signal<Contenido>({ principal: '', secundario: '' });
+  protected readonly contenido = signal<Contenido>({
+    principal: '',
+    secundario: '',
+    iniciales: null,
+  });
   protected readonly avatar = signal(false);
   protected readonly mono = signal(false);
 
@@ -97,8 +104,9 @@ export class CeldaDosNiveles<T = unknown> implements ICellRendererAngularComp {
         ? {
             principal: params.principal(fila) ?? '',
             secundario: params.secundario?.(fila) ?? '',
+            iniciales: params.iniciales?.(fila) ?? null,
           }
-        : { principal: '', secundario: '' },
+        : { principal: '', secundario: '', iniciales: null },
     );
     return true;
   }

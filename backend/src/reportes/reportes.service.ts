@@ -148,6 +148,39 @@ export class ReportesService {
     );
   }
 
+  /**
+   * Padrón de servidores públicos (PDFController::buildDeclPadron): todas las
+   * declaraciones obligadas, sin las de intereses (tipo 5), con su estatus
+   * calculado (OMISO, EN TIEMPO, ENVIO EXTEMPORANEO o ENVIO EN TIEMPO).
+   * Una sola consulta de declaraciones, una de servidores y una de tipos: sin N+1.
+   */
+  async padron(): Promise<FilaReporte[]> {
+    const declaraciones = await this.declaracionModel.findAll({
+      // Solo lo que usa filas(): con ~20 mil declaraciones se nota en memoria.
+      attributes: [
+        'id',
+        'servidorPublicoId',
+        'tipoMovimientoId',
+        'fechaDeclaracion',
+        'fechaEnvio',
+      ],
+      where: {
+        obligado: { [Op.ne]: false },
+        tipoMovimientoId: { [Op.ne]: TIPO_MOV_INTERESES },
+      },
+      order: [['id', 'ASC']],
+    });
+    const hoy = hoyMexico();
+    return this.filas(declaraciones, (d) =>
+      estatusGeneral({
+        tipoMovimientoId: Number(d.tipoMovimientoId),
+        fechaDeclaracion: d.fechaDeclaracion,
+        fechaEnvio: d.fechaEnvio,
+        hoy,
+      }),
+    );
+  }
+
   /** Excel de los oficios/correos registrados en envio_correos (ReporteCorreo). */
   async excelCorreos(
     tipo: TipoReporteCorreo,

@@ -94,6 +94,11 @@ export class ReportesService {
     return this.http.get<FilaReporte[]>(`${this.base}/omisos`, { params });
   }
 
+  /** Padrón: todas las declaraciones obligadas (sin intereses) con su estado. */
+  padron(): Observable<FilaReporte[]> {
+    return this.http.get<FilaReporte[]>(`${this.base}/padron`);
+  }
+
   preventivos(): Observable<FilaReporte[]> {
     return this.http.get<FilaReporte[]>(`${this.base}/preventivos`);
   }

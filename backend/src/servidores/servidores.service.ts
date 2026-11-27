@@ -142,6 +142,7 @@ export class ServidoresService {
         return {
           id: s.id,
           nombre: nombreCompleto(s),
+          primerApellido: s.primerApellido ?? null,
           curp: s.curp,
           dependencia: s.dependencia?.nombre ?? null,
           direccion: s.direccion?.nombre ?? null,

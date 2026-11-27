@@ -55,6 +55,11 @@ export class ReportesController {
     return this.reportes.preventivos();
   }
 
+  @Get('padron')
+  padron() {
+    return this.reportes.padron();
+  }
+
   @Get('omisos/:declaracionId/oficio-previo')
   oficioPrevioOmiso(@Param('declaracionId', ParseIntPipe) id: number) {
     return this.oficios.oficioPrevio(id, TIPO_CORREO_REMISION);

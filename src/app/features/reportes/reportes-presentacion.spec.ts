@@ -48,7 +48,7 @@ describe('reportes-presentacion', () => {
     expect(estatusVisual(fila())).toEqual({ texto: 'OMISO', tono: 'error' });
     expect(estatusVisual(fila({ estatus: 'ENVIO EXTEMPORANEO' }))).toEqual({
       texto: 'ENVIO EXTEMPORANEO',
-      tono: 'info',
+      tono: 'aviso',
     });
     expect(estatusVisual(fila({ estatus: 'EN TIEMPO' }))).toEqual({
       texto: 'EN TIEMPO',
@@ -57,7 +57,10 @@ describe('reportes-presentacion', () => {
   });
 
   it('busca sin acentos ni mayúsculas, con todas las palabras', () => {
-    const filas = [fila(), fila({ id: 2, nombre: 'Luis', cargo: 'Analista', estatus: 'EN TIEMPO' })];
+    const filas = [
+      fila(),
+      fila({ id: 2, nombre: 'Luis', cargo: 'Analista', estatus: 'EN TIEMPO' }),
+    ];
     expect(filtrarFilas(filas, '').length).toBe(2);
     expect(filtrarFilas(filas, 'LUIS gomez').map((f) => f.id)).toEqual([2]);
     expect(filtrarFilas(filas, 'en tiempo').map((f) => f.id)).toEqual([2]);

@@ -152,6 +152,67 @@ describe('ReportesService', () => {
     });
   });
 
+  describe('padron', () => {
+    it('devuelve las 4 situaciones con la fila completa del servidor', async () => {
+      const viejo = sumarDias(HOY, -100);
+      declaracionModel.findAll.mockResolvedValue([
+        declaracion(1, { fechaDeclaracion: viejo }), // omiso
+        declaracion(2, {
+          fechaDeclaracion: viejo,
+          fechaEnvio: sumarDias(viejo, 90),
+        }), // extemporáneo
+        declaracion(3, {
+          fechaDeclaracion: viejo,
+          fechaEnvio: sumarDias(viejo, 10),
+        }), // enviada en tiempo (sin espacio final)
+        declaracion(4, { fechaDeclaracion: sumarDias(HOY, -10) }), // en tiempo
+        declaracion(5, { servidorPublicoId: 99 }), // servidor dado de baja: no sale
+      ]);
+      servidorModel.findAll.mockResolvedValue([servidor(1)]);
+
+      const filas = await servicio.padron();
+
+      expect(filas.map((f) => [f.id, f.estatus])).toEqual([
+        [1, 'OMISO'],
+        [2, 'ENVIO EXTEMPORANEO'],
+        [3, 'ENVIO EN TIEMPO'],
+        [4, 'EN TIEMPO'],
+      ]);
+      expect(filas[0]).toMatchObject({
+        servidorId: 1,
+        nombre: 'Ana',
+        dependencia: 'Dep',
+        direccion: 'Dir',
+        departamento: 'Depto',
+        tipoMovimiento: 'INGRESO',
+        fechaEnvio: null,
+      });
+    });
+
+    it('consulta obligadas sin intereses, en una sola pasada (sin N+1)', async () => {
+      declaracionModel.findAll.mockResolvedValue([declaracion(1)]);
+      servidorModel.findAll.mockResolvedValue([servidor(1)]);
+      await servicio.padron();
+      const { where, attributes } = (
+        declaracionModel.findAll.mock.calls as unknown[][]
+      )[0][0] as { where: Record<string, unknown>; attributes: string[] };
+      expect(Object.keys(where).sort()).toEqual([
+        'obligado',
+        'tipoMovimientoId',
+      ]);
+      expect(attributes).toContain('fechaEnvio');
+      expect(declaracionModel.findAll).toHaveBeenCalledTimes(1);
+      expect(servidorModel.findAll).toHaveBeenCalledTimes(1);
+      expect(tipoMovimientoModel.findAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('sin declaraciones no consulta servidores', async () => {
+      declaracionModel.findAll.mockResolvedValue([]);
+      expect(await servicio.padron()).toEqual([]);
+      expect(servidorModel.findAll).not.toHaveBeenCalled();
+    });
+  });
+
   describe('preventivos', () => {
     it('devuelve solo EN TIEMPO (sin envío y límite posterior a hoy)', async () => {
       declaracionModel.findAll.mockResolvedValue([

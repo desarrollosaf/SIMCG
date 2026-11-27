@@ -16,6 +16,7 @@ export interface UltimoMovimiento {
 export interface ServidorFila {
   id: number;
   nombre: string;
+  primerApellido: string | null;
   curp: string | null;
   dependencia: string | null;
   direccion: string | null;

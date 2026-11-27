@@ -71,7 +71,7 @@ export function columnasReporte(mayusculas: boolean): ColDef<FilaReporte>[] {
       headerName: 'F. DE MOVIMIENTO',
       minWidth: 130,
       flex: 0.9,
-      valueGetter: (p) => (p.data?.fechaDeclaracion ?? ''),
+      valueGetter: (p) => p.data?.fechaDeclaracion ?? '',
     }),
     ordenable({
       colId: 'envio',

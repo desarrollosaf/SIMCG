@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { AvatarIniciales, iniciales } from './avatar-iniciales';
+import { AvatarIniciales, iniciales, inicialesDe } from './avatar-iniciales';
 import { CeldaDosNiveles, CeldaDosNivelesParams } from './celda-dos-niveles';
 import { CeldaEstatus, CeldaEstatusParams } from './celda-estatus';
 import { ChipEstatus } from './chip-estatus';
@@ -17,6 +17,15 @@ describe('iniciales', () => {
     expect(iniciales('ana lópez díaz')).toBe('AL');
     expect(iniciales('  Luis ')).toBe('L');
     expect(iniciales(null)).toBe('');
+  });
+});
+
+describe('inicialesDe', () => {
+  it('nombre + primer apellido, en mayúscula y con acentos', () => {
+    expect(inicialesDe('ana maría', 'lópez')).toBe('AL');
+    expect(inicialesDe('álvaro', 'ñandú')).toBe('ÁÑ');
+    expect(inicialesDe('Luis', null)).toBe('L');
+    expect(inicialesDe(null, undefined)).toBe('');
   });
 });
 

@@ -27,11 +27,7 @@
         }
       </div>
 
-      <app-filtros-popover
-        barra-acciones
-        [activos]="filtros()"
-        (limpiar)="limpiarFiltros()"
-      >
+      <app-filtros-popover barra-acciones [activos]="filtros()" (limpiar)="limpiarFiltros()">
         <label class="filtro-check">
           <input
             type="checkbox"
@@ -115,6 +111,7 @@
           [acciones]="acciones"
           [id]="idTarjeta"
           [titulo]="tituloTarjeta"
+          [iniciales]="inicialesTarjeta"
           [subtitulo]="subtituloTarjeta"
           [detalle]="detalleTarjeta"
           [estatus]="estatusTarjeta"

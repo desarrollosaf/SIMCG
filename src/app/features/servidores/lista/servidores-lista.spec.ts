@@ -24,6 +24,7 @@ const pagina = (total: number) => ({
         {
           id: 1,
           nombre: 'ANA',
+          primerApellido: 'LOPEZ',
           curp: 'X',
           dependencia: 'D',
           direccion: null,

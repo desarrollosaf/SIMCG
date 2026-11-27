@@ -22,6 +22,8 @@ export class ListaTarjetas<T = unknown> {
   readonly acciones = input<AccionFila<T>[]>([]);
   readonly id = input.required<(fila: T) => string | number>();
   readonly titulo = input.required<(fila: T) => string>();
+  /** Iniciales del avatar; si falta, se derivan del título. */
+  readonly iniciales = input<(fila: T) => string>();
   readonly subtitulo = input<(fila: T) => string | null | undefined>();
   /** Segunda línea de contexto (p. ej. dependencia). */
   readonly detalle = input<(fila: T) => string | null | undefined>();

@@ -39,40 +39,47 @@ export function adscripcionSecundaria(f: FilaReporte, mayusculas = false): strin
 
 /** Columna ENVÍO: «ENVIADA EL: aaaa-mm-dd» o «SIN ENVIO». */
 export function envioFila(f: FilaReporte): string {
-  return f.fechaEnvio ? `ENVIADA EL: ${(f.fechaEnvio ?? '')}` : 'SIN ENVIO';
+  return f.fechaEnvio ? `ENVIADA EL: ${f.fechaEnvio ?? ''}` : 'SIN ENVIO';
 }
 
 /** Etiqueta de color del estado del servidor público. */
 export function estatusVisual(f: FilaReporte): EstadoVisual {
   const estatus = (f.estatus ?? '').toUpperCase();
   if (estatus.includes('OMISO')) return { texto: f.estatus, tono: 'error' };
-  if (estatus.includes('EXTEMPORANEO')) return { texto: f.estatus, tono: 'info' };
+  if (estatus.includes('EXTEMPORANEO')) return { texto: f.estatus, tono: 'aviso' };
   if (estatus.includes('EN TIEMPO')) return { texto: f.estatus, tono: 'ok' };
   return { texto: f.estatus, tono: 'neutro' };
 }
 
-const sinAcentos = (t: string): string =>
-  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Texto de búsqueda de cada fila, calculado una sola vez: con ~20 mil filas (padrón)
+// normalizar en cada tecla se nota.
+const pajares = new WeakMap<FilaReporte, string>();
 
 /** Búsqueda en el navegador sobre las columnas visibles (como el buscador de DataTables). */
 export function filtrarFilas(filas: FilaReporte[], texto: string): FilaReporte[] {
   const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return filas;
   return filas.filter((f) => {
-    const pajar = sinAcentos(
-      [
-        nombreFila(f),
-        f.curp,
-        f.cargo,
-        f.dependencia,
-        f.direccion,
-        f.departamento,
-        f.tipoMovimiento,
-        f.fechaDeclaracion,
-        envioFila(f),
-        f.estatus,
-      ].join(' '),
-    );
+    let pajar = pajares.get(f);
+    if (pajar === undefined) {
+      pajar = sinAcentos(
+        [
+          nombreFila(f),
+          f.curp,
+          f.cargo,
+          f.dependencia,
+          f.direccion,
+          f.departamento,
+          f.tipoMovimiento,
+          f.fechaDeclaracion,
+          envioFila(f),
+          f.estatus,
+        ].join(' '),
+      );
+      pajares.set(f, pajar);
+    }
     return palabras.every((p) => pajar.includes(p));
   });
 }
@@ -98,14 +105,14 @@ function valorOrden(f: FilaReporte, clave: ClaveOrden): string {
   }
 }
 
+const colador = new Intl.Collator('es', { sensitivity: 'base' });
+
 export function ordenarFilas(filas: FilaReporte[], orden: Orden | null): FilaReporte[] {
   if (!orden) return filas;
   const signo = orden.direccion === 'asc' ? 1 : -1;
-  return [...filas].sort(
-    (a, b) =>
-      signo *
-      valorOrden(a, orden.clave).localeCompare(valorOrden(b, orden.clave), 'es', {
-        sensitivity: 'base',
-      }),
-  );
+  // Se calcula el valor de cada fila una vez (no en cada comparación).
+  return filas
+    .map((fila) => ({ fila, valor: valorOrden(fila, orden.clave) }))
+    .sort((a, b) => signo * colador.compare(a.valor, b.valor))
+    .map((x) => x.fila);
 }

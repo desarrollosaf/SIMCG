@@ -117,7 +117,8 @@ export const routes: Routes = [
         path: 'estadisticas/situacion-padron',
         canActivate: [roleGuard('estadisticas')],
         data: { titulo: 'Situación del Padrón' },
-        loadComponent: proximamente,
+        loadComponent: () =>
+          import('./features/reportes/padron/padron').then((m) => m.ReportesPadron),
       },
       {
         path: 'evoluciones-patrimoniales',

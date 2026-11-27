@@ -10,6 +10,15 @@ export function iniciales(nombre: string | null | undefined): string {
     .toLocaleUpperCase('es-MX');
 }
 
+/** Iniciales como el sistema anterior: primera letra del nombre + primera del primer apellido. */
+export function inicialesDe(
+  nombre: string | null | undefined,
+  primerApellido: string | null | undefined,
+): string {
+  const letra = (t: string | null | undefined) => (t ?? '').trim().charAt(0);
+  return (letra(nombre) + letra(primerApellido)).toLocaleUpperCase('es-MX');
+}
+
 /** Círculo con las iniciales de una persona. */
 @Component({
   selector: 'app-avatar-iniciales',
@@ -36,5 +45,7 @@ export function iniciales(nombre: string | null | undefined): string {
 })
 export class AvatarIniciales {
   readonly nombre = input<string | null>('');
-  protected readonly texto = computed(() => iniciales(this.nombre()));
+  /** Iniciales ya calculadas; si vienen, tienen prioridad sobre las derivadas de `nombre`. */
+  readonly iniciales = input<string | null>(null);
+  protected readonly texto = computed(() => this.iniciales() ?? iniciales(this.nombre()));
 }

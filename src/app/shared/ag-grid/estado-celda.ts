@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 
-export type TonoEstado = 'ok' | 'error' | 'info' | 'neutro';
+export type TonoEstado = 'ok' | 'error' | 'info' | 'aviso' | 'neutro';
 
 export interface EstadoVisual {
   texto: string;
@@ -43,6 +43,11 @@ export interface EstadoCeldaParams extends ICellRendererParams {
     .insignia[data-tono='info'] {
       background: var(--info-bg);
       color: var(--info-ink);
+    }
+
+    .insignia[data-tono='aviso'] {
+      background: var(--warning-bg);
+      color: var(--warning-ink);
     }
   `,
 })
