@@ -65,6 +65,14 @@ services:
 
     restart: unless-stopped
 
+  # Buzón de pruebas: captura los correos de desarrollo (web en http://localhost:8025).
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    container_name: simcg-mailpit
+    ports:
+      - "8025:8025"
+    restart: unless-stopped
+
   adminer:
     image: adminer:6.3.1
     container_name: simcg-adminer

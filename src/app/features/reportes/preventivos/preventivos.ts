@@ -187,7 +187,9 @@ export class ReportesPreventivos {
     this.reportes.enviarCorreoPreventivo(fila.id).subscribe({
       next: (r) => {
         this.marcarEnvio(fila.id, false);
-        if (r?.simulado) this.toast.info('Modo desarrollo: no se envió el correo.');
+        if (r?.capturado)
+          this.toast.info('Modo desarrollo: el correo quedó en el buzón de pruebas (Mailpit).');
+        else if (r?.simulado) this.toast.info('Modo desarrollo: no se envió el correo.');
         else this.toast.success('Correo enviado con éxito.');
       },
       error: (err: unknown) => {

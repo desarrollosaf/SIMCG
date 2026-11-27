@@ -58,7 +58,7 @@ describe('CorreoService', () => {
       secure: true,
       auth: { user: 'u', pass: 'p' },
     });
-    expect(resultado).toEqual({ simulado: false });
+    expect(resultado).toEqual({ simulado: false, capturado: false });
     expect(sendMail).toHaveBeenCalledWith({
       from: 'Contraloría <c@local>',
       to: 'a@b.mx',
@@ -76,34 +76,60 @@ describe('CorreoService', () => {
       adjuntos: [{ filename: 'i.png', content: Buffer.from('x') }],
     };
 
-    it.each<Record<string, string>>([{}, { ENVIOS_HABILITADOS: 'false' }, { ENVIOS_HABILITADOS: '' }])(
-      'no llama al transporte y devuelve simulado (%j)',
-      async (extra) => {
-        const servicio = new CorreoService(
-          configCon({ MAIL_HOST: 'smtp.local', ...extra }),
-        );
-        const aviso = jest
-          .spyOn(Logger.prototype, 'warn')
-          .mockImplementation(() => undefined);
-        await expect(servicio.enviar(mensaje)).resolves.toEqual({
-          simulado: true,
-        });
-        expect(nodemailer.createTransport).not.toHaveBeenCalled();
-        expect(sendMail).not.toHaveBeenCalled();
-        const registro = String(aviso.mock.calls[0][0]);
-        expect(registro).toContain('a@b.mx, c@d.mx');
-        expect(registro).toContain('Asunto');
-        expect(registro).toContain('i.png');
-        aviso.mockRestore();
-      },
-    );
+    it.each<Record<string, string>>([
+      {},
+      { ENVIOS_HABILITADOS: 'false' },
+      { ENVIOS_HABILITADOS: '' },
+    ])('no llama al transporte y devuelve simulado (%j)', async (extra) => {
+      const servicio = new CorreoService(
+        configCon({ MAIL_HOST: 'smtp.local', ...extra }),
+      );
+      const aviso = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      await expect(servicio.enviar(mensaje)).resolves.toEqual({
+        simulado: true,
+        capturado: false,
+      });
+      expect(nodemailer.createTransport).not.toHaveBeenCalled();
+      expect(sendMail).not.toHaveBeenCalled();
+      const registro = String(aviso.mock.calls[0][0]);
+      expect(registro).toContain('a@b.mx, c@d.mx');
+      expect(registro).toContain('Asunto');
+      expect(registro).toContain('i.png');
+      aviso.mockRestore();
+    });
 
     it('apagado no exige MAIL_HOST', async () => {
       const servicio = new CorreoService(configCon({}));
       jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
       await expect(servicio.enviar(mensaje)).resolves.toEqual({
         simulado: true,
+        capturado: false,
       });
+    });
+
+    it('con CORREO_CAPTURA_HOST lo manda al buzón de pruebas, no al SMTP real', async () => {
+      const servicio = new CorreoService(
+        configCon({
+          MAIL_HOST: 'smtp.real',
+          CORREO_CAPTURA_HOST: 'mailpit:1025',
+        }),
+      );
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      await expect(servicio.enviar(mensaje)).resolves.toEqual({
+        simulado: true,
+        capturado: true,
+      });
+      expect(nodemailer.createTransport).toHaveBeenCalledTimes(1);
+      expect(nodemailer.createTransport).toHaveBeenCalledWith({
+        host: 'mailpit',
+        port: 1025,
+        secure: false,
+      });
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: mensaje.para, subject: 'Asunto' }),
+      );
     });
   });
 });

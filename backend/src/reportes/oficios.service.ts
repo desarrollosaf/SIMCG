@@ -310,7 +310,7 @@ export class OficiosService {
   async enviarCorreoPreventivo(
     declaracionId: number,
     usuarioId: number,
-  ): Promise<{ simulado: boolean }> {
+  ): Promise<{ simulado: boolean; capturado?: boolean }> {
     const contexto = await this.cargarContexto(declaracionId);
     const envia = await this.servidorDelUsuario(usuarioId);
     const usuario = await this.userModel.findOne({
@@ -376,7 +376,8 @@ export class OficiosService {
       adjuntos,
     });
     // Envíos apagados (desarrollo): no se registra un envío que no ocurrió.
-    if (resultado?.simulado) return { simulado: true };
+    if (resultado?.simulado)
+      return { simulado: true, capturado: !!resultado.capturado };
 
     // id_servidor_realizo: el servidor público del usuario que envía el correo.
     const existente = await this.envioCorreoModel.findOne({

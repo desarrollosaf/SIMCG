@@ -591,7 +591,7 @@ describe('OficiosService', () => {
       conImagenes([IMAGEN_ENCABEZADO_CORREO, IMAGEN_CORREO_INICIAL]);
       correo.enviar.mockResolvedValue({ simulado: true });
       const r = await servicio.enviarCorreoPreventivo(55, 20);
-      expect(r).toEqual({ simulado: true });
+      expect(r).toEqual({ simulado: true, capturado: false });
       expect(envioCorreoModel.create).not.toHaveBeenCalled();
     });
 
