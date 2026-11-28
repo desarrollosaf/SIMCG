@@ -31,7 +31,7 @@ import { ServidoresRefresco } from '../servidores-refresco';
 import { CambiarObligado } from './cambiar-obligado';
 import { CeldaPdf, EstadoPdf } from './celda-pdf';
 
-const SIN_OFICIO = 'NO HAY OFICIO';
+const SIN_OFICIO = 'Sin oficio';
 const SIN_ENVIO = 'SIN ENVÍO';
 
 /** Fechas ISO (yyyy-mm-dd): comparan bien como texto; sin fecha va como vacío. */
