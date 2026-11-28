@@ -40,9 +40,9 @@ describe('EstadisticasService', () => {
 
   it('cuenta solo declaraciones de servidores del padrón, sin intereses y por fecha de declaración', async () => {
     declaracionModel.findAll.mockResolvedValue([
-      { tipoMovimientoId: '1', obligado: 1, enviado: '1', total: '10' },
-      { tipoMovimientoId: '1', obligado: 1, enviado: '0', total: '2' },
-      { tipoMovimientoId: '3', obligado: 0, enviado: '1', total: '4' },
+      { tipoMovimientoId: '1', obligado: 1, conEnvio: '1', total: '10' },
+      { tipoMovimientoId: '1', obligado: 1, conEnvio: '0', total: '2' },
+      { tipoMovimientoId: '3', obligado: 0, conEnvio: '1', total: '4' },
     ]);
     const r = await servicio.generar('2025-01-01', '2025-12-31');
 

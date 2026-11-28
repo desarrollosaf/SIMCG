@@ -24,7 +24,7 @@ import {
 interface FilaGrupo {
   tipoMovimientoId: number | string;
   obligado: number | boolean;
-  enviado: number | string;
+  conEnvio: number | string;
   total: number | string;
 }
 
@@ -72,7 +72,9 @@ export class EstadisticasService {
       attributes: [
         'tipoMovimientoId',
         'obligado',
-        [literal('fecha_envio IS NOT NULL'), 'enviado'],
+        // Alias distinto de la columna «enviado» que ya existe en declaraciones:
+        // con ese nombre el GROUP BY agrupaba por la columna y no por la fecha de envío.
+        [literal('fecha_envio IS NOT NULL'), 'conEnvio'],
         [fn('COUNT', col('id')), 'total'],
       ],
       where: {
@@ -81,14 +83,14 @@ export class EstadisticasService {
         fechaDeclaracion: { [Op.between]: [fechaInicio, fechaFin] },
       },
       // MySQL permite agrupar por el alias de una expresión del SELECT.
-      group: ['tipo_movimiento_id', 'obligado', 'enviado'],
+      group: ['tipo_movimiento_id', 'obligado', 'conEnvio'],
       raw: true,
     })) as unknown as FilaGrupo[];
 
     return filas.map((f) => ({
       tipoMovimientoId: Number(f.tipoMovimientoId),
       obligado: Number(f.obligado) !== 0,
-      enviado: Number(f.enviado) === 1,
+      enviado: Number(f.conEnvio) === 1,
       total: Number(f.total),
     }));
   }
