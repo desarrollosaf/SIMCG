@@ -6,12 +6,12 @@ import { TablaDatos } from '../../shared/utils/exportar-tabla';
 export const TITULO_MOVIMIENTOS = 'Gráfica de servidores públicos por tipo de movimiento';
 // En el sistema viejo decía «y extemporáneos», pero nunca hubo esa serie.
 export const TITULO_OFICIOS = 'Gráfica de oficios preventivos y por omisión';
-export const SUBTITULO_OFICIOS = 'MCG';
+export const SUBTITULO_OFICIOS = 'Oficios generados en el periodo';
 
 /** Categorías de la gráfica de servidores: los 4 movimientos (ids 1 a 4) y los no obligados. */
 export const CATEGORIAS_MOVIMIENTOS = [
   'INICIAL',
-  'INICIAL(REINGRESO)',
+  'INICIAL (REINGRESO)',
   'MODIFICACIÓN',
   'CONCLUSIÓN',
   'NO OBLIGADOS',
@@ -27,27 +27,35 @@ export function subtituloMovimientos(d: Estadisticas): string {
   );
 }
 
-/** Presentaron y no presentaron por categoría, en el orden de CATEGORIAS_MOVIMIENTOS. */
+/**
+ * Presentaron y no presentaron por categoría, en el orden de CATEGORIAS_MOVIMIENTOS.
+ * Las categorías sin datos en el periodo (p. ej. INICIAL (REINGRESO), que ya no se usa)
+ * no se muestran; si ninguna tiene datos se dejan todas en cero.
+ */
 export function datosMovimientos(d: Estadisticas): {
+  categorias: string[];
   presentaron: number[];
   noPresentaron: number[];
 } {
   const filas = [...d.movimientos].sort((a, b) => a.tipoMovimientoId - b.tipoMovimientoId);
+  const presentaron = [...filas.map((m) => m.presentaron), d.noObligados.presentaron];
+  const noPresentaron = [...filas.map((m) => m.noPresentaron), d.noObligados.noPresentaron];
+  const indices = CATEGORIAS_MOVIMIENTOS.map((_, i) => i).filter(
+    (i) => (presentaron[i] ?? 0) + (noPresentaron[i] ?? 0) > 0,
+  );
+  const usar = indices.length > 0 ? indices : CATEGORIAS_MOVIMIENTOS.map((_, i) => i);
   return {
-    presentaron: [...filas.map((m) => m.presentaron), d.noObligados.presentaron],
-    noPresentaron: [...filas.map((m) => m.noPresentaron), d.noObligados.noPresentaron],
+    categorias: usar.map((i) => CATEGORIAS_MOVIMIENTOS[i]),
+    presentaron: usar.map((i) => presentaron[i] ?? 0),
+    noPresentaron: usar.map((i) => noPresentaron[i] ?? 0),
   };
 }
 
 export function tablaMovimientos(d: Estadisticas): TablaDatos {
-  const { presentaron, noPresentaron } = datosMovimientos(d);
+  const { categorias, presentaron, noPresentaron } = datosMovimientos(d);
   return {
     encabezados: ['Tipo de movimiento', ...SERIES_MOVIMIENTOS],
-    filas: CATEGORIAS_MOVIMIENTOS.map((categoria, i) => [
-      categoria,
-      presentaron[i],
-      noPresentaron[i],
-    ]),
+    filas: categorias.map((categoria, i) => [categoria, presentaron[i], noPresentaron[i]]),
   };
 }
 
@@ -126,18 +134,18 @@ function barrasHorizontales(def: DefinicionBarras, paleta: Paleta, exportando: b
 }
 
 export function opcionesMovimientos(d: Estadisticas): ConstructorOpciones {
-  const { presentaron, noPresentaron } = datosMovimientos(d);
+  const { categorias, presentaron, noPresentaron } = datosMovimientos(d);
   return (paleta, exportando) =>
     barrasHorizontales(
       {
         titulo: TITULO_MOVIMIENTOS,
         subtitulo: subtituloMovimientos(d),
-        categorias: CATEGORIAS_MOVIMIENTOS,
+        categorias,
         series: [
           { nombre: SERIES_MOVIMIENTOS[0], datos: presentaron },
           { nombre: SERIES_MOVIMIENTOS[1], datos: noPresentaron },
         ],
-        ejeValores: 'Servidores Públicos',
+        ejeValores: 'Servidores públicos',
       },
       paleta,
       exportando,

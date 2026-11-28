@@ -30,7 +30,7 @@ describe('graficas-estadisticas', () => {
   it('las categorías son las del sistema viejo', () => {
     expect(CATEGORIAS_MOVIMIENTOS).toEqual([
       'INICIAL',
-      'INICIAL(REINGRESO)',
+      'INICIAL (REINGRESO)',
       'MODIFICACIÓN',
       'CONCLUSIÓN',
       'NO OBLIGADOS',
@@ -43,19 +43,20 @@ describe('graficas-estadisticas', () => {
     );
   });
 
-  it('ordena los movimientos por id y agrega los no obligados al final', () => {
+  it('ordena por id, agrega no obligados y oculta categorías sin datos', () => {
     expect(datosMovimientos(datos)).toEqual({
-      presentaron: [10, 0, 7, 4, 1],
-      noPresentaron: [1, 0, 2, 5, 3],
+      categorias: ['INICIAL', 'MODIFICACIÓN', 'CONCLUSIÓN', 'NO OBLIGADOS'],
+      presentaron: [10, 7, 4, 1],
+      noPresentaron: [1, 2, 5, 3],
     });
   });
 
   it('tabla para CSV/XLS: una fila por categoría', () => {
     const tabla = tablaMovimientos(datos);
     expect(tabla.encabezados).toEqual(['Tipo de movimiento', 'Presentaron', 'No presentaron']);
-    expect(tabla.filas).toHaveLength(5);
-    expect(tabla.filas[2]).toEqual(['MODIFICACIÓN', 7, 2]);
-    expect(tabla.filas[4]).toEqual(['NO OBLIGADOS', 1, 3]);
+    expect(tabla.filas).toHaveLength(4);
+    expect(tabla.filas[1]).toEqual(['MODIFICACIÓN', 7, 2]);
+    expect(tabla.filas[3]).toEqual(['NO OBLIGADOS', 1, 3]);
     expect(tablaOficios(datos)).toEqual({
       encabezados: ['Oficios', 'Preventivo', 'Omiso'],
       filas: [['Oficios', 6, 32]],
@@ -65,11 +66,11 @@ describe('graficas-estadisticas', () => {
   it('la gráfica de servidores son barras horizontales con dos series y etiquetas', () => {
     const o = opcionesMovimientos(datos)(PALETA_CLARA, false) as any;
     expect(o.yAxis.type).toBe('category');
-    expect(o.yAxis.data).toEqual(CATEGORIAS_MOVIMIENTOS);
-    expect(o.xAxis.name).toBe('Servidores Públicos');
+    expect(o.yAxis.data).toEqual(['INICIAL', 'MODIFICACIÓN', 'CONCLUSIÓN', 'NO OBLIGADOS']);
+    expect(o.xAxis.name).toBe('Servidores públicos');
     expect(o.series.map((s: any) => s.name)).toEqual(['Presentaron', 'No presentaron']);
     expect(o.series.every((s: any) => s.type === 'bar' && s.label.show)).toBe(true);
-    expect(o.series[0].data).toEqual([10, 0, 7, 4, 1]);
+    expect(o.series[0].data).toEqual([10, 7, 4, 1]);
   });
 
   it('la gráfica de oficios tiene Preventivo y Omiso y el eje dice Oficios', () => {
@@ -89,7 +90,7 @@ describe('graficas-estadisticas', () => {
     expect(pantalla.title.show).toBe(false);
     expect(imagen.title.show).toBe(true);
     expect(imagen.title.text).toBe(TITULO_OFICIOS);
-    expect(imagen.title.subtext).toBe('MCG');
+    expect(imagen.title.subtext).toBe('Oficios generados en el periodo');
   });
 
   it('ECharts dibuja el SVG de exportación con título, series y etiquetas', () => {
@@ -107,7 +108,7 @@ describe('graficas-estadisticas', () => {
     instancia.dispose();
     expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).toContain('Gráfica de servidores públicos por tipo de movimiento');
-    expect(svg).toContain('INICIAL(REINGRESO)');
+    expect(svg).toContain('MODIFICACIÓN');
     expect(svg).toContain('No presentaron');
     expect(svg).toContain('MODIFICACIÓN');
   });
