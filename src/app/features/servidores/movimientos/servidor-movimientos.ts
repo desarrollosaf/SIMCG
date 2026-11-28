@@ -214,6 +214,7 @@ export class ServidorMovimientos {
       cellRendererParams: {
         principal: (m: Movimiento) => `Preventivo: ${m.oficioPreventivo ?? SIN_OFICIO}`,
         secundario: (m: Movimiento) => `Remisión: ${m.oficioRemision ?? SIN_OFICIO}`,
+        mismoEstilo: true,
       },
     },
     {
@@ -242,7 +243,9 @@ export class ServidorMovimientos {
     },
     {
       colId: 'pdf',
-      headerName: 'PDF',
+      headerName: 'Declaración (PDF)',
+      headerClass: 'ag-center-aligned-header',
+      cellClass: 'celda-centrada',
       minWidth: 195,
       flex: 1.3,
       sortable: false,

@@ -73,7 +73,7 @@ describe('ReportesAclaraciones', () => {
       'Servidor público',
       'Dependencia / cargo',
       'Tipo de movimiento',
-      'PDF',
+      'Aclaración (PDF)',
     ]);
   });
 

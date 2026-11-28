@@ -153,8 +153,10 @@ export class ReportesFiscal {
     {
       colId: 'documento',
       headerName: 'Documento fiscal',
-      width: 140,
-      minWidth: 120,
+      width: 170,
+      headerClass: 'ag-center-aligned-header',
+      cellClass: 'celda-centrada',
+      minWidth: 160,
       sortable: false,
       valueGetter: () => SIN_DOCUMENTO,
       cellRendererSelector: (p) =>

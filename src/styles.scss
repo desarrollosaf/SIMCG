@@ -472,3 +472,13 @@ body,
     overflow: hidden;
   }
 }
+
+// Columnas centradas (acciones, botones de PDF): encabezado y contenido al centro.
+.ag-center-aligned-header .ag-header-cell-label {
+  justify-content: center;
+}
+
+.ag-cell.celda-centrada .ag-cell-wrapper {
+  justify-content: center;
+  width: 100%;
+}

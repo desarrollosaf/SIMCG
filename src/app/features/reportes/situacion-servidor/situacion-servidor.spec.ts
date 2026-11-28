@@ -82,7 +82,7 @@ describe('ReportesSituacionServidor', () => {
     expect(c.columnas.map((x: { headerName: string }) => x.headerName)).toEqual([
       'Servidor público',
       'Dependencia / dirección',
-      'PDF',
+      'Situación (PDF)',
     ]);
     expect(
       c.columnas

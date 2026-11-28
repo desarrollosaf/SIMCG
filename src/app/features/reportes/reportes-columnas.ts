@@ -7,6 +7,7 @@ import { formatearFecha } from '../../shared/utils/fecha';
 import {
   ClaveOrden,
   Orden,
+  adscripcionCompleta,
   adscripcionSecundaria,
   envioFila,
   estatusVisual,
@@ -73,6 +74,7 @@ export function columnasReporte(
       cellRendererParams: {
         principal: (f: FilaReporte) => textoFila(f.dependencia, mayusculas),
         secundario: (f: FilaReporte) => adscripcionSecundaria(f, mayusculas),
+        ayuda: (f: FilaReporte) => adscripcionCompleta(f, mayusculas),
       },
     },
     {

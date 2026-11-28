@@ -170,7 +170,9 @@ export class ReportesSituacionServidor {
     },
     {
       colId: 'pdf',
-      headerName: 'PDF',
+      headerName: 'Situación (PDF)',
+      headerClass: 'ag-center-aligned-header',
+      cellClass: 'celda-centrada',
       width: 110,
       minWidth: 100,
       cellRenderer: BotonIconoCelda,

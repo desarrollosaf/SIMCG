@@ -24,9 +24,9 @@ export function textoFila(valor: string | null | undefined, mayusculas = false):
   return mayusculas ? texto.toUpperCase() : texto;
 }
 
-/** Debajo de la dependencia: cargo, dirección y departamento (lo que haya). */
+/** Debajo de la dependencia: el cargo (corto, cabe en una línea). */
 export function adscripcionSecundaria(f: FilaReporte, mayusculas = false): string {
-  const texto = [f.cargo, f.direccion, f.departamento].filter((p) => !!p).join(' · ');
+  const texto = f.cargo ?? '';
   return mayusculas ? texto.toUpperCase() : texto;
 }
 
@@ -117,4 +117,10 @@ export function ordenarFilas<T extends FilaReporte>(filas: T[], orden: Orden | n
     .map((fila) => ({ fila, valor: valorOrden(fila, orden.clave) }))
     .sort((a, b) => signo * colador.compare(a.valor, b.valor))
     .map((x) => x.fila);
+}
+
+/** Texto completo de la adscripción (al pasar el cursor sobre la dependencia). */
+export function adscripcionCompleta(f: FilaReporte, mayusculas = false): string {
+  const texto = [f.dependencia, f.direccion, f.departamento].filter((p) => !!p).join(' · ');
+  return mayusculas ? texto.toUpperCase() : texto;
 }

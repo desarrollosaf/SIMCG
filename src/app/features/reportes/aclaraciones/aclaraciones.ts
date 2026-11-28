@@ -212,7 +212,9 @@ export class ReportesAclaraciones {
     }),
     {
       colId: 'pdf',
-      headerName: 'PDF',
+      headerName: 'Aclaración (PDF)',
+      headerClass: 'ag-center-aligned-header',
+      cellClass: 'celda-centrada',
       width: 110,
       minWidth: 100,
       sortable: false,

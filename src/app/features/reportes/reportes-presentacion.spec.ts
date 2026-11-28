@@ -1,5 +1,6 @@
 import { FilaReporte } from '../../core/services/reportes.service';
 import {
+  adscripcionCompleta,
   adscripcionSecundaria,
   detalleTarjetaReporte,
   envioFila,
@@ -36,12 +37,14 @@ describe('reportes-presentacion', () => {
     expect(nombreFila(fila({ segundoApellido: null }))).toBe('Ana Ruiz');
   });
 
-  it('dirección y departamento debajo de la dependencia', () => {
-    expect(adscripcionSecundaria(fila())).toBe(
-      'Jefa de Unidad · Dirección de Apoyo · Departamento X',
+  it('debajo de la dependencia va el cargo; la adscripción completa en la ayuda', () => {
+    expect(adscripcionSecundaria(fila())).toBe('Jefa de Unidad');
+    expect(adscripcionSecundaria(fila(), true)).toBe('JEFA DE UNIDAD');
+    expect(adscripcionCompleta(fila())).toBe(
+      'Secretaría General · Dirección de Apoyo · Departamento X',
     );
-    expect(adscripcionSecundaria(fila({ departamento: '' }), true)).toBe(
-      'JEFA DE UNIDAD · DIRECCIÓN DE APOYO',
+    expect(adscripcionCompleta(fila({ departamento: '' }), true)).toBe(
+      'SECRETARÍA GENERAL · DIRECCIÓN DE APOYO',
     );
   });
 
