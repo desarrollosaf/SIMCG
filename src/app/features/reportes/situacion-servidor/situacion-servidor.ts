@@ -173,8 +173,8 @@ export class ReportesSituacionServidor {
       headerName: 'Situación (PDF)',
       headerClass: 'ag-center-aligned-header',
       cellClass: 'celda-centrada',
-      width: 110,
-      minWidth: 100,
+      width: 160,
+      minWidth: 150,
       cellRenderer: BotonIconoCelda,
       cellRendererParams: {
         etiqueta: 'Generar PDF',

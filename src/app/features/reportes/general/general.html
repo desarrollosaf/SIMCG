@@ -42,14 +42,14 @@
         />
       </div>
       <div class="campo">
-        <label for="general-movimiento">Tipo de Movimiento *</label>
+        <label for="general-movimiento">Tipo de movimiento *</label>
         <select
           id="general-movimiento"
           required
           [value]="tipoMovimiento()"
           (change)="alCambiar('tipoMovimiento', $event)"
         >
-          <option value="" disabled [selected]="!tipoMovimiento()">Selecciona un movimiento</option>
+          <option value="" disabled [selected]="!tipoMovimiento()">Selecciona una opción</option>
           @for (t of tiposMovimiento(); track t.id) {
             <option [value]="t.id">{{ t.valor }}</option>
           }
@@ -71,7 +71,7 @@
       <div class="filtros__acciones">
         <button type="submit" class="btn btn--primary" [disabled]="exportando()">
           <app-icono nombre="descargar" />
-          {{ exportando() ? 'Generando…' : 'Generar EXCEL' }}
+          {{ exportando() ? 'Generando…' : 'Generar Excel' }}
         </button>
       </div>
     </form>

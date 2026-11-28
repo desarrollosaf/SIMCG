@@ -99,7 +99,7 @@ export function columnasReporte(
     ordenable({
       colId: 'estatus',
       headerName: 'Estado',
-      minWidth: 120,
+      minWidth: 150,
       flex: 1,
       cellRenderer: CeldaEstatus,
       cellRendererParams: { estatus: estatusVisual },

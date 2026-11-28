@@ -215,8 +215,8 @@ export class ReportesAclaraciones {
       headerName: 'Aclaración (PDF)',
       headerClass: 'ag-center-aligned-header',
       cellClass: 'celda-centrada',
-      width: 110,
-      minWidth: 100,
+      width: 160,
+      minWidth: 150,
       sortable: false,
       cellRenderer: BotonIconoCelda,
       cellRendererParams: {
