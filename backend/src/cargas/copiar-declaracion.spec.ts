@@ -145,11 +145,10 @@ describe('copiarArbolDeclaracion', () => {
   it('registra lo creado aunque una tabla posterior falle', async () => {
     const { conexion, query } = conexionFalsa({ datos_parejas: [50] });
     const real = query.getMockImplementation()!;
-    query.mockImplementation((sql: string, o: { replacements: unknown[] }) =>
+    query.mockImplementation(((sql: string, o: { replacements: unknown[] }) =>
       sql.includes('`adeudos_pasivos`') && sql.startsWith('SELECT id')
         ? Promise.reject(new Error('falla'))
-        : real(sql, o),
-    );
+        : real(sql, o)) as typeof real);
     const creadas: FilasCreadas = new Map();
 
     await expect(

@@ -16,12 +16,35 @@ import {
   ESTATUS_DECLARACION_INICIAL,
   MOTIVO_NO_OBLIGADO_OTRO,
 } from '../database/models/declaracion.model';
+import { EquivalenciaAdscripcion } from '../database/models/equivalencia-adscripcion.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { TipoDepartamento } from '../database/models/tipo-departamento.model';
+import { TipoDependencia } from '../database/models/tipo-dependencia.model';
+import { TipoDireccion } from '../database/models/tipo-direccion.model';
 import { TIPO_MOV_INTERESES } from '../database/models/tipo-movimiento-mcg.model';
 import { CrearServidorDto } from '../servidores/dto/crear-servidor.dto';
 import { ServidoresService } from '../servidores/servidores.service';
 import type { ArchivoSubido } from '../common/archivo-subido';
-import { generarCsv, leerCsv, parsearFecha } from './csv';
+import { generarCsv } from './csv';
+import {
+  Catalogos,
+  EquivalenciaConfirmada,
+  EquivalenciaItem,
+  ESTADOS_PENDIENTES,
+  ResolutorAdscripcion,
+  SalidaFila,
+  camposLlave,
+  llaveDe,
+  llaveEquivalencia,
+} from './adscripcion';
+import {
+  CAMPOS_SERVIDORES,
+  Mapeo,
+  camposFaltantes,
+  detectarMapeo,
+  sugerirColumna,
+} from './columnas-servidores';
+import { Tabla, leerTabla, parsearFechaFlexible } from './tabla';
 import {
   FilasCreadas,
   copiarArbolDeclaracion,
@@ -48,22 +71,21 @@ export const COLUMNAS_SERVIDORES = [
   'obligado',
 ];
 
-const OPCIONALES = [
-  'segundo_apellido',
-  'cve_issemym',
-  'direccion_id',
-  'departamento_id',
-  'obligado',
+// Campos que deben traer dato en cada renglón (la adscripción se revisa aparte).
+const REQUERIDAS = [
+  'nombre',
+  'primer_apellido',
+  'curp',
+  'rfc',
+  'homoclave',
+  'fecha_inicio',
+  'cargo',
+  'nivel_cargo',
+  'dependencia_id',
+  'honorarios',
+  'tipo_movimiento',
+  'fecha_movimiento',
 ];
-const REQUERIDAS = COLUMNAS_SERVIDORES.filter((c) => !OPCIONALES.includes(c));
-
-// Nombres con los que el sistema anterior llamaba a algunas columnas.
-const ALIAS = {
-  homcve: 'homoclave',
-  nivel_empleo: 'nivel_cargo',
-  fecha_de_inicio: 'fecha_inicio',
-  fecha_de_movimiento: 'fecha_movimiento',
-};
 
 // Propiedad del DTO -> columna del CSV (para hablarle al usuario en sus términos).
 const COLUMNA_DE: Record<string, string> = {
@@ -97,6 +119,31 @@ export interface FilaServidorAnalizada {
   // Como el sistema anterior: solo el valor 1 marca al servidor como NO obligado.
   obligado: boolean;
   accion: AccionFila | null;
+  // Equivalencias de adscripción que usó el renglón.
+  llaves: string[];
+}
+
+// Lo que el usuario decidió en la previsualización.
+export interface OpcionesCarga {
+  mapeo?: Record<string, number | null>;
+  equivalencias?: EquivalenciaConfirmada[];
+}
+
+export interface Analisis {
+  tabla: Tabla;
+  campos: CampoMapeado[];
+  faltantes: string[];
+  filas: FilaServidorAnalizada[];
+  resolutor: ResolutorAdscripcion | null;
+}
+
+export interface CampoMapeado {
+  clave: string;
+  etiqueta: string;
+  requerido: boolean;
+  indice: number | null;
+  automatico: boolean;
+  sugerencia: number | null;
 }
 
 // Campos escalares que un movimiento nuevo hereda de la declaración anterior.
@@ -141,6 +188,14 @@ export class CargasServidoresService {
     @InjectModel(Declaracion, 'declaranet')
     private readonly declaracionModel: typeof Declaracion,
     private readonly servidoresService: ServidoresService,
+    @InjectModel(TipoDependencia)
+    private readonly dependenciaModel: typeof TipoDependencia,
+    @InjectModel(TipoDireccion)
+    private readonly direccionModel: typeof TipoDireccion,
+    @InjectModel(TipoDepartamento)
+    private readonly departamentoModel: typeof TipoDepartamento,
+    @InjectModel(EquivalenciaAdscripcion)
+    private readonly equivalenciaModel: typeof EquivalenciaAdscripcion,
   ) {}
 
   layout(): Buffer {
@@ -167,14 +222,29 @@ export class CargasServidoresService {
     ]);
   }
 
-  async previsualizar(archivo: ArchivoSubido | undefined) {
-    const filas = await this.analizar(archivo);
-    const conErrores = filas.filter((f) => f.errores.length > 0).length;
+  async previsualizar(
+    archivo: ArchivoSubido | undefined,
+    opciones: OpcionesCarga = {},
+  ) {
+    const a = await this.analizar(archivo, opciones);
+    const conErrores = a.filas.filter((f) => f.errores.length > 0).length;
+    const equivalencias = a.resolutor?.equivalencias() ?? [];
     return {
-      total: filas.length,
-      validas: filas.length - conErrores,
+      formato: a.tabla.formato,
+      // false si falta alguna columna obligatoria: el usuario debe indicar cuál es.
+      listo: a.faltantes.length === 0,
+      faltantes: a.faltantes,
+      columnas: a.tabla.encabezados.map((titulo, indice) => ({
+        indice,
+        titulo,
+      })),
+      campos: a.campos,
+      equivalencias,
+      resumenEquivalencias: resumir(equivalencias),
+      total: a.filas.length,
+      validas: a.filas.length - conErrores,
       conErrores,
-      filas: filas.map(({ renglon, curp, nombre, errores, accion }) => ({
+      filas: a.filas.map(({ renglon, curp, nombre, errores, accion }) => ({
         renglon,
         curp,
         nombre,
@@ -191,8 +261,21 @@ export class CargasServidoresService {
    * copiados de la anterior. Cada renglón va en su propia transacción; si falla
    * se revierte y se reporta en `fallidos` sin detener los demás.
    */
-  async confirmar(archivo: ArchivoSubido | undefined, actorId: number) {
-    const filas = await this.analizar(archivo);
+  async confirmar(
+    archivo: ArchivoSubido | undefined,
+    actorId: number,
+    opciones: OpcionesCarga = {},
+  ) {
+    const analisis = await this.analizar(archivo, opciones);
+    if (analisis.faltantes.length > 0) {
+      const nombres = analisis.campos
+        .filter((c) => analisis.faltantes.includes(c.clave))
+        .map((c) => c.etiqueta);
+      throw new BadRequestException(
+        `Indica a qué columna del archivo corresponde: ${nombres.join(', ')}`,
+      );
+    }
+    const filas = analisis.filas;
     const validas = filas.filter((f) => f.errores.length === 0 && f.dto);
     if (validas.length === 0) {
       throw new BadRequestException('No hay renglones válidos para cargar');
@@ -201,11 +284,13 @@ export class CargasServidoresService {
     let nuevos = 0;
     let actualizados = 0;
     const fallidos: { renglon: number; mensaje: string }[] = [];
+    const llavesUsadas = new Set<string>();
     for (const fila of validas) {
       try {
         const accion = await this.procesarFila(fila);
         if (accion === 'alta') nuevos++;
         else actualizados++;
+        fila.llaves.forEach((l) => llavesUsadas.add(l));
       } catch (error) {
         const mensaje = mensajeDe(error);
         if (!mensaje) {
@@ -220,8 +305,11 @@ export class CargasServidoresService {
       }
     }
 
+    const equivalenciasGuardadas = await this.guardarEquivalencias(
+      analisis.resolutor?.paraGuardar(llavesUsadas) ?? [],
+    );
     this.logger.log(
-      `Usuario ${actorId} cargó servidores por CSV: ${nuevos} altas, ${actualizados} movimientos, ${fallidos.length} fallidos`,
+      `Usuario ${actorId} cargó servidores por archivo: ${nuevos} altas, ${actualizados} movimientos, ${fallidos.length} fallidos`,
     );
     const insertados = nuevos + actualizados;
     return {
@@ -230,6 +318,7 @@ export class CargasServidoresService {
       actualizados,
       omitidos: filas.length - insertados,
       fallidos,
+      equivalenciasGuardadas,
     };
   }
 
@@ -382,22 +471,201 @@ export class CargasServidoresService {
     return { servidor: null, error: null };
   }
 
-  // Lee el CSV y valida todos los renglones (formato, repetidos y base de datos).
+  // Guarda (o actualiza) las equivalencias que el usuario confirmó para que la
+  // próxima carga las resuelva sola.
+  private async guardarEquivalencias(
+    lista: EquivalenciaConfirmada[],
+  ): Promise<number> {
+    let guardadas = 0;
+    for (const eq of lista) {
+      const llave = camposLlave(eq.nivel, eq.clave, eq.nombre, eq.contexto);
+      try {
+        const existente = await this.equivalenciaModel.findOne({
+          where: { ...llave },
+        });
+        if (existente) {
+          if (Number(existente.catalogoId) !== eq.catalogoId) {
+            await existente.update({ catalogoId: eq.catalogoId });
+          }
+        } else {
+          await this.equivalenciaModel.create({
+            ...llave,
+            catalogoId: eq.catalogoId,
+          });
+        }
+        guardadas++;
+      } catch (error) {
+        this.logger.error(
+          `No se pudo guardar la equivalencia "${eq.nombre}": ${String(error)}`,
+        );
+      }
+    }
+    return guardadas;
+  }
+
+  private async cargarCatalogos(): Promise<Catalogos> {
+    const [dependencias, direcciones, departamentos] = await Promise.all([
+      this.dependenciaModel.findAll({ attributes: ['id', 'nombre'] }),
+      this.direccionModel.findAll({
+        attributes: ['id', 'nombre', 'dependenciaId'],
+      }),
+      this.departamentoModel.findAll({
+        attributes: ['id', 'nombre', 'dependenciaId', 'direccionId'],
+      }),
+    ]);
+    return {
+      dependencias: dependencias.map((d) => ({
+        id: Number(d.id),
+        nombre: d.nombre,
+      })),
+      direcciones: direcciones.map((d) => ({
+        id: Number(d.id),
+        nombre: d.nombre,
+        dependenciaId: Number(d.dependenciaId),
+      })),
+      departamentos: departamentos.map((d) => ({
+        id: Number(d.id),
+        nombre: d.nombre,
+        dependenciaId: Number(d.dependenciaId),
+        direccionId: Number(d.direccionId),
+      })),
+    };
+  }
+
+  private async crearResolutor(
+    equivalencias: EquivalenciaConfirmada[],
+  ): Promise<ResolutorAdscripcion> {
+    const [catalogos, guardadas] = await Promise.all([
+      this.cargarCatalogos(),
+      this.equivalenciaModel.findAll(),
+    ]);
+    const mapaGuardadas = new Map<string, number>();
+    for (const g of guardadas) {
+      mapaGuardadas.set(
+        llaveDe({
+          nivel: g.nivel,
+          claveArchivo: g.claveArchivo,
+          nombreArchivo: g.nombreArchivo,
+          contexto: g.contexto,
+        }),
+        Number(g.catalogoId),
+      );
+    }
+    const confirmadas = new Map<string, number>();
+    for (const e of equivalencias) {
+      confirmadas.set(
+        llaveEquivalencia(e.nivel, e.clave, e.nombre, e.contexto),
+        e.catalogoId,
+      );
+    }
+    return new ResolutorAdscripcion(catalogos, mapaGuardadas, confirmadas);
+  }
+
+  // Lee el archivo (Excel o CSV), reconoce las columnas por su título y valida
+  // todos los renglones (formato, repetidos y base de datos).
   async analizar(
     archivo: ArchivoSubido | undefined,
-  ): Promise<FilaServidorAnalizada[]> {
-    const { filas } = leerCsv(archivo, {
-      requeridas: REQUERIDAS,
-      opcionales: OPCIONALES,
-      alias: ALIAS,
-    });
+    opciones: OpcionesCarga = {},
+  ): Promise<Analisis> {
+    const tabla = leerTabla(archivo);
+    const { encabezados } = tabla;
+    const automatico = detectarMapeo(encabezados);
+    const mapeo: Mapeo = { ...automatico };
+    for (const [clave, indice] of Object.entries(opciones.mapeo ?? {})) {
+      if (!(clave in mapeo)) continue;
+      const valido =
+        indice === null ||
+        (Number.isInteger(indice) &&
+          indice >= 0 &&
+          indice < encabezados.length);
+      if (!valido) {
+        throw new BadRequestException(
+          'Una de las columnas elegidas no existe en el archivo',
+        );
+      }
+      mapeo[clave] = indice;
+    }
+
+    const faltantes = camposFaltantes(mapeo);
+    const usadas = new Set(
+      Object.values(mapeo).filter((i): i is number => i !== null),
+    );
+    const campos: CampoMapeado[] = CAMPOS_SERVIDORES.map((c) => ({
+      clave: c.clave,
+      etiqueta: c.etiqueta,
+      requerido: c.requerido,
+      indice: mapeo[c.clave],
+      automatico:
+        mapeo[c.clave] !== null && mapeo[c.clave] === automatico[c.clave],
+      sugerencia:
+        mapeo[c.clave] === null && faltantes.includes(c.clave)
+          ? sugerirColumna(c, encabezados, usadas)
+          : null,
+    }));
+    if (faltantes.length > 0) {
+      return { tabla, campos, faltantes, filas: [], resolutor: null };
+    }
+
+    const tituloDe = (clave: string): string => {
+      const alterno =
+        clave === 'dependencia_id' && mapeo['dependencia'] !== null
+          ? 'dependencia'
+          : clave;
+      const indice = mapeo[alterno];
+      const etiqueta =
+        CAMPOS_SERVIDORES.find((c) => c.clave === alterno)?.etiqueta ?? clave;
+      return indice !== null ? encabezados[indice] || etiqueta : etiqueta;
+    };
+    const resolutor =
+      mapeo['dependencia'] !== null ||
+      mapeo['direccion'] !== null ||
+      mapeo['departamento'] !== null
+        ? await this.crearResolutor(opciones.equivalencias ?? [])
+        : null;
 
     const porCurp = new Map<string, number>();
     const porRfc = new Map<string, number>();
     const resultado: FilaServidorAnalizada[] = [];
 
-    for (const { renglon, valores } of filas) {
-      const fila = await this.analizarFila(renglon, valores);
+    for (const { renglon, celdas } of tabla.filas) {
+      const valores: Record<string, string> = {};
+      for (const campo of CAMPOS_SERVIDORES) {
+        const indice = mapeo[campo.clave];
+        valores[campo.clave] =
+          indice === null ? '' : (celdas[indice] ?? '').trim();
+      }
+      const adscripcion = resolutor
+        ? resolutor.resolverFila(
+            {
+              idDependencia: valores.dependencia_id,
+              idDireccion: valores.direccion_id,
+              idDepartamento: valores.departamento_id,
+              cveDependencia: valores.cve_dependencia,
+              dependencia: valores.dependencia,
+              cveDireccion: valores.cve_direccion,
+              direccion: valores.direccion,
+              cveDepartamento: valores.cve_departamento,
+              departamento: valores.departamento,
+            },
+            {
+              dependencia: tituloDe('dependencia'),
+              direccion: tituloDe('direccion'),
+              departamento: tituloDe('departamento'),
+            },
+          )
+        : null;
+      if (adscripcion) {
+        valores.dependencia_id = adscripcion.dependenciaId;
+        valores.direccion_id = adscripcion.direccionId;
+        valores.departamento_id = adscripcion.departamentoId;
+      }
+
+      const fila = await this.analizarFila(
+        renglon,
+        valores,
+        tituloDe,
+        adscripcion,
+      );
 
       if (fila.errores.length === 0 && fila.dto) {
         const { curp, rfc, homoclave } = fila.dto;
@@ -418,27 +686,43 @@ export class CargasServidoresService {
       }
       resultado.push(fila);
     }
-    return resultado;
+    return { tabla, campos, faltantes, filas: resultado, resolutor };
   }
 
   private async analizarFila(
     renglon: number,
     v: Record<string, string>,
+    titulo: (campo: string) => string,
+    adscripcion: SalidaFila | null,
   ): Promise<FilaServidorAnalizada> {
     const errores: string[] = [];
     // Propiedades cuyo error ya se explicó aquí (no repetir el del validador).
     const omitir = new Set<string>();
 
     for (const columna of REQUERIDAS) {
-      if (v[columna] === '') {
-        errores.push(`Falta el dato "${columna}"`);
+      if (columna === 'dependencia_id') {
+        if (v.dependencia_id === '') {
+          // Si la dependencia del archivo no coincide, el error ya viene explicado.
+          if (!adscripcion || adscripcion.errores.length === 0) {
+            errores.push(`Falta el dato "${titulo('dependencia_id')}"`);
+          }
+          omitir.add('tipoDependenciaId');
+        }
+      } else if (v[columna] === '') {
+        errores.push(`Falta el dato "${titulo(columna)}"`);
         omitir.add(propiedadDe(columna));
       }
+    }
+    if (adscripcion && adscripcion.errores.length > 0) {
+      errores.push(...adscripcion.errores);
+      omitir.add('tipoDependenciaId');
+      omitir.add('tipoDireccionId');
+      omitir.add('tipoDepartamentoId');
     }
 
     const fecha = (columna: string, etiqueta: string): string | undefined => {
       if (v[columna] === '') return undefined;
-      const fecha = parsearFecha(v[columna]);
+      const fecha = parsearFechaFlexible(v[columna]);
       if (!fecha) {
         errores.push(`${etiqueta} no es válida (usa dd/mm/aaaa)`);
         omitir.add(propiedadDe(columna));
@@ -457,6 +741,7 @@ export class CargasServidoresService {
       const clave = v.honorarios
         .normalize('NFD')
         .replace(/[̀-ͯ]/g, '')
+        .trim()
         .toUpperCase();
       if (clave === '1' || clave === 'SI') honorarios = 1;
       else if (clave === '2' || clave === 'NO') honorarios = 2;
@@ -464,6 +749,14 @@ export class CargasServidoresService {
         errores.push('Honorarios debe ser 1, 2, SI o NO');
         omitir.add('honorarios');
       }
+    }
+
+    // ISSEMYM: se acepta de 1 a 7 dígitos tal cual (la base ya tiene claves de 5 y 6
+    // dígitos). El DTO exige 7, así que se valida con un relleno y se restaura el original.
+    const issemym = vacioANulo(v.cve_issemym ?? '');
+    if (issemym !== null && !/^\d{1,7}$/.test(issemym)) {
+      errores.push('La clave ISSEMYM debe tener hasta 7 dígitos');
+      omitir.add('cveIssemym');
     }
 
     const plano = {
@@ -476,7 +769,7 @@ export class CargasServidoresService {
       fechaInicio,
       cargo: v.cargo,
       nivelCargo: v.nivel_cargo,
-      cveIssemym: vacioANulo(v.cve_issemym ?? ''),
+      cveIssemym: issemym,
       tipoDependenciaId: v.dependencia_id,
       tipoDireccionId: vacioANulo(v.direccion_id ?? ''),
       tipoDepartamentoId: vacioANulo(v.departamento_id ?? ''),
@@ -488,7 +781,7 @@ export class CargasServidoresService {
     const fallas = await validate(dto, { whitelist: true });
     for (const falla of fallas) {
       if (omitir.has(falla.property)) continue;
-      const columna = COLUMNA_DE[falla.property] ?? falla.property;
+      const columna = titulo(COLUMNA_DE[falla.property] ?? falla.property);
       for (const mensaje of Object.values(falla.constraints ?? {})) {
         const texto = traducir(mensaje).replace(
           new RegExp(`\\b${falla.property}\\b`, 'g'),
@@ -512,6 +805,7 @@ export class CargasServidoresService {
       // Igual que el sistema anterior: 1 = no obligado; vacío u otro valor = obligado.
       obligado: (v.obligado ?? '') !== '1',
       accion: null,
+      llaves: adscripcion?.llaves ?? [],
     };
   }
 
@@ -531,6 +825,16 @@ export class CargasServidoresService {
       throw error;
     }
   }
+}
+
+function resumir(equivalencias: EquivalenciaItem[]) {
+  const cuenta = (estados: string[]) =>
+    equivalencias.filter((e) => estados.includes(e.estado)).length;
+  return {
+    automaticas: cuenta(['exacta', 'guardada']),
+    confirmadas: cuenta(['confirmada']),
+    porConfirmar: cuenta(ESTADOS_PENDIENTES),
+  };
 }
 
 function propiedadDe(columna: string): string {

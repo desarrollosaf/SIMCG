@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Post,
@@ -18,6 +19,7 @@ import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
 import { CargasNoObligadosService } from './cargas-no-obligados.service';
 import { CargasServidoresService } from './cargas-servidores.service';
 import { MAX_BYTES_CSV } from './csv';
+import { parsearOpciones } from './opciones-carga';
 
 // Quienes pueden dar de alta servidores (misma regla que el alta individual).
 const ALTA = [ROL_ADMINISTRADOR, 'Registro'];
@@ -50,8 +52,15 @@ export class CargasController {
   @Post('servidores/previsualizar')
   @Roles(...ALTA)
   @UseInterceptors(subida())
-  previsualizarServidores(@UploadedFile() archivo: ArchivoSubido | undefined) {
-    return this.servidores.previsualizar(archivo);
+  previsualizarServidores(
+    @UploadedFile() archivo: ArchivoSubido | undefined,
+    @Body('mapeo') mapeo?: string,
+    @Body('equivalencias') equivalencias?: string,
+  ) {
+    return this.servidores.previsualizar(
+      archivo,
+      parsearOpciones(mapeo, equivalencias),
+    );
   }
 
   @Post('servidores/confirmar')
@@ -60,8 +69,14 @@ export class CargasController {
   confirmarServidores(
     @UploadedFile() archivo: ArchivoSubido | undefined,
     @Req() req: Request,
+    @Body('mapeo') mapeo?: string,
+    @Body('equivalencias') equivalencias?: string,
   ) {
-    return this.servidores.confirmar(archivo, actorId(req));
+    return this.servidores.confirmar(
+      archivo,
+      actorId(req),
+      parsearOpciones(mapeo, equivalencias),
+    );
   }
 
   @Get('no-obligados/layout')

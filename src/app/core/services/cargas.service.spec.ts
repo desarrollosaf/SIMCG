@@ -31,7 +31,34 @@ describe('CargasService', () => {
     const req = http.expectOne('/api/cargas/servidores/previsualizar');
     expect(req.request.method).toBe('POST');
     expect((req.request.body as FormData).get('archivo')).toBeInstanceOf(File);
+    expect((req.request.body as FormData).has('mapeo')).toBe(false);
     req.flush({ total: 0, validas: 0, conErrores: 0, filas: [] });
+  });
+
+  it('envía el mapeo de columnas y las equivalencias como JSON junto con el archivo', () => {
+    const opciones = {
+      mapeo: { nombre: 5, segundo_apellido: null },
+      equivalencias: [
+        {
+          nivel: 'direccion' as const,
+          clave: '20001',
+          nombre: 'DIR DE FINANZAS',
+          contexto: 'LEGISLATURA',
+          catalogoId: 70,
+        },
+      ],
+    };
+    servicio.previsualizarServidores(archivo, opciones).subscribe();
+    const prev = http.expectOne('/api/cargas/servidores/previsualizar');
+    const cuerpo = prev.request.body as FormData;
+    expect(JSON.parse(cuerpo.get('mapeo') as string)).toEqual(opciones.mapeo);
+    expect(JSON.parse(cuerpo.get('equivalencias') as string)).toEqual(opciones.equivalencias);
+    prev.flush({});
+
+    servicio.confirmarServidores(archivo, opciones).subscribe();
+    const conf = http.expectOne('/api/cargas/servidores/confirmar');
+    expect((conf.request.body as FormData).get('mapeo')).toBe(JSON.stringify(opciones.mapeo));
+    conf.flush({});
   });
 
   it('confirma servidores con el archivo', () => {

@@ -1,22 +1,36 @@
 <section class="carga-page">
   <div class="card">
     <div class="tabla-header">
-      <h2>Cargar registros con CSV</h2>
+      <div>
+        <h2>Cargar servidores desde Excel o CSV</h2>
+        <p>Sube el Excel tal como te llega; el sistema reconoce las columnas por su título.</p>
+      </div>
       <div class="tabla-header__acciones">
-        <app-ayuda titulo="Ayuda: cargar registros con CSV">
+        <app-ayuda titulo="Ayuda: cargar servidores desde un archivo">
           <p>
-            Cada renglón del archivo es <strong>un servidor público con un movimiento</strong>. Al
-            importar, el sistema revisa todos los renglones antes de guardar cualquiera.
+            Cada renglón del archivo es <strong>un servidor público con un movimiento</strong>. Sube
+            el Excel (.xlsx, .xls) o el CSV <strong>tal como te llega</strong>: el sistema reconoce
+            las columnas por su <strong>título</strong>, sin importar el orden, e ignora las que no
+            necesita. Antes de guardar cualquier renglón se revisa todo el archivo.
           </p>
           <ol>
             <li>
-              Busca al servidor por <strong>CURP y RFC</strong>. Si la CURP existe con otro RFC (o el
-              RFC con otra CURP), el renglón se marca con error.
+              <strong>Columnas:</strong> si falta alguna columna obligatoria, te pedimos elegir cuál
+              del archivo corresponde (ya viene preseleccionada la más parecida).
+            </li>
+            <li>
+              <strong>Dependencia, dirección y departamento:</strong> se buscan por nombre en el
+              catálogo, aunque el archivo traiga abreviaturas (DIR, DEPTO, COORD…). Lo que no
+              coincide exactamente aparece en la tabla de <strong>equivalencias</strong>: confirma
+              la opción correcta y el sistema la recordará en las siguientes cargas.
+            </li>
+            <li>
+              Busca al servidor por <strong>CURP y RFC</strong>. Si la CURP existe con otro RFC (o
+              el RFC con otra CURP), el renglón se marca con error.
             </li>
             <li>
               <strong>Servidor nuevo:</strong> lo da de alta con su cargo, nivel, clave ISSEMYM,
-              dependencia, dirección, departamento y honorarios, y registra su primer movimiento
-              (tipo y fecha del archivo).
+              adscripción y honorarios, y registra su primer movimiento.
             </li>
             <li>
               <strong>Servidor existente:</strong> actualiza su cargo, nivel, clave ISSEMYM y
@@ -25,21 +39,21 @@
               pareja, dependientes económicos, bienes, inversiones, etc.).
             </li>
             <li>
-              Las fechas van en formato <strong>dd/mm/aaaa</strong>. El archivo debe ser .csv de
-              máximo 5 MB.
+              Las fechas pueden ir como fecha de Excel o como <strong>dd/mm/aaaa</strong>. El
+              archivo debe pesar máximo 5 MB.
             </li>
             <li>
               Los renglones con errores se omiten y se muestran con el motivo para que los corrijas.
-              Si todos son válidos se importan de inmediato; si hay errores, podrás importar solo los
-              válidos. Cada renglón se guarda por separado: si alguno falla al guardar no afecta a
-              los demás.
+              Si todos son válidos se importan de inmediato; si hay errores, podrás importar solo
+              los válidos. Cada renglón se guarda por separado: si alguno falla al guardar no afecta
+              a los demás.
             </li>
           </ol>
-          <h3 class="ayuda-sub">Columnas del archivo CSV</h3>
+          <h3 class="ayuda-sub">Datos que reconoce el sistema</h3>
           <table class="ayuda__tabla">
             <thead>
               <tr>
-                <th scope="col">Columna</th>
+                <th scope="col">Dato (título de la columna)</th>
                 <th scope="col">Descripción</th>
               </tr>
             </thead>
@@ -67,7 +81,7 @@
         [extensiones]="extensiones"
         [maxBytes]="maxBytes"
         [deshabilitado]="cargando()"
-        etiqueta="Arrastra el archivo CSV aquí o haz clic para elegirlo"
+        etiqueta="Arrastra el archivo de Excel o CSV aquí o haz clic para elegirlo"
         (archivoChange)="alCambiarArchivo($event)"
       />
     </div>
@@ -86,53 +100,190 @@
 
   @if (vista(); as v) {
     <div class="card">
-      <div class="resumen">
-        <span class="chip">Total: {{ v.total }}</span>
-        <span class="chip chip--ok">Válidos: {{ v.validas }}</span>
-        <span class="chip chip--error">Con errores: {{ v.conErrores }}</span>
+      <details class="bloque" [open]="!v.listo">
+        <summary>
+          <strong>Columnas del archivo</strong>
+          <span class="chip" [class.chip--error]="!v.listo" [class.chip--ok]="v.listo">
+            {{ v.listo ? detectadas() + ' datos reconocidos' : 'Falta indicar columnas' }}
+          </span>
+        </summary>
 
-        <label class="resumen__filtro">
-          <input
-            type="checkbox"
-            [checked]="soloErrores()"
-            [disabled]="v.conErrores === 0"
-            (change)="alternarSoloErrores($event)"
-          />
-          Solo con errores
-        </label>
+        @if (!v.listo) {
+          <p class="aviso aviso--error">
+            No encontramos {{ faltantes().length === 1 ? 'una columna' : 'algunas columnas' }}
+            obligatorias. Elige a qué columna de tu archivo corresponde cada dato y pulsa
+            «Actualizar previsualización».
+          </p>
+        }
+
+        <table class="tabla-eq">
+          <thead>
+            <tr>
+              <th scope="col">Dato que necesita el sistema</th>
+              <th scope="col">Columna de tu archivo</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of v.campos; track c.clave) {
+              <tr [class.tabla-eq__falta]="v.faltantes.includes(c.clave)">
+                <td>
+                  {{ c.etiqueta }}
+                  @if (c.requerido) {
+                    <span class="obligatorio" aria-label="obligatorio">*</span>
+                  }
+                </td>
+                <td>
+                  <select
+                    [attr.aria-label]="'Columna para ' + c.etiqueta"
+                    (change)="elegirColumna(c.clave, $event)"
+                  >
+                    <option value="" [selected]="mapeo()[c.clave] === null">
+                      {{ c.requerido ? 'Elige una columna' : '(sin columna)' }}
+                    </option>
+                    @for (col of v.columnas; track col.indice) {
+                      <option [value]="col.indice" [selected]="mapeo()[c.clave] === col.indice">
+                        {{ col.titulo || 'Columna ' + (col.indice + 1) }}
+                      </option>
+                    }
+                  </select>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    </div>
+
+    @if (v.listo && equivalenciasVisibles().length > 0) {
+      <div class="card">
+        <div class="resumen resumen--tope">
+          <h3 class="subtitulo">Equivalencias con el catálogo</h3>
+          <span class="chip chip--ok">Automáticas: {{ v.resumenEquivalencias.automaticas }}</span>
+          <span class="chip chip--error">Por confirmar: {{ pendientes() }}</span>
+        </div>
+        <p class="hint">
+          Estos nombres del archivo no coinciden exactamente con el catálogo. Elige la opción
+          correcta (ya viene la más parecida) y pulsa «Actualizar previsualización»; el sistema las
+          recordará en las siguientes cargas.
+        </p>
+        <div class="tabla-scroll">
+          <table class="tabla-eq">
+            <thead>
+              <tr>
+                <th scope="col">Tipo</th>
+                <th scope="col">Texto del archivo</th>
+                <th scope="col">Renglones</th>
+                <th scope="col">Opción del catálogo</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of equivalenciasVisibles(); track $index) {
+                <tr>
+                  <td>{{ etiquetaNivel(e.nivel) }}</td>
+                  <td>
+                    <strong>{{ e.nombre }}</strong>
+                    @if (e.clave) {
+                      <span class="clave">Clave {{ e.clave }}</span>
+                    }
+                    @if (e.padre) {
+                      <span class="clave">en {{ e.padre }}</span>
+                    }
+                  </td>
+                  <td>{{ e.renglones }}</td>
+                  <td>
+                    <select
+                      [attr.aria-label]="'Opción del catálogo para ' + e.nombre"
+                      (change)="elegirOpcion(e, $event)"
+                    >
+                      <option value="" [selected]="eleccion(e) === null">Elige una opción</option>
+                      @if (e.nivel !== 'dependencia') {
+                        <option value="0" [selected]="eleccion(e) === 0">
+                          {{ e.nivel === 'direccion' ? '(Sin dirección)' : '(Sin departamento)' }}
+                        </option>
+                      }
+                      @for (o of e.opciones; track o.id) {
+                        <option [value]="o.id" [selected]="eleccion(e) === o.id">
+                          {{ o.nombre }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
+    }
 
-      @if (filasVisibles().length === 0) {
-        <p class="hint">No hay renglones para mostrar.</p>
-      } @else {
-        <ag-grid-angular
-          class="grid"
-          [theme]="gridTheme"
-          [localeText]="localeText"
-          [rowData]="filasVisibles()"
-          [defaultColDef]="columnaBase"
-          [columnDefs]="columnas"
-          [enableCellTextSelection]="true"
-          [ensureDomOrder]="true"
-          [suppressMovableColumns]="true"
-          [suppressDragLeaveHidesColumns]="true"
-          [tooltipShowDelay]="300"
-        />
+    <div class="card">
+      @if (cambiosPendientes()) {
+        <p class="aviso">
+          Hiciste cambios en las columnas o equivalencias. Actualiza la previsualización para
+          aplicarlos.
+        </p>
       }
-
-      <div class="acciones">
+      <div class="acciones acciones--arriba">
         <button
           type="button"
-          class="btn btn--primary"
-          [disabled]="v.validas === 0 || cargando()"
-          (click)="confirmar()"
+          class="btn"
+          [class.btn--primary]="cambiosPendientes()"
+          [disabled]="cargando() || (!cambiosPendientes() && v.listo)"
+          (click)="actualizar()"
         >
-          {{ cargando() ? 'Importando…' : 'Importar ' + v.validas + ' registros válidos' }}
+          {{ cargando() ? 'Procesando…' : 'Actualizar previsualización' }}
         </button>
-        @if (v.validas === 0) {
-          <span class="hint">No hay renglones válidos para cargar.</span>
-        }
       </div>
+
+      @if (v.listo) {
+        <div class="resumen">
+          <span class="chip">Total: {{ v.total }}</span>
+          <span class="chip chip--ok">Válidos: {{ v.validas }}</span>
+          <span class="chip chip--error">Con errores: {{ v.conErrores }}</span>
+
+          <label class="resumen__filtro">
+            <input
+              type="checkbox"
+              [checked]="soloErrores()"
+              [disabled]="v.conErrores === 0"
+              (change)="alternarSoloErrores($event)"
+            />
+            Solo con errores
+          </label>
+        </div>
+
+        @if (filasVisibles().length === 0) {
+          <p class="hint">No hay renglones para mostrar.</p>
+        } @else {
+          <ag-grid-angular
+            class="grid"
+            [theme]="gridTheme"
+            [localeText]="localeText"
+            [rowData]="filasVisibles()"
+            [defaultColDef]="columnaBase"
+            [columnDefs]="columnas"
+            [enableCellTextSelection]="true"
+            [ensureDomOrder]="true"
+            [suppressMovableColumns]="true"
+            [suppressDragLeaveHidesColumns]="true"
+            [tooltipShowDelay]="300"
+          />
+        }
+
+        <div class="acciones">
+          <button
+            type="button"
+            class="btn btn--primary"
+            [disabled]="v.validas === 0 || cargando() || cambiosPendientes()"
+            (click)="confirmar()"
+          >
+            {{ cargando() ? 'Importando…' : 'Importar ' + v.validas + ' registros válidos' }}
+          </button>
+          @if (v.validas === 0) {
+            <span class="hint">No hay renglones válidos para cargar.</span>
+          }
+        </div>
+      }
     </div>
   }
 </section>
