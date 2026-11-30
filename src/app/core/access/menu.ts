@@ -29,13 +29,6 @@ export function esGrupo(entrada: MenuEntrada): entrada is MenuGrupo {
 export const MENU: readonly MenuEntrada[] = [
   { etiqueta: 'Inicio', corto: 'Inicio', ruta: '/home', icono: 'documento', seccion: 'servidores' },
   {
-    etiqueta: 'Análisis de evoluciones patrimoniales',
-    corto: 'Evoluciones',
-    ruta: '/evoluciones-patrimoniales',
-    icono: 'tendencia',
-    seccion: 'administracion',
-  },
-  {
     etiqueta: 'Padrón de obligados',
     corto: 'Padrón',
     icono: 'usuarios',
@@ -78,12 +71,6 @@ export const MENU: readonly MenuEntrada[] = [
         ruta: '/declaraciones/aclaraciones',
         icono: 'sobre',
         seccion: 'declaraciones',
-      },
-      {
-        etiqueta: 'Actualización de declaraciones de intereses',
-        ruta: '/declaraciones-intereses',
-        icono: 'documentoCheck',
-        seccion: 'declaraciones-intereses',
       },
     ],
   },

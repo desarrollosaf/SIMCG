@@ -6,7 +6,6 @@ describe('menuParaRoles', () => {
   it('Administrador ve todo el menú', () => {
     expect(etiquetas(['Administrador'])).toEqual([
       'Inicio',
-      'Análisis de evoluciones patrimoniales',
       'Padrón de obligados',
       'Declaraciones',
       'Detección de omisos',
@@ -65,7 +64,6 @@ describe('nombres cortos del menú colapsado', () => {
   it('las entradas sin grupo traen nombre corto de una palabra', () => {
     const hojas = MENU.filter((e) => !esGrupo(e));
     const cortos = Object.fromEntries(hojas.map((h) => [h.etiqueta, h.corto]));
-    expect(cortos['Análisis de evoluciones patrimoniales']).toBe('Evoluciones');
     expect(cortos['Estadísticas por tipo']).toBe('Estadísticas');
     expect(cortos['Notificaciones']).toBe('Notificaciones');
     expect(cortos['Inicio']).toBe('Inicio');
@@ -74,6 +72,6 @@ describe('nombres cortos del menú colapsado', () => {
   it('todos los grupos tienen nombre corto y el buscador conserva la etiqueta completa', () => {
     expect(MENU.filter(esGrupo).every((g) => !!g.corto)).toBe(true);
     const planas = aplanarMenu(menuParaRoles(['Administrador']));
-    expect(planas.map((h) => h.etiqueta)).toContain('Análisis de evoluciones patrimoniales');
+    expect(planas.map((h) => h.etiqueta)).toContain('Estadísticas por tipo');
   });
 });

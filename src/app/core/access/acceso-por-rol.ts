@@ -17,7 +17,6 @@ export type Seccion =
   | 'reportes'
   | 'declaraciones'
   | 'oficios'
-  | 'declaraciones-intereses'
   | 'estadisticas'
   | 'administracion';
 
@@ -32,7 +31,6 @@ export const ROLES_POR_SECCION: Record<Seccion, readonly string[]> = {
   estadisticas: LECTURA,
   'libros-actas': SOLO_ADMIN,
   oficios: SOLO_ADMIN,
-  'declaraciones-intereses': SOLO_ADMIN,
   administracion: SOLO_ADMIN,
 };
 

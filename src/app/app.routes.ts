@@ -51,12 +51,6 @@ export const routes: Routes = [
         loadComponent: proximamente,
       },
       {
-        path: 'declaraciones-intereses',
-        canActivate: [roleGuard('declaraciones-intereses')],
-        data: { titulo: 'Declaraciones de intereses' },
-        loadComponent: proximamente,
-      },
-      {
         path: 'declaraciones/fiscal',
         canActivate: [roleGuard('declaraciones')],
         data: { titulo: 'Reporte de Comprobante Fiscal', modo: 'fiscal' },
@@ -131,12 +125,6 @@ export const routes: Routes = [
         data: { titulo: 'Situación del Padrón' },
         loadComponent: () =>
           import('./features/reportes/padron/padron').then((m) => m.ReportesPadron),
-      },
-      {
-        path: 'evoluciones-patrimoniales',
-        canActivate: [roleGuard('administracion')],
-        data: { titulo: 'Evoluciones patrimoniales' },
-        loadComponent: proximamente,
       },
       {
         path: 'administracion/usuarios',

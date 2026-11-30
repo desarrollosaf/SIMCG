@@ -32,7 +32,6 @@ describe('puedeVer', () => {
     'reportes',
     'declaraciones',
     'oficios',
-    'declaraciones-intereses',
     'estadisticas',
     'administracion',
   ];
