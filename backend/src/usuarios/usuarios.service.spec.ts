@@ -9,6 +9,8 @@ import {
 import { Rol } from '../database/models/rol.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { User } from '../database/models/user.model';
+import { PdfService } from '../documentos/pdf.service';
+import { PlantillasService } from '../documentos/plantillas.service';
 import { AccesoDto } from './dto/acceso.dto';
 import { UsuariosService } from './usuarios.service';
 
@@ -20,15 +22,22 @@ describe('UsuariosService', () => {
     transaction: jest.fn((cb: (t: unknown) => unknown) => cb(transaction)),
     query: jest.fn(),
   };
-  const userModel = { findOne: jest.fn(), findByPk: jest.fn() };
+  const userModel = {
+    findOne: jest.fn(),
+    findByPk: jest.fn(),
+    findAll: jest.fn(),
+  };
   const servidorModel = { findOne: jest.fn() };
   const modelHasRoleModel = {
+    findOne: jest.fn(),
     findAll: jest.fn(),
     destroy: jest.fn(),
     create: jest.fn(),
   };
   const rolModel = { findOne: jest.fn() };
-  const folioModel = { create: jest.fn() };
+  const folioModel = { create: jest.fn(), findOne: jest.fn() };
+  const pdf = { generar: jest.fn() };
+  const plantillas = { renderizar: jest.fn() };
 
   const dto: AccesoDto = {
     rfc: 'AAAA010101',
@@ -53,6 +62,9 @@ describe('UsuariosService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    folioModel.findOne.mockReset();
+    modelHasRoleModel.findAll.mockReset();
+    modelHasRoleModel.findOne.mockReset();
     const modulo = await Test.createTestingModule({
       providers: [
         UsuariosService,
@@ -62,6 +74,8 @@ describe('UsuariosService', () => {
         { provide: getModelToken(ModelHasRole), useValue: modelHasRoleModel },
         { provide: getModelToken(Rol), useValue: rolModel },
         { provide: getModelToken(Folio), useValue: folioModel },
+        { provide: PdfService, useValue: pdf },
+        { provide: PlantillasService, useValue: plantillas },
       ],
     }).compile();
     service = modulo.get(UsuariosService);
@@ -163,6 +177,27 @@ describe('UsuariosService', () => {
       );
     });
   });
+  it('no duplica el folio si el usuario ya tiene uno de ficha', async () => {
+    servidorModel.findOne.mockResolvedValue({ id: 10 });
+    userModel.findOne.mockResolvedValue({ id: 55, update: jest.fn() });
+    rolModel.findOne.mockResolvedValue({ id: 3 });
+    folioModel.findOne.mockResolvedValue({ id: 7, noFolio: '12' });
+    userModel.findByPk.mockResolvedValue(filaUsuario(55));
+
+    await service.darAcceso(dto, 1);
+
+    expect(folioModel.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          foliosableId: 55,
+          foliosableType: MODEL_TYPE_USER,
+          tipoOficioId: 1,
+        },
+      }),
+    );
+    expect(folioModel.create).not.toHaveBeenCalled();
+    expect(sequelize.query).not.toHaveBeenCalled();
+  });
 
   describe('baja', () => {
     it('no permite que el administrador se dé de baja a sí mismo', async () => {
@@ -224,6 +259,100 @@ describe('UsuariosService', () => {
           verificacion: true,
         },
       ]);
+    });
+  });
+
+  describe('fichaPdf', () => {
+    const userFicha = {
+      id: 55,
+      email: 'ana@correo.com',
+      servidor: {
+        nombre: 'ana',
+        primerApellido: 'lópez',
+        segundoApellido: null,
+        curp: 'aaaa010101hmcaaa01',
+        dependencia: { nombre: 'Contraloría' },
+        direccion: { nombre: 'Dirección <Jurídica>' },
+      },
+    };
+
+    it('responde 404 si el usuario no existe', async () => {
+      userModel.findByPk.mockResolvedValue(null);
+
+      await expect(service.fichaPdf(9)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(pdf.generar).not.toHaveBeenCalled();
+    });
+
+    it('responde 400 si el usuario no tiene rol', async () => {
+      userModel.findByPk.mockResolvedValue(userFicha);
+      modelHasRoleModel.findOne.mockResolvedValue(null);
+
+      await expect(service.fichaPdf(55)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(folioModel.create).not.toHaveBeenCalled();
+    });
+
+    it('crea el folio si no tiene y genera el PDF A4 con año y relleno del folio', async () => {
+      userModel.findByPk.mockResolvedValue(userFicha);
+      modelHasRoleModel.findOne.mockResolvedValue({
+        rol: { name: 'Consulta' },
+      });
+      sequelize.query.mockResolvedValue([{ maximo: '19' }]);
+      folioModel.create.mockResolvedValue({
+        noFolio: '20',
+        createdAt: new Date('2026-06-10T12:00:00Z'),
+      });
+      plantillas.renderizar.mockReturnValue('<html></html>');
+      pdf.generar.mockResolvedValue(Buffer.from('%PDF'));
+
+      const buffer = await service.fichaPdf(55);
+
+      expect(folioModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ noFolio: '20', tipoOficioId: 1 }),
+        { transaction },
+      );
+      const [nombre, datos] = plantillas.renderizar.mock.calls[0] as [
+        string,
+        Record<string, string>,
+      ];
+      expect(nombre).toBe('ficha-usuario');
+      expect(datos).toMatchObject({
+        numeroOficio: 'CPL/DSP/MCG/0020/2026',
+        nombre: 'ANA LÓPEZ',
+        curp: 'AAAA010101HMCAAA01',
+        email: 'ana@correo.com',
+        rol: 'CONSULTA',
+        dependencia: 'CONTRALORÍA',
+        adscripcion: 'ADSCRITO A LA DIRECCIÓN &lt;JURÍDICA&gt; <br />',
+      });
+      expect(pdf.generar).toHaveBeenCalledWith(
+        '<html></html>',
+        expect.objectContaining({ formato: 'A4' }),
+      );
+      expect(buffer.toString()).toBe('%PDF');
+    });
+
+    it('reutiliza el folio existente sin crear otro', async () => {
+      userModel.findByPk.mockResolvedValue(userFicha);
+      modelHasRoleModel.findOne.mockResolvedValue({
+        rol: { name: 'Consulta' },
+      });
+      folioModel.findOne.mockResolvedValue({
+        noFolio: '5',
+        createdAt: new Date('2024-02-01T12:00:00Z'),
+      });
+      pdf.generar.mockResolvedValue(Buffer.from('%PDF'));
+
+      await service.fichaPdf(55);
+
+      expect(folioModel.create).not.toHaveBeenCalled();
+      expect(plantillas.renderizar).toHaveBeenCalledWith(
+        'ficha-usuario',
+        expect.objectContaining({ numeroOficio: 'CPL/DSP/MCG/0005/2024' }),
+      );
     });
   });
 });

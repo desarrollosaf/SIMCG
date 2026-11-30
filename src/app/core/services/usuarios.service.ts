@@ -32,6 +32,11 @@ export class UsuariosService {
     return this.http.post<UsuarioAcceso>(`${environment.apiUrl}/usuarios/acceso`, datos);
   }
 
+  /** Ficha de registro de usuario (PDF); si no tiene folio, el backend lo crea. */
+  ficha(id: number): Observable<Blob> {
+    return this.http.get(`${environment.apiUrl}/usuarios/${id}/ficha`, { responseType: 'blob' });
+  }
+
   baja(id: number): Observable<{ mensaje: string }> {
     return this.http.delete<{ mensaje: string }>(`${environment.apiUrl}/usuarios/${id}`);
   }

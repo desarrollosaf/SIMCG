@@ -14,6 +14,7 @@ import {
   simcgGridTheme,
 } from '../../../shared/ag-grid/ag-grid-setup';
 import { BotonCeldaComponent } from '../../../shared/ag-grid/boton-celda';
+import { abrirPdf, descargarBlob } from '../../../shared/utils/descarga';
 
 // Mismas reglas que AccesoDto del backend.
 const RFC = /^[A-ZÑ&]{4}\d{6}$/;
@@ -54,6 +55,21 @@ export class Usuarios {
       minWidth: 120,
       flex: 0.8,
       valueGetter: (p) => p.data?.roles.join(', '),
+    },
+    {
+      headerName: 'Ficha',
+      headerClass: 'ag-center-aligned-header',
+      width: 105,
+      pinned: 'right',
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: BotonCeldaComponent,
+      cellRendererParams: {
+        label: 'Ficha',
+        icono: 'lista',
+        onClick: (data: UsuarioAcceso) => this.verFicha(data),
+      },
     },
     {
       headerName: 'Acciones',
@@ -111,12 +127,47 @@ export class Usuarios {
           this.toastService.success(`${usuario.nombre} ahora tiene el rol ${rol}.`);
           this.form.reset({ rfc: '', curp: '', homoclave: '', rol: '' });
           this.cargar();
+          this.ofrecerFicha(usuario);
         },
         error: (err: HttpErrorResponse) => {
           this.guardando.set(false);
           this.toastService.error(this.mensaje(err) ?? 'No se pudo dar acceso. Intenta de nuevo.');
         },
       });
+  }
+
+  /** Abre la ficha en una pestaña nueva; si no tiene folio, el backend lo crea. */
+  verFicha(usuario: UsuarioAcceso): void {
+    this.usuariosService.ficha(usuario.id).subscribe({
+      next: (blob) => abrirPdf(blob),
+      error: (err: HttpErrorResponse) => this.errorFicha(err),
+    });
+  }
+
+  /** Tras dar acceso se ofrece bajar la ficha (ficha.pdf), como hacía el sistema viejo. */
+  ofrecerFicha(usuario: UsuarioAcceso): void {
+    Swal.fire({
+      title: 'Acceso otorgado',
+      text: `¿Quieres descargar la ficha de registro de ${usuario.nombre}?`,
+      icon: 'success',
+      showCancelButton: true,
+      reverseButtons: true,
+      confirmButtonText: 'Descargar ficha',
+      cancelButtonText: 'Ahora no',
+      confirmButtonColor: 'var(--brand-primary)',
+      cancelButtonColor: 'var(--brand-muted)',
+    }).then((resultado) => {
+      if (!resultado.isConfirmed) return;
+
+      this.usuariosService.ficha(usuario.id).subscribe({
+        next: (blob) => descargarBlob(blob, 'ficha.pdf'),
+        error: (err: HttpErrorResponse) => this.errorFicha(err),
+      });
+    });
+  }
+
+  private errorFicha(err: HttpErrorResponse): void {
+    this.toastService.error(this.mensaje(err) ?? 'No se pudo generar la ficha.');
   }
 
   baja(usuario: UsuarioAcceso): void {

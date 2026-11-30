@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @page {
+        size: A4;
+        margin: 3cm 2cm 2cm 2cm;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
+        font-size: 13px;
+        color: #000;
+      }
+      .ficha {
+        display: flex;
+        flex-direction: column;
+        min-height: 24.3cm;
+      }
+      .ficha p {
+        margin: 0 0 1.2em;
+        text-align: justify;
+        line-height: 1.5;
+      }
+      .ficha .encabezado {
+        margin: 0 0 2em;
+        text-align: right;
+        font-weight: bold;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .ficha .fecha {
+        text-transform: capitalize;
+      }
+      .ficha .destinatario {
+        margin: 0 0 1.6em;
+        font-size: 14px;
+        font-weight: bold;
+        text-align: left;
+        line-height: 1.5;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0.6em 0 1.6em;
+      }
+      th,
+      td {
+        width: 25%;
+        padding: 7px 6px;
+        border: 1px solid #999;
+        text-align: center;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      th {
+        background: #d2d3d5;
+      }
+      .firmas {
+        margin-top: auto;
+        break-inside: avoid;
+      }
+      .firmas table {
+        margin: 0;
+      }
+      .firmas th {
+        width: 33%;
+        padding: 8px 6px;
+        border: none;
+        font-size: 11px;
+      }
+      .firmas .linea {
+        display: block;
+        margin: 2.4cm 0 6px;
+        border-bottom: 1px solid #000;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ficha">
+      <div class="encabezado">
+        <div class="fecha">Toluca, México; {{ fecha }}</div>
+        <div>Oficio de Registro de Usuario núm. {{ numeroOficio }}</div>
+      </div>
+
+      <h2 class="destinatario">
+        C. {{ nombre }} <br />
+        {{{ adscripcion }}} DE LA {{ dependencia }} <br />
+        DEL PODER LEGISLATIVO DEL ESTADO DE MÉXICO <br />
+        P R E S E N T E
+      </h2>
+
+      <p>
+        Con fundamento en lo dispuesto en el artículo 6 de los Lineamientos de
+        Funcionamiento del Sistema Declaranet Legis para la Presentación de las
+        Declaraciones de Situación Patrimonial y de Intereses de los Servidores
+        Públicos del Poder Legislativo del Estado de México; al Título VI,
+        apartado DI 7 de las Normas Administrativas del Poder Legislativo del
+        Estado de México, así como en las funciones conferidas y contenidas en
+        el Manual General de Organización de la Secretaría de Administración y
+        Finanzas.
+        <br />
+        Se emite el presente de registro de usuario, con los datos señalados en
+        los recuadros siguiente:
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>NOMBRE</th>
+            <th>CURP</th>
+            <th>USUARIO</th>
+            <th>ROL</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{{ nombre }}</td>
+            <td>{{ curp }}</td>
+            <td>{{ email }}</td>
+            <td>{{ rol }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        De esta manera, se le exhorta a dar buen uso de su usuario y contraseña
+        de identificación, la cual será utilizada para llevar a cabo el registro
+        de información en las bases de datos del Sistema Declaranet Legis;
+        siendo de su absoluta responsabilidad el cuidado y manejo de la
+        información que con motivo de su actividad tenga a la vista, evitando
+        incurrir en los supuestos establecidos en los artículos 50, 52
+        fracciones IV y V; 56 y 57 de la Ley de Responsabilidades
+        Administrativas del Estado de México y Municipios.
+        <br />
+        La no observación de esta disposición, dará lugar a sanciones de
+        carácter administrativo, civil y en su caso penal.
+      </p>
+
+      <div class="firmas">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                C. <span class="linea"></span>USUARIO ADSCRITO A LA DIRECCIÓN DE
+                SITUACIÓN
+              </th>
+              <th>
+                C. <span class="linea"></span>JEFE DEL DEPARTAMENTO DE SITUACIÓN
+                PATRIMONIAL
+              </th>
+              <th>
+                C. <span class="linea"></span>DIRECTOR DE SITUACIÓN PATRIMONIAL
+              </th>
+            </tr>
+          </thead>
+        </table>
+      </div>
+    </div>
+  </body>
+</html>

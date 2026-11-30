@@ -15,8 +15,17 @@ import {
 } from '../database/models/model-has-role.model';
 import { Rol } from '../database/models/rol.model';
 import { Folio } from '../database/models/folio.model';
+import { TipoDireccion } from '../database/models/tipo-direccion.model';
+import { PdfService } from '../documentos/pdf.service';
+import {
+  PlantillasService,
+  escaparHtml,
+} from '../documentos/plantillas.service';
+import { fechaLarga } from '../reportes/fechas-es';
 import { ROLES_SIMCG } from '../roles/roles.constants';
+import { hoyMexico } from '../servidores/movimientos.reglas';
 import { AccesoDto } from './dto/acceso.dto';
+import { nombreFicha, numeroFicha } from './ficha';
 
 const TIPO_OFICIO_ROLE = 1;
 
@@ -31,6 +40,8 @@ export class UsuariosService {
     private readonly modelHasRoleModel: typeof ModelHasRole,
     @InjectModel(Rol) private readonly rolModel: typeof Rol,
     @InjectModel(Folio) private readonly folioModel: typeof Folio,
+    private readonly pdf: PdfService,
+    private readonly plantillas: PlantillasService,
   ) {}
 
   async listar() {
@@ -57,7 +68,6 @@ export class UsuariosService {
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
 
-  // TODO Fase 4: generar la ficha PDF del acceso otorgado.
   async darAcceso(dto: AccesoDto, actorId: number) {
     const userId = await this.sequelize.transaction(async (transaction) => {
       const servidor = await this.servidorModel.findOne({
@@ -102,16 +112,8 @@ export class UsuariosService {
         { transaction },
       );
 
-      const noFolio = await this.siguienteFolio(transaction);
-      await this.folioModel.create(
-        {
-          foliosableId: user.id,
-          foliosableType: MODEL_TYPE_USER,
-          noFolio: String(noFolio),
-          tipoOficioId: TIPO_OFICIO_ROLE,
-        },
-        { transaction },
-      );
+      // Un usuario conserva su folio de ficha aunque se le cambie el rol.
+      await this.folioDelUsuario(user.id, transaction);
 
       return user.id;
     });
@@ -120,6 +122,61 @@ export class UsuariosService {
       include: [this.incluirServidor()],
     });
     return this.armarFila(user!, [dto.rol]);
+  }
+
+  /**
+   * Ficha de registro de usuario (PDF A4). Si el usuario aún no tiene folio de
+   * ficha se crea aquí, en la misma transacción que lee el consecutivo.
+   */
+  async fichaPdf(id: number): Promise<Buffer> {
+    const datos = await this.sequelize.transaction(async (transaction) => {
+      const user = await this.userModel.findByPk(id, {
+        include: [
+          {
+            model: ServidorPublico,
+            paranoid: false,
+            include: [
+              { model: TipoDependencia, paranoid: false },
+              { model: TipoDireccion, paranoid: false },
+            ],
+          },
+        ],
+        transaction,
+      });
+      if (!user?.servidor) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
+      const asignacion = await this.modelHasRoleModel.findOne({
+        where: { modelType: MODEL_TYPE_USER, modelId: id },
+        include: [{ model: Rol, where: { name: [...ROLES_SIMCG] } }],
+        transaction,
+      });
+      if (!asignacion) {
+        throw new BadRequestException('El usuario no tiene acceso al sistema');
+      }
+      const folio = await this.folioDelUsuario(id, transaction);
+      return { user, rol: asignacion.rol.name, folio };
+    });
+
+    const { user, rol, folio } = datos;
+    const s = user.servidor;
+    const direccion = s.direccion?.nombre?.trim();
+    const html = this.plantillas.renderizar('ficha-usuario', {
+      fecha: fechaLarga(hoyMexico()),
+      numeroOficio: numeroFicha(folio.noFolio ?? '', this.anioDe(folio)),
+      nombre: nombreFicha(s.nombre, s.primerApellido, s.segundoApellido),
+      adscripcion: direccion
+        ? `ADSCRITO A LA ${escaparHtml(direccion.toUpperCase())} <br />`
+        : 'ADSCRITO',
+      dependencia: (s.dependencia?.nombre ?? '').toUpperCase(),
+      curp: (s.curp ?? '').toUpperCase(),
+      email: user.email,
+      rol: rol.toUpperCase(),
+    });
+    return this.pdf.generar(html, {
+      formato: 'A4',
+      margenes: { top: '3cm', right: '2cm', bottom: '2cm', left: '2cm' },
+    });
   }
 
   async baja(id: number, actorId: number) {
@@ -140,6 +197,41 @@ export class UsuariosService {
     });
 
     return { mensaje: 'Usuario dado de baja' };
+  }
+
+  // Folio de la ficha (tipo 1): el primero del usuario; si no hay, se crea.
+  private async folioDelUsuario(
+    userId: number,
+    transaction: Transaction,
+  ): Promise<Folio> {
+    const existente = await this.folioModel.findOne({
+      where: {
+        foliosableId: userId,
+        foliosableType: MODEL_TYPE_USER,
+        tipoOficioId: TIPO_OFICIO_ROLE,
+      },
+      order: [['id', 'ASC']],
+      transaction,
+    });
+    if (existente) return existente;
+
+    const noFolio = await this.siguienteFolio(transaction);
+    return this.folioModel.create(
+      {
+        foliosableId: userId,
+        foliosableType: MODEL_TYPE_USER,
+        noFolio: String(noFolio),
+        tipoOficioId: TIPO_OFICIO_ROLE,
+      },
+      { transaction },
+    );
+  }
+
+  // Año del folio en hora de México (el viejo imprimía "2021" fijo).
+  private anioDe(folio: Folio): number {
+    const creado = folio.createdAt as Date | undefined;
+    const fecha = creado ? new Date(creado) : new Date();
+    return Number(hoyMexico(fecha).slice(0, 4));
   }
 
   // La columna no_folio es varchar: se compara como número y se bloquea la
