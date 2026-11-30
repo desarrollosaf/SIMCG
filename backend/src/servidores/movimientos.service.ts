@@ -310,8 +310,29 @@ export class MovimientosService {
 
   async eliminar(id: number, actorId: number) {
     const declaracion = await this.buscarDeclaracion(id);
+    if (declaracion.tipoMovimientoId === TIPO_MOV_INTERESES) {
+      throw new BadRequestException(
+        'Las declaraciones de intereses no se pueden eliminar',
+      );
+    }
+    if (declaracion.fechaEnvio) {
+      throw new BadRequestException(
+        'No se puede eliminar un movimiento cuya declaración ya fue enviada',
+      );
+    }
     await declaracion.destroy();
-    // TODO Fase 5 (auditoría): guardar en la bitácora en lugar del log.
+    await this.bitacora.registrar({
+      logName: 'declaracion',
+      descripcion: `Declaración eliminada por el usuario ${actorId}`,
+      sujeto: 'declaracion',
+      sujetoId: id,
+      usuarioId: actorId,
+      propiedades: {
+        servidorId: declaracion.servidorPublicoId,
+        tipoMovimientoId: declaracion.tipoMovimientoId,
+        fechaDeclaracion: declaracion.fechaDeclaracion,
+      },
+    });
     this.logger.log(`Usuario ${actorId} eliminó la declaración ${id}`);
     return { mensaje: 'Movimiento eliminado' };
   }

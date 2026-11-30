@@ -10,7 +10,10 @@ import { EnvioCorreo } from '../database/models/envio-correo.model';
 import { EstatusDeclaracion } from '../database/models/estatus-declaracion.model';
 import { MotivoNoObligado } from '../database/models/motivo-no-obligado.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
-import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
+import {
+  TIPO_MOV_INTERESES,
+  TipoMovimientoMcg,
+} from '../database/models/tipo-movimiento-mcg.model';
 import {
   copiarArbolDeclaracion,
   deshacerCopia,
@@ -341,13 +344,55 @@ describe('MovimientosService', () => {
   });
 
   describe('eliminar', () => {
-    it('hace soft delete', async () => {
-      const declaracion = { destroy: jest.fn() };
+    const pendiente = (extra: object = {}) => ({
+      servidorPublicoId: 9,
+      tipoMovimientoId: 1,
+      fechaDeclaracion: '2025-01-15',
+      fechaEnvio: null,
+      destroy: jest.fn(),
+      ...extra,
+    });
+
+    it('hace soft delete y registra en la bitácora', async () => {
+      const declaracion = pendiente();
       declaracionModel.findByPk.mockResolvedValue(declaracion);
 
-      await service.eliminar(1, 1);
+      await service.eliminar(1, 7);
 
       expect(declaracion.destroy).toHaveBeenCalled();
+      expect(bitacora.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          logName: 'declaracion',
+          sujeto: 'declaracion',
+          sujetoId: 1,
+          usuarioId: 7,
+          propiedades: {
+            servidorId: 9,
+            tipoMovimientoId: 1,
+            fechaDeclaracion: '2025-01-15',
+          },
+        }),
+      );
+    });
+
+    it('rechaza si la declaración ya fue enviada', async () => {
+      const declaracion = pendiente({ fechaEnvio: '2025-02-01' });
+      declaracionModel.findByPk.mockResolvedValue(declaracion);
+
+      await expect(service.eliminar(1, 1)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(declaracion.destroy).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si es de intereses', async () => {
+      const declaracion = pendiente({ tipoMovimientoId: TIPO_MOV_INTERESES });
+      declaracionModel.findByPk.mockResolvedValue(declaracion);
+
+      await expect(service.eliminar(1, 1)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(declaracion.destroy).not.toHaveBeenCalled();
     });
 
     it('responde 404 si no existe', async () => {

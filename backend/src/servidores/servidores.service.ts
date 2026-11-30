@@ -371,8 +371,27 @@ export class ServidoresService {
     }
     const detallados = await this.nombrarCambios(cambios);
 
+    // Si el nuevo nivel ya no permite versión larga, se desactiva en la misma transacción.
+    const pierdeVersionLarga =
+      !!servidor.presentaVersionLarga &&
+      !permiteVersionLarga(datos.nivelCargo ?? servidor.nivelCargo);
+    if (pierdeVersionLarga) {
+      detallados.push({
+        campo: 'presentaVersionLarga',
+        etiqueta: 'Presenta versión larga',
+        antes: 'Sí',
+        despues: 'No',
+      });
+    }
+    const cambiaCargo = cambios.some((c) =>
+      ['cargo', 'nivelCargo', 'honorarios'].includes(c.campo),
+    );
+
     await this.sequelize.transaction(async (transaction) => {
-      await servidor.update(datos, { transaction });
+      await servidor.update(
+        pierdeVersionLarga ? { ...datos, presentaVersionLarga: false } : datos,
+        { transaction },
+      );
 
       if (cambiaCorreo && usuario && email) {
         const repetido = await this.userModel.findOne({
@@ -402,7 +421,53 @@ export class ServidoresService {
     this.logger.log(
       `Usuario ${actorId} actualizó al servidor ${id} (${cambios.map((c) => c.campo).join(', ')})`,
     );
+    if (cambiaCargo) {
+      await this.sincronizarDeclaraciones(id, datos, actorId);
+    }
     return this.detalle(id);
+  }
+
+  /**
+   * Copia cargo, nivel y honorarios a las declaraciones no enviadas del servidor.
+   * declaranet no comparte transacción, así que se hace después de confirmar el
+   * cambio del servidor; si falla solo se registra (el servidor ya quedó guardado).
+   */
+  private async sincronizarDeclaraciones(
+    servidorId: number,
+    datos: { cargo?: string; nivelCargo?: string; honorarios?: number | null },
+    actorId: number,
+  ) {
+    try {
+      const pendientes = await this.declaracionModel.findAll({
+        where: {
+          servidorPublicoId: servidorId,
+          fechaEnvio: null,
+          tipoMovimientoId: { [Op.ne]: TIPO_MOV_INTERESES },
+        },
+      });
+      if (pendientes.length === 0) return;
+      const ids = pendientes.map((d) => d.id);
+      await this.declaracionModel.update(
+        {
+          cargo: datos.cargo,
+          nivelCargo: datos.nivelCargo,
+          honorarios: datos.honorarios,
+        },
+        { where: { id: ids } },
+      );
+      await this.bitacora.registrar({
+        logName: 'ServidorPublico',
+        descripcion: `Cargo, nivel y honorarios copiados a declaraciones no enviadas del servidor ${servidorId}`,
+        sujeto: 'servidor',
+        sujetoId: servidorId,
+        usuarioId: actorId,
+        propiedades: { declaracionesActualizadas: ids },
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudieron actualizar las declaraciones del servidor ${servidorId}: ${String(error)}`,
+      );
+    }
   }
 
   /** Cambia los ids de adscripción y honorarios por su nombre, para la bitácora. */
@@ -470,7 +535,16 @@ export class ServidoresService {
       );
     }
 
+    const antes = !!servidor.presentaVersionLarga;
     await servidor.update({ presentaVersionLarga: presenta });
+    await this.bitacora.registrar({
+      logName: 'ServidorPublico',
+      descripcion: `Versión larga del servidor ${id} cambiada por el usuario ${actorId}`,
+      sujeto: 'servidor',
+      sujetoId: id,
+      usuarioId: actorId,
+      propiedades: { presentaVersionLarga: { antes, despues: presenta } },
+    });
     this.logger.log(
       `Usuario ${actorId} puso presenta_version_larga=${presenta} al servidor ${id}`,
     );

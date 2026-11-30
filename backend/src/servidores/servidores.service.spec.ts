@@ -49,6 +49,7 @@ describe('ServidoresService', () => {
     create: jest.fn(),
     findOne: jest.fn(),
     findAll: jest.fn(),
+    update: jest.fn(),
     sequelize: { query },
   };
 
@@ -317,7 +318,10 @@ describe('ServidoresService', () => {
     it('ordena por dependencia', async () => {
       servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
       await service.listar({ ordenar: 'dependencia', direccion: 'desc' });
-      const [orden] = ultimasOpciones().order as [{ val: string }, unknown];
+      const [orden] = (ultimasOpciones() as { order?: unknown }).order as [
+        { val: string },
+        unknown,
+      ];
       expect(orden.val).toContain('`dependencia`.`nombre` DESC');
     });
   });
@@ -465,6 +469,10 @@ describe('ServidoresService', () => {
       motivo: 'CORRECCION',
     };
 
+    beforeEach(() => {
+      declaracionModel.findAll.mockResolvedValue([]);
+    });
+
     // Servidor tal como está en la base antes de editar.
     const servidorActual = (extra: object = {}) => ({
       id: 1,
@@ -554,6 +562,76 @@ describe('ServidoresService', () => {
         }),
         transaction,
       );
+    });
+
+    it('desactiva la versión larga si el nuevo nivel ya no la permite', async () => {
+      const servidor = servidorActual({ presentaVersionLarga: true });
+      servidorModel.findByPk.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue(null);
+      declaracionModel.findAll.mockResolvedValue([]);
+
+      await service.actualizar(1, { ...dtoActualizar, nivelCargo: '12-1' }, 2);
+
+      expect(servidor.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nivelCargo: '12-1',
+          presentaVersionLarga: false,
+        }),
+        { transaction },
+      );
+      const [entrada] = bitacora.registrar.mock.calls[0] as [
+        { propiedades: { cambios: { campo: string }[] } },
+      ];
+      expect(entrada.propiedades.cambios.map((c) => c.campo)).toContain(
+        'presentaVersionLarga',
+      );
+    });
+
+    it('conserva la versión larga si el nivel nuevo la permite', async () => {
+      const servidor = servidorActual({ presentaVersionLarga: true });
+      servidorModel.findByPk.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue(null);
+      declaracionModel.findAll.mockResolvedValue([]);
+
+      await service.actualizar(1, dtoActualizar, 2);
+
+      const [datos] = servidor.update.mock.calls[0] as [object];
+      expect(datos).not.toHaveProperty('presentaVersionLarga');
+    });
+
+    it('copia cargo, nivel y honorarios a las declaraciones no enviadas', async () => {
+      const servidor = servidorActual();
+      servidorModel.findByPk.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue(null);
+      declaracionModel.findAll.mockResolvedValue([{ id: 11 }, { id: 12 }]);
+
+      await service.actualizar(1, dtoActualizar, 2);
+
+      const [consulta] = declaracionModel.findAll.mock.calls[0] as [
+        { where: { servidorPublicoId: number; fechaEnvio: null } },
+      ];
+      expect(consulta.where.servidorPublicoId).toBe(1);
+      expect(consulta.where.fechaEnvio).toBeNull();
+      expect(declaracionModel.update).toHaveBeenCalledWith(
+        { cargo: 'ANALISTA', nivelCargo: '25-1', honorarios: 2 },
+        { where: { id: [11, 12] } },
+      );
+      expect(bitacora.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          propiedades: { declaracionesActualizadas: [11, 12] },
+        }),
+      );
+    });
+
+    it('no toca declaraciones si no cambian cargo, nivel ni honorarios', async () => {
+      const servidor = servidorActual({ cargo: 'ANALISTA', nombre: 'ANITA' });
+      servidorModel.findByPk.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue(null);
+
+      await service.actualizar(1, dtoActualizar, 2);
+
+      expect(declaracionModel.findAll).not.toHaveBeenCalled();
+      expect(declaracionModel.update).not.toHaveBeenCalled();
     });
 
     it('un cambio de correo exige usuario en Declaranet', async () => {
@@ -653,6 +731,15 @@ describe('ServidoresService', () => {
       expect(servidor.update).toHaveBeenCalledWith({
         presentaVersionLarga: true,
       });
+      expect(bitacora.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          logName: 'ServidorPublico',
+          sujetoId: 4,
+          propiedades: {
+            presentaVersionLarga: { antes: false, despues: true },
+          },
+        }),
+      );
     });
 
     it('siempre permite desactivarla', async () => {
