@@ -75,7 +75,10 @@ export class DatosServidorDto {
 
   @MayusculasONulo()
   @IsOptional()
-  @Matches(/^\d{7}$/, { message: 'La clave ISSEMYM debe tener 7 dígitos' })
+  // La base ya trae claves de 2 a 7 dígitos: no se rellenan.
+  @Matches(/^\d{1,7}$/, {
+    message: 'La clave ISSEMYM debe tener de 1 a 7 dígitos',
+  })
   cveIssemym?: string | null;
 
   @Type(() => Number)

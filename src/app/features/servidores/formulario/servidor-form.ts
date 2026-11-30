@@ -29,7 +29,7 @@ const RFC = /^[A-ZÑ&]{4}\d{6}$/;
 const HOMOCLAVE = /^[A-Z\d]{3}$/;
 const CURP = /^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z\d]\d$/;
 const NIVEL_CARGO = /^\d{2}-\d$/;
-const CVE_ISSEMYM = /^\d{7}$/;
+const CVE_ISSEMYM = /^\d{1,7}$/;
 
 type CampoTexto =
   | 'nombre'
