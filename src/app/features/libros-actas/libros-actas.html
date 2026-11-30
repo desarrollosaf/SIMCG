@@ -187,7 +187,7 @@
                       }
                     </td>
                     <td>
-                      @if (a.tieneSoporte) {
+                      @if (a.tieneSoporte || a.tieneActa) {
                         <button type="button" class="enlace" (click)="descargar(a, 'soporte')">
                           Descargar soporte
                         </button>
@@ -221,7 +221,9 @@
               </tbody>
             </table>
           </div>
-          <p class="tenue nota">La generación del soporte llegará en una fase posterior.</p>
+          <p class="tenue nota">
+            El soporte (Excel) se genera al guardar el acta; si falta, se crea al descargarlo.
+          </p>
         }
     </app-modal>
   }

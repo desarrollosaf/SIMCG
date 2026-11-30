@@ -17,6 +17,11 @@ import {
 import { Sequelize } from 'sequelize-typescript';
 import type { ArchivoSubido } from '../common/archivo-subido';
 import { ArchivosService } from '../documentos/archivos.service';
+import { ExcelService } from '../documentos/excel.service';
+import { filaGeneral } from '../reportes/general';
+import { estatusGeneral } from '../reportes/plazos';
+import { hoyMexico } from '../servidores/movimientos.reglas';
+import { TipoDepartamento } from '../database/models/tipo-departamento.model';
 import { Declaracion } from '../database/models/declaracion.model';
 import { Libro } from '../database/models/libro.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
@@ -35,6 +40,7 @@ import {
   TIPOS_LIBRO,
   TipoLibro,
 } from './dto/libros.dto';
+import { COLUMNAS_SOPORTE, NOMBRE_SOPORTE } from './soporte';
 
 // Tipos de movimiento que muestra cada pestaña. El inicial incluye el reingreso.
 const TIPOS_DE_PESTANA: Record<TipoLibro, number[]> = {
@@ -94,6 +100,7 @@ export class LibrosService {
     @InjectModel(Declaracion, 'declaranet')
     private readonly declaracionModel: typeof Declaracion,
     private readonly archivos: ArchivosService,
+    private readonly excel: ExcelService,
   ) {}
 
   async anios(): Promise<number[]> {
@@ -363,7 +370,15 @@ export class LibrosService {
     if (anterior && anterior !== rutaRelativa) {
       await this.archivos.eliminar(anterior);
     }
-    // TODO Fase 4: generar el soporte (Excel) del libro; ruta_soporte no se toca aquí.
+    // El soporte se regenera con cada acta subida; si falla, el acta ya quedó
+    // guardada y el soporte se genera al descargarlo.
+    try {
+      await this.generarSoporte(libro, dto.tipo, dto.anio);
+    } catch (error) {
+      this.logger.error(
+        `No se pudo generar el soporte ${dto.tipo} ${dto.anio}: ${(error as Error).message}`,
+      );
+    }
     this.logger.log(
       `Usuario ${actorId} cargó el acta ${dto.tipo} del año ${dto.anio}`,
     );
@@ -375,7 +390,96 @@ export class LibrosService {
     cual: 'acta' | 'soporte',
   ): Promise<StreamableFile> {
     const libro = await this.libroModel.findByPk(id);
-    const ruta = cual === 'acta' ? libro?.ruta : libro?.rutaSoporte;
-    return this.archivos.descargar(ruta);
+    if (cual === 'acta') return this.archivos.descargar(libro?.ruta);
+
+    // Actas anteriores sin soporte: se genera al vuelo la primera vez.
+    if (libro && !(await this.archivos.existe(libro.rutaSoporte))) {
+      const tipo = TIPOS_LIBRO.find(
+        (t) => TIPO_DE_ACTA[t] === Number(libro.tipoMovimientoId),
+      );
+      const anio = Number(libro.anio);
+      if (tipo && Number.isInteger(anio) && anio > 0) {
+        await this.generarSoporte(libro, tipo, anio);
+      }
+    }
+    return this.archivos.descargar(libro?.rutaSoporte);
+  }
+
+  /**
+   * Genera `Actas/{anio}/Soporte{Tipo}.xlsx` con las declaraciones obligadas
+   * enviadas en el año (más recientes primero) y guarda la ruta en el libro.
+   */
+  async generarSoporte(
+    libro: Libro,
+    tipo: TipoLibro,
+    anio: number,
+  ): Promise<string> {
+    const declaraciones = await this.declaracionModel.findAll({
+      where: {
+        [Op.and]: [
+          { tipoMovimientoId: { [Op.in]: TIPOS_DE_PESTANA[tipo] } },
+          literal('`Declaracion`.`obligado` <> 0'),
+          {
+            fechaEnvio: {
+              [Op.gte]: `${anio}-01-01`,
+              [Op.lt]: `${anio + 1}-01-01`,
+            },
+          },
+        ],
+      },
+      order: [['id', 'DESC']],
+    });
+
+    const ids = [...new Set(declaraciones.map((d) => d.servidorPublicoId))];
+    const servidores = ids.length
+      ? await this.servidorModel.findAll({
+          where: { id: { [Op.in]: ids } },
+          paranoid: false,
+          include: [
+            { model: TipoDependencia, as: 'dependencia', paranoid: false },
+            { model: TipoDireccion, as: 'direccion', paranoid: false },
+            { model: TipoDepartamento, as: 'departamento', paranoid: false },
+          ],
+        })
+      : [];
+    const porId = new Map(servidores.map((s) => [Number(s.id), s]));
+    const nombresTipo = await this.nombresTipoMovimiento(
+      declaraciones.map((d) => Number(d.tipoMovimientoId)),
+    );
+    const hoy = hoyMexico();
+
+    const filas: Record<string, unknown>[] = [];
+    for (const d of declaraciones) {
+      const servidor = porId.get(Number(d.servidorPublicoId));
+      if (!servidor) continue;
+      const tipoMovimientoId = Number(d.tipoMovimientoId);
+      filas.push(
+        filaGeneral(
+          servidor,
+          d,
+          nombresTipo.get(tipoMovimientoId) ?? '',
+          estatusGeneral({
+            tipoMovimientoId,
+            fechaDeclaracion: d.fechaDeclaracion,
+            fechaEnvio: d.fechaEnvio,
+            hoy,
+          }),
+        ),
+      );
+    }
+
+    const buffer = this.excel.generar(
+      `Soporte ${tipo}`,
+      COLUMNAS_SOPORTE,
+      filas,
+    );
+    const ruta = await this.archivos.guardar(
+      `Actas/${anio}`,
+      NOMBRE_SOPORTE[tipo],
+      buffer,
+    );
+    if (libro.rutaSoporte !== ruta) await libro.update({ rutaSoporte: ruta });
+    this.logger.log(`Soporte ${tipo} ${anio}: ${filas.length} filas`);
+    return ruta;
   }
 }

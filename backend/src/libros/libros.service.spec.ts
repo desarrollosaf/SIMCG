@@ -15,7 +15,9 @@ import { Declaracion } from '../database/models/declaracion.model';
 import { Libro } from '../database/models/libro.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
+import * as XLSX from 'xlsx-js-style';
 import { ArchivosService } from '../documentos/archivos.service';
+import { ExcelService } from '../documentos/excel.service';
 import { LibrosService } from './libros.service';
 
 const PDF = Buffer.from('%PDF-1.4 contenido');
@@ -46,7 +48,7 @@ describe('LibrosService', () => {
     create: jest.fn(),
   };
   const tipoMovimientoModel = { findAll: jest.fn() };
-  const declaracionModel = { findAndCountAll: jest.fn() };
+  const declaracionModel = { findAndCountAll: jest.fn(), findAll: jest.fn() };
 
   const escribir = (relativa: string, contenido: Buffer | string = 'x') => {
     const completa = path.join(dir, relativa);
@@ -65,6 +67,7 @@ describe('LibrosService', () => {
       providers: [
         LibrosService,
         ArchivosService,
+        ExcelService,
         { provide: getConnectionToken(), useValue: sequelize },
         {
           provide: getConnectionToken('declaranet'),
@@ -430,14 +433,14 @@ describe('LibrosService', () => {
       await expect(service.descargar(1, 'acta')).rejects.toThrow(
         NotFoundException,
       );
+      await expect(service.descargar(1, 'soporte')).rejects.toThrow(
+        NotFoundException,
+      );
       libroModel.findByPk.mockResolvedValue({
         id: 1,
         ruta: 'a',
         rutaSoporte: null,
       });
-      await expect(service.descargar(1, 'soporte')).rejects.toThrow(
-        NotFoundException,
-      );
       await expect(service.descargar(1, 'acta')).rejects.toThrow(
         NotFoundException,
       );
@@ -452,9 +455,152 @@ describe('LibrosService', () => {
       await expect(service.descargar(1, 'acta')).rejects.toThrow(
         NotFoundException,
       );
-      await expect(service.descargar(1, 'soporte')).rejects.toThrow(
-        NotFoundException,
+    });
+  });
+
+  describe('soporte (Excel)', () => {
+    const servidor = {
+      id: 9,
+      nombre: 'Muñoz',
+      primerApellido: 'Peña',
+      segundoApellido: 'Ñandú',
+      curp: 'abc',
+      cargo: 'analista',
+      nivelCargo: '24',
+      dependencia: { nombre: 'Dirección Jurídica' },
+      direccion: { nombre: 'Dirección' },
+      departamento: null,
+    };
+    const declaracion = (id: number) => ({
+      id,
+      servidorPublicoId: 9,
+      tipoMovimientoId: 4,
+      fechaDeclaracion: '2025-01-10',
+      fechaEnvio: '2025-02-01',
+      obligado: true,
+      telefonoPersonal: null,
+    });
+    const preparar = () => {
+      declaracionModel.findAll.mockResolvedValue([
+        declaracion(3),
+        declaracion(2),
+      ]);
+      servidorModel.findAll.mockResolvedValue([servidor]);
+      tipoMovimientoModel.findAll.mockResolvedValue([
+        { id: 4, valor: 'Conclusión' },
+      ]);
+    };
+    const leer = (relativa: string) => {
+      const wb = XLSX.read(fs.readFileSync(path.join(dir, relativa)));
+      return XLSX.utils.sheet_to_json<string[]>(wb.Sheets[wb.SheetNames[0]], {
+        header: 1,
+      });
+    };
+
+    it('genera Actas/{año}/SoporteConclusion.xlsx con 14 columnas y acentos', async () => {
+      preparar();
+      const libro = { rutaSoporte: null, update: jest.fn() };
+
+      const ruta = await service.generarSoporte(
+        libro as never,
+        'conclusion',
+        2025,
       );
+
+      expect(ruta).toBe('Actas/2025/SoporteConclusion.xlsx');
+      expect(libro.update).toHaveBeenCalledWith({ rutaSoporte: ruta });
+      const filas = leer(ruta);
+      expect(filas).toHaveLength(3);
+      expect(filas[0]).toHaveLength(14);
+      expect(filas[0][11]).toBe('ENVÍO');
+      expect(filas[1][0]).toBe('MUÑOZ');
+      expect(filas[1][2]).toBe('ÑANDÚ');
+      expect(filas[1][5]).toBe('DIRECCIÓN JURÍDICA');
+      expect(filas[1][9]).toBe('Conclusión');
+      expect(filas[1][11]).toBe('ENVIADA EL: 2025-02-01');
+      expect(filas[1][12]).toBe('OBLIGADO');
+      expect(filas[1][13]).toBe('ENVIO EN TIEMPO');
+    });
+
+    it('inicial usa ingreso y reingreso; modificación y conclusión su tipo', async () => {
+      preparar();
+      const libro = { rutaSoporte: null, update: jest.fn() } as never;
+      const casos = [
+        ['inicial', [1, 2]],
+        ['modificacion', [3]],
+        ['conclusion', [4]],
+      ] as const;
+      for (const [tipo, ids] of casos) {
+        declaracionModel.findAll.mockClear();
+        await service.generarSoporte(libro, tipo, 2025);
+        const llamada = declaracionModel.findAll.mock.calls[0] as [
+          { where: Record<symbol, Array<Record<string, unknown>>> },
+        ];
+        expect(llamada[0].where[Op.and as symbol][0]).toEqual({
+          tipoMovimientoId: { [Op.in]: ids },
+        });
+      }
+    });
+
+    it('al subir un acta genera el soporte; si falla, el acta queda guardada', async () => {
+      libroModel.findOne.mockResolvedValue(null);
+      const libro = {
+        id: 7,
+        tipoMovimientoId: 1,
+        anio: '2027',
+        ruta: '',
+        rutaSoporte: null,
+        update: jest.fn(),
+      };
+      libroModel.create.mockImplementation((v: { ruta: string }) =>
+        Promise.resolve(Object.assign(libro, v)),
+      );
+      preparar();
+      const r = await service.subirActa(
+        { anio: 2027, tipo: 'inicial' },
+        subida(PDF),
+        1,
+      );
+      expect(libro.update).toHaveBeenCalledWith({
+        rutaSoporte: 'Actas/2027/SoporteInicial.xlsx',
+      });
+      expect(r).toMatchObject({ id: 7, tieneActa: true });
+
+      declaracionModel.findAll.mockRejectedValue(new Error('sin conexión'));
+      libroModel.create.mockImplementation((v: { ruta: string }) =>
+        Promise.resolve({ id: 8, ...v, update: jest.fn() }),
+      );
+      await expect(
+        service.subirActa({ anio: 2028, tipo: 'inicial' }, subida(PDF), 1),
+      ).resolves.toMatchObject({ id: 8, tieneActa: true, tieneSoporte: false });
+    });
+
+    it('descargar genera el soporte al vuelo si no existe y lo regresa', async () => {
+      preparar();
+      const libro = {
+        id: 1,
+        tipoMovimientoId: 4,
+        anio: '2025',
+        ruta: 'a',
+        rutaSoporte: null as string | null,
+        update: jest.fn().mockImplementation((v: { rutaSoporte: string }) => {
+          libro.rutaSoporte = v.rutaSoporte;
+          return Promise.resolve(libro);
+        }),
+      };
+      libroModel.findByPk.mockResolvedValue(libro);
+
+      const r = await service.descargar(1, 'soporte');
+
+      expect(r).toBeInstanceOf(StreamableFile);
+      expect(r.getHeaders().type).toContain('spreadsheetml');
+      r.getStream().destroy();
+      expect(declaracionModel.findAll).toHaveBeenCalledTimes(1);
+
+      // Ya existe: no se vuelve a generar.
+      const r2 = await service.descargar(1, 'soporte');
+      r2.getStream().destroy();
+      expect(declaracionModel.findAll).toHaveBeenCalledTimes(1);
     });
   });
 });
