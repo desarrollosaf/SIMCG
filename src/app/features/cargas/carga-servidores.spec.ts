@@ -345,6 +345,7 @@ describe('CargaServidores', () => {
       expect.objectContaining({
         tipo: 'pregunta',
         titulo: '¿Importar 3 registros?',
+        textoProcesando: 'Importando 3 registros…',
         mensaje: 'Se registrarán 1 movimiento y 2 altas de 2 archivos, en orden de fecha.',
         alConfirmar: expect.any(Function),
       }),

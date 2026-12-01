@@ -490,6 +490,7 @@ export class CargaServidores implements OnDestroy {
         titulo: `¿Importar ${plural(marcados.length, 'registro', 'registros')}?`,
         mensaje: `Se registrarán ${plural(movimientos, 'movimiento', 'movimientos')} y ${plural(altas, 'alta', 'altas')} de ${plural(nArchivos, 'archivo', 'archivos')}, en orden de fecha.`,
         textoConfirmar: 'Sí, importar',
+        textoProcesando: `Importando ${plural(marcados.length, 'registro', 'registros')}…`,
         alConfirmar: async () => {
           salida.res = await firstValueFrom(this.cargasService.confirmarVarios(
             this.archivos().map((a) => a.archivo),

@@ -105,6 +105,12 @@ describe('ConfirmacionHost', () => {
     expect(b2[1].hasAttribute('cdk-focus-initial')).toBe(false);
   });
 
+  it('el botón puede mostrar un texto propio mientras procesa', async () => {
+    const svc = TestBed.inject(ConfirmacionService);
+    void svc.confirmar({ titulo: 't', mensaje: 'm', textoProcesando: 'Importando 3 registros…', alConfirmar: () => new Promise(() => undefined) });
+    expect(svc.actual()?.textoProcesando).toBe('Importando 3 registros…');
+  });
+
   it('con alConfirmar muestra Procesando…, deshabilita los botones y cierra al terminar', async () => {
     const fixture = TestBed.createComponent(ConfirmacionHost);
     const servicio = TestBed.inject(ConfirmacionService);

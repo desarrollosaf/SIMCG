@@ -103,7 +103,12 @@
                     }
                     @case ('listo') {
                       @if (resumenes().get(a.id); as r) {
-                        <span class="chip chip--ok">
+                        <span
+                          class="chip"
+                          [class.chip--ok]="r.pasan === r.total"
+                          [class.chip--aviso]="r.pasan > 0 && r.pasan < r.total"
+                          [class.chip--error]="r.pasan === 0 && r.total > 0"
+                        >
                           Listo: {{ plural(r.total, 'fila', 'filas') }}, {{ r.pasan }}
                           {{ r.pasan === 1 ? 'pasa' : 'pasan' }}
                         </span>

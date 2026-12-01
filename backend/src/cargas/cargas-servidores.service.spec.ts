@@ -85,6 +85,8 @@ describe('CargasServidoresService', () => {
   const declaracionModel = {
     create: jest.fn(),
     findOne: jest.fn(),
+    findAll: jest.fn(),
+    count: jest.fn(),
     sequelize: conexionDeclaranet,
   };
   const servidoresService = {
@@ -146,6 +148,8 @@ describe('CargasServidoresService', () => {
     sequelize.transaction.mockResolvedValue(transaction);
     transaction.rollback.mockResolvedValue(undefined);
     servidorModel.findAll.mockResolvedValue([]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    declaracionModel.count.mockResolvedValue(0);
     for (const m of [
       dependenciaModel,
       direccionModel,
@@ -986,6 +990,44 @@ describe('CargasServidoresService', () => {
         fallidos: [],
       });
       expect(servidorModel.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('movimiento ya registrado', () => {
+    it('no pasa si el servidor ya tiene una declaración con ese tipo y fecha', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+      declaracionModel.findAll.mockResolvedValue([
+        {
+          servidorPublicoId: 10,
+          tipoMovimientoId: 1,
+          fechaDeclaracion: '2025-01-15',
+        },
+      ]);
+      const r = await service.previsualizar(
+        csv(
+          renglon(),
+          renglon({ tipo_movimiento: '4', fecha_movimiento: '15/09/2026' }),
+        ),
+      );
+      expect(r.filas[0].errores).toEqual([
+        'Este movimiento ya está registrado (Ingreso, 15/01/2025)',
+      ]);
+      expect(r.filas[1].errores).toEqual([]);
+      // Una sola consulta en lote para todas las filas.
+      expect(declaracionModel.findAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('al confirmar falla solo esa fila si el movimiento ya existe', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+      declaracionModel.findOne.mockResolvedValue(null);
+      declaracionModel.count.mockResolvedValue(1);
+      declaracionModel.create.mockResolvedValue({ id: 1 });
+      const r = await service.confirmar(csv(renglon()), 1);
+      expect(r.insertados).toBe(0);
+      expect(r.fallidos[0].mensaje).toBe(
+        'Este movimiento ya está registrado (Ingreso, 15/01/2025)',
+      );
+      expect(declaracionModel.create).not.toHaveBeenCalled();
     });
   });
 

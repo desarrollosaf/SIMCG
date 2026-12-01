@@ -58,7 +58,7 @@ const ICONOS: Record<TipoConfirmacion, NombreIcono> = {
           >
             @if (solicitud.procesando()) {
               <span class="spinner" aria-hidden="true"></span>
-              Procesando…
+              {{ solicitud.textoProcesando ?? 'Procesando…' }}
             } @else {
               {{ solicitud.textoConfirmar ?? 'Aceptar' }}
             }

@@ -228,6 +228,9 @@ function limpiarFila(fila: FilaServidorAnalizada): void {
   fila.datos = null;
 }
 
+const movimientoYaRegistrado = (tipo: number, fecha: string): string =>
+  `Este movimiento ya está registrado (${NOMBRE_TIPO_MOVIMIENTO[tipo] ?? tipo}, ${fechaLegible(fecha)})`;
+
 const fechaLegible = (iso: string): string =>
   iso.split('-').reverse().join('/');
 
@@ -555,6 +558,19 @@ export class CargasServidoresService {
             'La persona no está en el padrón (¿falló su alta?); no se registró este movimiento',
           );
         }
+        // Se revisa de nuevo aquí: el movimiento pudo registrarse desde la previsualización.
+        const yaExiste = await this.declaracionModel.count({
+          where: {
+            servidorPublicoId: servidor.id,
+            tipoMovimientoId,
+            fechaDeclaracion,
+          },
+        });
+        if (yaExiste > 0) {
+          throw new ConflictException(
+            movimientoYaRegistrado(tipoMovimientoId, fechaDeclaracion),
+          );
+        }
         const previa = await this.declaracionModel.findOne({
           where: {
             servidorPublicoId: servidor.id,
@@ -645,6 +661,34 @@ export class CargasServidoresService {
       }
       throw error;
     }
+  }
+
+  // Movimientos (servidor|tipo|fecha) que ya tienen declaración, en pocas consultas.
+  private async cargarMovimientosRegistrados(
+    servidorIds: number[],
+  ): Promise<Set<string>> {
+    const llaves = new Set<string>();
+    for (let i = 0; i < servidorIds.length; i += LOTE_CONSULTA) {
+      const filas = await this.declaracionModel.findAll({
+        where: {
+          servidorPublicoId: {
+            [Op.in]: servidorIds.slice(i, i + LOTE_CONSULTA),
+          },
+        },
+        attributes: [
+          'servidorPublicoId',
+          'tipoMovimientoId',
+          'fechaDeclaracion',
+        ],
+        raw: true,
+      });
+      for (const d of filas) {
+        llaves.add(
+          `${Number(d.servidorPublicoId)}|${Number(d.tipoMovimientoId)}|${d.fechaDeclaracion}`,
+        );
+      }
+    }
+    return llaves;
   }
 
   private conexionDeclaranet(): Sequelize {
@@ -876,6 +920,9 @@ export class CargasServidoresService {
         this.crearResolutor(catalogos),
         this.cargarPadron(unicos('curp'), unicos('rfc')),
       ]);
+      const registrados = await this.cargarMovimientosRegistrados(
+        [...padron.porCurp.values()].map((sp) => Number(sp.id)),
+      );
 
       // Primera aparición (por fecha) de cada CURP que no está en el padrón.
       const altas = new Map<
@@ -930,6 +977,24 @@ export class CargasServidoresService {
           catalogos,
         );
         fila.archivo = archivo;
+
+        // Ya hay una declaración de esta persona con el mismo tipo y fecha de movimiento.
+        const enPadron = curp ? padron.porCurp.get(curp) : undefined;
+        if (
+          enPadron &&
+          fila.tipoMovimientoId !== null &&
+          fila.fechaDeclaracion !== null &&
+          registrados.has(
+            `${enPadron.id}|${fila.tipoMovimientoId}|${fila.fechaDeclaracion}`,
+          )
+        ) {
+          fila.errores.push(
+            movimientoYaRegistrado(
+              fila.tipoMovimientoId,
+              fila.fechaDeclaracion,
+            ),
+          );
+        }
 
         if (alta) {
           // Persona nueva: este movimiento se registra después de su alta.

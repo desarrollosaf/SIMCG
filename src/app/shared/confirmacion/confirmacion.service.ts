@@ -9,6 +9,8 @@ export interface OpcionesConfirmacion {
   detalle?: string;
   textoConfirmar?: string;
   textoCancelar?: string;
+  /** Texto del botón mientras corre `alConfirmar` (por omisión «Procesando…»). */
+  textoProcesando?: string;
   /** Define icono y color. Por defecto 'pregunta' ('peligro' si `peligro` es true). */
   tipo?: TipoConfirmacion;
   /** Atajo de `tipo: 'peligro'` (botón rojo y foco inicial en Cancelar). */

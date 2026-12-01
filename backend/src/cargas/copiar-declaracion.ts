@@ -131,6 +131,8 @@ const ident = (nombre: string): string => {
   return `\`${nombre}\``;
 };
 
+const COLUMNAS_POR_CONEXION = new WeakMap<Sequelize, Map<string, string[]>>();
+
 /**
  * Duplica el árbol del declarante de la declaración `origenId` hacia
  * `destinoId`. Las filas dadas de baja (deleted_at) no se copian y las fechas
@@ -142,10 +144,16 @@ export async function copiarArbolDeclaracion(
   destinoId: number,
   creadas: FilasCreadas,
 ): Promise<void> {
-  const columnasPorTabla = new Map<string, string[]>();
+  // Las columnas de cada tabla no cambian en la vida del proceso: se consultan una sola vez por conexión.
+  let columnasPorTabla = COLUMNAS_POR_CONEXION.get(conexion);
+  if (!columnasPorTabla) {
+    columnasPorTabla = new Map<string, string[]>();
+    COLUMNAS_POR_CONEXION.set(conexion, columnasPorTabla);
+  }
+  const cache = columnasPorTabla;
 
   const columnasDe = async (tabla: string): Promise<string[]> => {
-    const guardadas = columnasPorTabla.get(tabla);
+    const guardadas = cache.get(tabla);
     if (guardadas) return guardadas;
     const filas = await conexion.query<{ columna: string }>(
       `SELECT column_name AS columna FROM information_schema.columns
@@ -154,7 +162,7 @@ export async function copiarArbolDeclaracion(
       { replacements: [tabla], type: QueryTypes.SELECT },
     );
     const columnas = filas.map((f) => f.columna);
-    columnasPorTabla.set(tabla, columnas);
+    cache.set(tabla, columnas);
     return columnas;
   };
 
