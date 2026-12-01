@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import Swal from 'sweetalert2';
 import { of } from 'rxjs';
 import { ActaCierre, LibrosService } from '../../core/services/libros.service';
+import { ConfirmacionService } from '../../shared/confirmacion/confirmacion.service';
 import { ToastService } from '../../core/services/toast.service';
 import { LibrosActas } from './libros-actas';
 
@@ -27,12 +27,14 @@ describe('LibrosActas', () => {
     descargarArchivo: vi.fn(),
   };
   const toast = { success: vi.fn(), error: vi.fn() };
+  const confirmacion = { confirmar: vi.fn() };
 
   const configurar = () =>
     TestBed.configureTestingModule({
       providers: [
         { provide: LibrosService, useValue: servicio },
         { provide: ToastService, useValue: toast },
+        { provide: ConfirmacionService, useValue: confirmacion },
       ],
     });
 
@@ -43,7 +45,7 @@ describe('LibrosActas', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(Swal, 'fire').mockResolvedValue({ isConfirmed: true } as never);
+    confirmacion.confirmar.mockResolvedValue(true);
     servicio.anios.mockReturnValue(of([2026, 2025, 2024]));
     servicio.resumen.mockReturnValue(
       of({
@@ -122,6 +124,18 @@ describe('LibrosActas', () => {
     expect(c.actas()[1].tieneActa).toBe(true);
     expect(c.archivosActa().modificacion).toBeNull();
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('pide confirmar antes de reemplazar un acta existente y no guarda si se cancela', async () => {
+    confirmacion.confirmar.mockResolvedValue(false);
+    const c = crear();
+    c.abrirPanel();
+    c.elegirArchivoActa('inicial', new File(['x'], 'otra.pdf'));
+    await c.guardarActa(c.actas()[0]);
+    expect(confirmacion.confirmar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'advertencia', detalle: 'otra.pdf' }),
+    );
+    expect(servicio.guardarActa).not.toHaveBeenCalled();
   });
 
   it('no guarda sin archivo seleccionado', async () => {

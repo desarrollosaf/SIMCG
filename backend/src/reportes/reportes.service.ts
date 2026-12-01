@@ -23,7 +23,7 @@ import {
   TipoReporteCorreo,
 } from './dto/reportes.dto';
 import { contarPorDependencia } from './dependencias';
-import { columnasGeneral, filaGeneral } from './general';
+import { columnasGeneral, filaGeneral, ordenarPorNombre } from './general';
 import { estatusGeneral, estatusOmisos, estatusPreventivo } from './plazos';
 
 export interface ParametrosGeneral {
@@ -434,7 +434,11 @@ export class ReportesService {
         fechaElaboracion: correo.fechaEnvio,
       });
     }
-    return this.excel.generar('Correos', columnasCorreo(tipo), filas);
+    return this.excel.generar(
+      'Correos',
+      columnasCorreo(tipo),
+      ordenarPorNombre(filas),
+    );
   }
 
   /**
@@ -519,7 +523,7 @@ export class ReportesService {
         ),
       );
     }
-    return this.excel.generar(hoja, columnasGeneral(), filas);
+    return this.excel.generar(hoja, columnasGeneral(), ordenarPorNombre(filas));
   }
 
   // ---- Apoyo ----

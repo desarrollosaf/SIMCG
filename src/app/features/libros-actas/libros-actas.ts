@@ -1,8 +1,7 @@
 import { Component, OnDestroy, computed, signal, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import Swal from 'sweetalert2';
 import { AgGridAngular } from 'ag-grid-angular';
-import { ColDef } from 'ag-grid-community';
+import { ColDef, GetRowIdParams } from 'ag-grid-community';
 import {
   ActaCierre,
   ArchivoActa,
@@ -11,10 +10,11 @@ import {
   ResumenLibros,
   TipoLibro,
 } from '../../core/services/libros.service';
+import { ConfirmacionService } from '../../shared/confirmacion/confirmacion.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AG_GRID_LOCALE, simcgGridTheme } from '../../shared/ag-grid/ag-grid-setup';
 import { Modal } from '../../shared/modal/modal';
-import { FileUpload } from '../../shared/file-upload/file-upload';
+import { CeldaActa, CeldaSoporte, CeldaSubidaActa, FilaActa } from './celdas-actas';
 import {
   descargarBlob,
   formatearFecha,
@@ -40,13 +40,14 @@ export const PESTANAS: readonly PestanaLibro[] = [
 @Component({
   selector: 'app-libros-actas',
   standalone: true,
-  imports: [AgGridAngular, FileUpload, Modal],
+  imports: [AgGridAngular, Modal],
   templateUrl: './libros-actas.html',
   styleUrl: './libros-actas.scss',
 })
 export class LibrosActas implements OnDestroy {
   private readonly librosService = inject(LibrosService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmacion = inject(ConfirmacionService);
 
   protected readonly pestanas = PESTANAS;
   protected readonly tamanosPagina = TAMANOS_PAGINA;
@@ -94,6 +95,66 @@ export class LibrosActas implements OnDestroy {
       width: 150,
       sortable: false,
       valueFormatter: (p) => formatearFecha(p.value as string | null),
+    },
+  ];
+
+  protected readonly filasActas = computed<FilaActa[]>(() =>
+    this.actas().map((a) => ({
+      ...a,
+      etiqueta: this.etiquetaTipo(a.tipo),
+      archivo: this.archivosActa()[a.tipo] ?? null,
+      guardandoEsta: this.guardando() === a.tipo,
+      bloqueado: this.guardando() !== null,
+    })),
+  );
+  protected readonly columnaBaseActas: ColDef<FilaActa> = {
+    sortable: false,
+    wrapText: true,
+    autoHeight: true,
+  };
+  protected readonly obtenerIdActa = (p: GetRowIdParams<FilaActa>): string => p.data.tipo;
+  protected readonly columnasActas: ColDef<FilaActa>[] = [
+    { field: 'etiqueta', headerName: 'Movimiento', minWidth: 140, flex: 1 },
+    {
+      colId: 'acta',
+      headerName: 'Acta',
+      minWidth: 180,
+      flex: 1.3,
+      cellRenderer: CeldaActa,
+      cellRendererParams: {
+        descargar: (acta: ActaCierre, archivo: ArchivoActa) => this.descargar(acta, archivo),
+      },
+    },
+    {
+      colId: 'soporte',
+      headerName: 'Soporte',
+      minWidth: 160,
+      flex: 1,
+      cellRenderer: CeldaSoporte,
+      cellRendererParams: {
+        descargar: (acta: ActaCierre, archivo: ArchivoActa) => this.descargar(acta, archivo),
+      },
+    },
+    {
+      field: 'actualizado',
+      headerName: 'Última actualización',
+      minWidth: 160,
+      flex: 1,
+      valueFormatter: (p) => (p.value ? formatearFecha(p.value as string) : '—'),
+    },
+    {
+      colId: 'nueva',
+      headerName: 'Nueva acta (PDF o TIFF)',
+      minWidth: 280,
+      flex: 1.6,
+      cellRenderer: CeldaSubidaActa,
+      cellRendererParams: {
+        extensiones: this.extensionesActa,
+        maxBytes: this.maxBytesActa,
+        elegirArchivo: (tipo: TipoLibro, archivo: File | null) =>
+          this.elegirArchivoActa(tipo, archivo),
+        guardar: (acta: ActaCierre) => this.guardarActa(acta),
+      },
     },
   ];
 
@@ -213,18 +274,14 @@ export class LibrosActas implements OnDestroy {
     if (!archivo || anio === null || this.guardando()) return;
 
     if (acta.tieneActa) {
-      const resultado = await Swal.fire({
-        title: '¿Reemplazar el acta existente?',
-        text: `Ya hay un acta de ${this.etiquetaTipo(acta.tipo)} para ${anio}. Se sustituirá por ${archivo.name}.`,
-        icon: 'warning',
-        showCancelButton: true,
-        reverseButtons: true,
-        confirmButtonText: 'Sí, reemplazar',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: 'var(--brand-primary)',
-        cancelButtonColor: 'var(--brand-muted)',
+      const confirmado = await this.confirmacion.confirmar({
+        tipo: 'advertencia',
+        titulo: '¿Reemplazar el acta existente?',
+        mensaje: `Ya hay un acta de ${this.etiquetaTipo(acta.tipo)} para ${anio}. Se sustituirá por el archivo seleccionado.`,
+        detalle: archivo.name,
+        textoConfirmar: 'Sí, reemplazar',
       });
-      if (!resultado.isConfirmed) return;
+      if (!confirmado) return;
     }
 
     this.guardando.set(acta.tipo);

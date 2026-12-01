@@ -94,3 +94,28 @@ export function filaGeneral(
     estatus,
   };
 }
+
+/**
+ * Ordena las filas del Excel alfabéticamente por nombre del servidor público
+ * (nombre, primer y segundo apellido). La comparación ignora acentos y
+ * mayúsculas; el orden es estable, así que las filas de un mismo servidor
+ * conservan su orden original.
+ */
+export function ordenarPorNombre<T extends Record<string, unknown>>(
+  filas: T[],
+): T[] {
+  const texto = (valor: unknown): string =>
+    typeof valor === 'string' ? valor : '';
+  return [...filas].sort(
+    (a, b) =>
+      texto(a.nombre).localeCompare(texto(b.nombre), 'es', {
+        sensitivity: 'base',
+      }) ||
+      texto(a.primerApellido).localeCompare(texto(b.primerApellido), 'es', {
+        sensitivity: 'base',
+      }) ||
+      texto(a.segundoApellido).localeCompare(texto(b.segundoApellido), 'es', {
+        sensitivity: 'base',
+      }),
+  );
+}

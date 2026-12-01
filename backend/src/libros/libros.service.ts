@@ -18,7 +18,7 @@ import { Sequelize } from 'sequelize-typescript';
 import type { ArchivoSubido } from '../common/archivo-subido';
 import { ArchivosService } from '../documentos/archivos.service';
 import { ExcelService } from '../documentos/excel.service';
-import { filaGeneral } from '../reportes/general';
+import { filaGeneral, ordenarPorNombre } from '../reportes/general';
 import { estatusGeneral } from '../reportes/plazos';
 import { hoyMexico } from '../servidores/movimientos.reglas';
 import { TipoDepartamento } from '../database/models/tipo-departamento.model';
@@ -471,7 +471,7 @@ export class LibrosService {
     const buffer = this.excel.generar(
       `Soporte ${tipo}`,
       COLUMNAS_SOPORTE,
-      filas,
+      ordenarPorNombre(filas),
     );
     const ruta = await this.archivos.guardar(
       `Actas/${anio}`,

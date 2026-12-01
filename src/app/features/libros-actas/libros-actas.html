@@ -155,76 +155,31 @@
       [bloqueado]="guardando() !== null"
       (cerrar)="cerrarPanel()"
     >
-        @if (cargandoActas()) {
-          <div class="tabla-skeleton">
-            @for (n of [1, 2, 3]; track n) {
-              <div class="tabla-skeleton__row"></div>
-            }
-          </div>
-        } @else {
-          <div class="actas-scroll">
-            <table class="actas">
-              <thead>
-                <tr>
-                  <th scope="col">Movimiento</th>
-                  <th scope="col">Acta</th>
-                  <th scope="col">Soporte</th>
-                  <th scope="col">Última actualización</th>
-                  <th scope="col">Nueva acta (PDF o TIFF)</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (a of actas(); track a.tipo) {
-                  <tr>
-                    <th scope="row">{{ etiquetaTipo(a.tipo) }}</th>
-                    <td>
-                      @if (a.tieneActa) {
-                        <button type="button" class="enlace" (click)="descargar(a, 'acta')">
-                          {{ a.nombreActa ?? 'Descargar acta' }}
-                        </button>
-                      } @else {
-                        <span class="tenue">Sin acta</span>
-                      }
-                    </td>
-                    <td>
-                      @if (a.tieneSoporte || a.tieneActa) {
-                        <button type="button" class="enlace" (click)="descargar(a, 'soporte')">
-                          Descargar soporte
-                        </button>
-                      } @else {
-                        <span class="tenue">—</span>
-                      }
-                    </td>
-                    <td>{{ a.actualizado ? formatearFecha(a.actualizado) : '—' }}</td>
-                    <td>
-                      <div class="actas__subida">
-                        <app-file-upload
-                          [archivo]="archivosActa()[a.tipo] ?? null"
-                          [extensiones]="extensionesActa"
-                          [maxBytes]="maxBytesActa"
-                          [deshabilitado]="guardando() !== null"
-                          etiqueta="Elegir archivo"
-                          (archivoChange)="elegirArchivoActa(a.tipo, $event)"
-                        />
-                        <button
-                          type="button"
-                          class="btn btn--primary"
-                          [disabled]="!archivosActa()[a.tipo] || guardando() !== null"
-                          (click)="guardarActa(a)"
-                        >
-                          {{ guardando() === a.tipo ? 'Guardando…' : 'Guardar' }}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <p class="tenue nota">
-            El soporte (Excel) se genera al guardar el acta; si falta, se crea al descargarlo.
-          </p>
-        }
+      @if (cargandoActas()) {
+        <div class="tabla-skeleton">
+          @for (n of [1, 2, 3]; track n) {
+            <div class="tabla-skeleton__row"></div>
+          }
+        </div>
+      } @else {
+        <ag-grid-angular
+          class="grid"
+          [theme]="gridTheme"
+          [localeText]="localeText"
+          [rowData]="filasActas()"
+          [columnDefs]="columnasActas"
+          [defaultColDef]="columnaBaseActas"
+          [getRowId]="obtenerIdActa"
+          [domLayout]="'autoHeight'"
+          [enableCellTextSelection]="true"
+          [ensureDomOrder]="true"
+          [suppressMovableColumns]="true"
+          [suppressDragLeaveHidesColumns]="true"
+        />
+        <p class="tenue nota">
+          El soporte (Excel) se genera al guardar el acta; si falta, se crea al descargarlo.
+        </p>
+      }
     </app-modal>
   }
 </section>
