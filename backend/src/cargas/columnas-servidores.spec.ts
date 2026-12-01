@@ -82,8 +82,12 @@ describe('títulos de columna', () => {
   it('ignora columnas desconocidas y reporta las obligatorias que faltan', () => {
     expect(campoDeTitulo('DTO')).toBeNull();
     const m = detectarMapeo(['NOMBRE', 'DTO']);
-    expect(camposFaltantes(m)).toContain('curp');
-    expect(camposFaltantes(m)).toContain('dependencia');
+    // Solo CURP, tipo y fecha del movimiento son obligatorios para todos los renglones.
+    expect(camposFaltantes(m)).toEqual([
+      'curp',
+      'tipo_movimiento',
+      'fecha_movimiento',
+    ]);
     expect(camposFaltantes(m)).not.toContain('nombre');
     expect(camposFaltantes(m)).not.toContain('segundo_apellido');
   });

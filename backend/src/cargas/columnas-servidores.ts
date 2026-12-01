@@ -13,13 +13,13 @@ export const CAMPOS_SERVIDORES: CampoCarga[] = [
   {
     clave: 'nombre',
     etiqueta: 'Nombre',
-    requerido: true,
+    requerido: false,
     sinonimos: ['nombre', 'nombres', 'nombre(s)'],
   },
   {
     clave: 'primer_apellido',
     etiqueta: 'Primer apellido',
-    requerido: true,
+    requerido: false,
     sinonimos: ['primer apellido', 'apellido paterno', 'ap paterno'],
   },
   {
@@ -37,31 +37,31 @@ export const CAMPOS_SERVIDORES: CampoCarga[] = [
   {
     clave: 'rfc',
     etiqueta: 'RFC',
-    requerido: true,
+    requerido: false,
     sinonimos: ['rfc', 'r.f.c.'],
   },
   {
     clave: 'homoclave',
     etiqueta: 'Homoclave',
-    requerido: true,
+    requerido: false,
     sinonimos: ['homoclave', 'homcve', 'homo clave', 'hom cve'],
   },
   {
     clave: 'fecha_inicio',
     etiqueta: 'Fecha de inicio',
-    requerido: true,
+    requerido: false,
     sinonimos: ['fecha inicio', 'fecha de inicio'],
   },
   {
     clave: 'cargo',
     etiqueta: 'Cargo',
-    requerido: true,
+    requerido: false,
     sinonimos: ['cargo', 'puesto'],
   },
   {
     clave: 'nivel_cargo',
     etiqueta: 'Nivel del cargo',
-    requerido: true,
+    requerido: false,
     sinonimos: [
       'nivel cargo',
       'nivel del cargo',
@@ -85,7 +85,7 @@ export const CAMPOS_SERVIDORES: CampoCarga[] = [
   {
     clave: 'dependencia',
     etiqueta: 'Dependencia',
-    requerido: true,
+    requerido: false,
     sinonimos: [
       'dependencia',
       'nombre dependencia',
@@ -141,7 +141,7 @@ export const CAMPOS_SERVIDORES: CampoCarga[] = [
   {
     clave: 'honorarios',
     etiqueta: 'Honorarios',
-    requerido: true,
+    requerido: false,
     sinonimos: [
       'honorarios',
       'esta contratado por honorarios',
@@ -208,13 +208,12 @@ export function detectarMapeo(encabezados: string[]): Mapeo {
   return mapeo;
 }
 
-// Campos obligatorios sin columna. La dependencia se acepta por nombre o por id.
+// Campos obligatorios sin columna. Solo se exige lo que identifica el movimiento
+// (CURP, tipo y fecha); lo demás se pide únicamente a los renglones que son altas.
 export function camposFaltantes(mapeo: Mapeo): string[] {
-  return CAMPOS_SERVIDORES.filter((c) => {
-    if (!c.requerido || mapeo[c.clave] !== null) return false;
-    if (c.clave === 'dependencia') return mapeo['dependencia_id'] === null;
-    return true;
-  }).map((c) => c.clave);
+  return CAMPOS_SERVIDORES.filter(
+    (c) => c.requerido && mapeo[c.clave] === null,
+  ).map((c) => c.clave);
 }
 
 // Parecido (0 a 1) entre dos textos por pares de letras (coeficiente de Dice).

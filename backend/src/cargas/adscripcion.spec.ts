@@ -1,4 +1,5 @@
 import {
+  AdscripcionActual,
   Catalogos,
   EntradaFila,
   ResolutorAdscripcion,
@@ -37,12 +38,6 @@ const catalogos: Catalogos = {
   ],
 };
 
-const titulos = {
-  dependencia: 'DEPENDENCIA',
-  direccion: 'DIRECCIÓN',
-  departamento: 'DEPARTAMENTO',
-};
-
 const fila = (sobre: Partial<EntradaFila>): EntradaFila => ({
   idDependencia: '',
   idDireccion: '',
@@ -56,11 +51,14 @@ const fila = (sobre: Partial<EntradaFila>): EntradaFila => ({
   ...sobre,
 });
 
-const resolutor = (
-  guardadas: [string, number][] = [],
-  confirmadas: [string, number][] = [],
-) =>
-  new ResolutorAdscripcion(catalogos, new Map(guardadas), new Map(confirmadas));
+const resolutor = (guardadas: [string, number][] = []) =>
+  new ResolutorAdscripcion(catalogos, new Map(guardadas));
+
+const actual = (
+  dependenciaId: number | null,
+  direccionId: number | null = null,
+  departamentoId: number | null = null,
+): AdscripcionActual => ({ dependenciaId, direccionId, departamentoId });
 
 describe('nombres de catálogo', () => {
   it('expande abreviaturas y ignora acentos, puntos y artículos', () => {
@@ -91,24 +89,23 @@ describe('nombres de catálogo', () => {
 });
 
 describe('ResolutorAdscripcion', () => {
-  it('resuelve por nombre exacto (con abreviaturas) dentro de la jerarquía', () => {
-    const r = resolutor();
-    const s = r.resolverFila(
+  it('resuelve por nombre exacto (con abreviaturas) dentro de la jerarquía, sin avisos', () => {
+    const s = resolutor().resolverFila(
       fila({
         cveDependencia: '2',
         dependencia: 'SECRETARÍA DE ASUNTOS PARLAMENTARIOS',
         direccion: 'DIR DE RECURSOS MATERIALES',
         departamento: 'COORD DE SECRETARIOS TECNICOS',
       }),
-      titulos,
+      null,
     );
     expect(s).toMatchObject({
-      dependenciaId: '1',
-      direccionId: '11',
-      departamentoId: '200',
-      errores: [],
+      dependenciaId: 1,
+      direccionId: 11,
+      departamentoId: 200,
+      dependencia: 'resuelta',
+      avisos: [],
     });
-    expect(r.equivalencias().every((e) => e.estado === 'exacta')).toBe(true);
   });
 
   it('la misma dirección en otra dependencia se resuelve dentro de su dependencia', () => {
@@ -117,9 +114,9 @@ describe('ResolutorAdscripcion', () => {
         dependencia: 'LEGISLATURA',
         direccion: 'DIRECCION DE RECURSOS MATERIALES',
       }),
-      titulos,
+      null,
     );
-    expect(s).toMatchObject({ dependenciaId: '8', direccionId: '10' });
+    expect(s).toMatchObject({ dependenciaId: 8, direccionId: 10 });
   });
 
   it('departamento igual a la dirección: usa el del catálogo si existe', () => {
@@ -129,63 +126,149 @@ describe('ResolutorAdscripcion', () => {
         direccion: 'GRUPO PARLAMENTARIO DEL P. T.',
         departamento: 'GRUPO PARLAMENTARIO DEL P. T.',
       }),
-      titulos,
+      null,
     );
-    expect(s).toMatchObject({ direccionId: '54', departamentoId: '125' });
+    expect(s).toMatchObject({ direccionId: 54, departamentoId: 125 });
   });
 
-  it('departamento igual a la dirección y sin departamentos en el catálogo: queda vacío', () => {
+  it('departamento igual a la dirección y sin departamentos en el catálogo: queda vacío sin aviso', () => {
     const s = resolutor().resolverFila(
       fila({
         dependencia: 'LEGISLATURA',
         direccion: 'GRUPO PARLAMENTARIO DEL P. A. N.',
         departamento: 'GRUPO PARLAMENTARIO DEL P. A. N.',
       }),
-      titulos,
+      null,
     );
     expect(s).toMatchObject({
-      direccionId: '51',
-      departamentoId: '',
-      errores: [],
+      direccionId: 51,
+      departamentoId: null,
+      avisos: [],
     });
   });
 
-  it('un nombre parecido queda por confirmar, con sugerencia, y marca el renglón con error', () => {
-    const r = resolutor();
-    const s = r.resolverFila(
+  it('un nombre parecido se toma solo y deja un aviso de aproximación', () => {
+    const s = resolutor().resolverFila(
       fila({ dependencia: 'LEGISLATURA', direccion: 'DIR DE FINANZA' }),
-      titulos,
+      null,
     );
-    expect(s.errores).toEqual([
-      expect.stringContaining('DIRECCIÓN "DIR DE FINANZA" no coincide'),
+    expect(s.direccionId).toBe(70);
+    expect(s.avisos).toEqual([
+      'Dirección aproximada: «DIR DE FINANZA» → «DIRECCION DE FINANZAS»',
     ]);
-    const eq = r.equivalencias().find((e) => e.nivel === 'direccion')!;
-    expect(eq.estado).toBe('sugerida');
-    expect(eq.catalogoId).toBe(70);
-    expect(eq.opciones.map((o) => o.id)).toContain(71);
   });
 
-  it('sin nada parecido queda sin coincidencia y sin sugerencia', () => {
-    const r = resolutor();
-    r.resolverFila(fila({ dependencia: 'MARCIANOS UNIDOS' }), titulos);
-    const [eq] = r.equivalencias();
-    expect(eq.estado).toBe('sin_coincidencia');
-    expect(eq.catalogoId).toBeNull();
+  it('el aviso de un departamento aproximado usa el nombre del catálogo', () => {
+    const s = resolutor().resolverFila(
+      fila({
+        dependencia: 'SECRETARÍA DE ASUNTOS PARLAMENTARIOS',
+        direccion: 'DIR DE RECURSOS MATERIALES',
+        departamento: 'COORD DE SECRETARIOS TECNICO',
+      }),
+      null,
+    );
+    expect(s.departamentoId).toBe(200);
+    expect(s.avisos).toEqual([
+      'Departamento aproximado: «COORD DE SECRETARIOS TECNICO» → «COORDINACION DE SECRETARIOS TECNICOS»',
+    ]);
   });
 
-  it('usa la equivalencia que confirmó el usuario en esta carga', () => {
-    const llave = llaveEquivalencia('dependencia', '', 'MARCIANOS UNIDOS', '');
-    const r = resolutor([], [[llave, 8]]);
-    const s = r.resolverFila(
-      fila({ dependencia: 'Marcianos Unidos' }),
-      titulos,
+  it('alta con dependencia que no existe: queda no encontrada y no resuelve lo demás', () => {
+    const s = resolutor().resolverFila(
+      fila({ dependencia: 'MARCIANOS UNIDOS', direccion: 'DIRECCION X' }),
+      null,
     );
-    expect(s).toMatchObject({ dependenciaId: '8', errores: [] });
-    expect(r.equivalencias()[0].estado).toBe('confirmada');
-    expect(r.paraGuardar(new Set([llave]))).toEqual([
-      expect.objectContaining({ nivel: 'dependencia', catalogoId: 8 }),
+    expect(s).toMatchObject({
+      dependencia: 'no_encontrada',
+      textoDependencia: 'MARCIANOS UNIDOS',
+      dependenciaId: null,
+      direccionId: null,
+    });
+  });
+
+  it('alta sin dato de dependencia', () => {
+    expect(resolutor().resolverFila(fila({}), null).dependencia).toBe(
+      'sin_dato',
+    );
+  });
+
+  it('alta con dirección o departamento desconocidos: aviso y se guardan vacíos', () => {
+    const s = resolutor().resolverFila(
+      fila({
+        dependencia: 'LEGISLATURA',
+        direccion: 'DIRECCION INEXISTENTE DE MARTE',
+        departamento: 'OFICINA RARA',
+      }),
+      null,
+    );
+    expect(s).toMatchObject({
+      dependenciaId: 8,
+      direccionId: null,
+      departamentoId: null,
+    });
+    expect(s.avisos).toEqual([
+      'No se encontró la dirección «DIRECCION INEXISTENTE DE MARTE» en el catálogo; se guardará sin dirección',
+      'No se encontró el departamento «OFICINA RARA» en el catálogo; se guardará sin departamento',
     ]);
-    expect(r.paraGuardar(new Set())).toEqual([]);
+  });
+
+  it('movimiento: departamento desconocido conserva el actual con aviso', () => {
+    const s = resolutor().resolverFila(
+      fila({
+        dependencia: 'SECRETARÍA DE ASUNTOS PARLAMENTARIOS',
+        direccion: 'DIR DE RECURSOS MATERIALES',
+        departamento: 'OFICINA RARA',
+      }),
+      actual(1, 11, 200),
+    );
+    expect(s).toMatchObject({
+      dependenciaId: 1,
+      direccionId: 11,
+      departamentoId: 200,
+    });
+    expect(s.avisos).toEqual([
+      'No se encontró el departamento «OFICINA RARA» en el catálogo; se conserva la adscripción actual',
+    ]);
+  });
+
+  it('movimiento: dependencia desconocida conserva toda la adscripción actual', () => {
+    const s = resolutor().resolverFila(
+      fila({
+        dependencia: 'MARCIANOS UNIDOS',
+        direccion: 'DIRECCION DE FINANZAS',
+      }),
+      actual(8, 70, null),
+    );
+    expect(s).toMatchObject({
+      dependenciaId: 8,
+      direccionId: 70,
+      departamentoId: null,
+    });
+    expect(s.avisos).toEqual([
+      'No se encontró la dependencia «MARCIANOS UNIDOS» en el catálogo; se conserva la adscripción actual',
+    ]);
+  });
+
+  it('movimiento sin datos de adscripción en el archivo conserva la actual', () => {
+    const s = resolutor().resolverFila(fila({}), actual(8, 70, null));
+    expect(s).toMatchObject({
+      dependenciaId: 8,
+      direccionId: 70,
+      avisos: [],
+    });
+  });
+
+  it('movimiento a otra dependencia sin dirección: la dirección actual ya no es coherente', () => {
+    const s = resolutor().resolverFila(
+      fila({ dependencia: 'SECRETARÍA DE ASUNTOS PARLAMENTARIOS' }),
+      actual(8, 70, null),
+    );
+    expect(s).toMatchObject({
+      dependenciaId: 1,
+      direccionId: null,
+      departamentoId: null,
+    });
+    expect(s.avisos[0]).toContain('no pertenece a la dependencia');
   });
 
   it('usa las equivalencias guardadas (clave + nombre)', () => {
@@ -198,18 +281,16 @@ describe('ResolutorAdscripcion', () => {
     const r = resolutor([[llave, 8]]);
     const s = r.resolverFila(
       fila({ cveDependencia: '77', dependencia: 'MARCIANOS UNIDOS' }),
-      titulos,
+      null,
     );
-    expect(s.dependenciaId).toBe('8');
-    expect(r.equivalencias()[0].estado).toBe('guardada');
+    expect(s).toMatchObject({ dependenciaId: 8, avisos: [] });
     // Con otra clave ya no coincide.
-    const otra = resolutor([[llave, 8]]);
     expect(
-      otra.resolverFila(
+      r.resolverFila(
         fila({ cveDependencia: '78', dependencia: 'MARCIANOS UNIDOS' }),
-        titulos,
-      ).errores,
-    ).toHaveLength(1);
+        null,
+      ).dependencia,
+    ).toBe('no_encontrada');
   });
 
   it('una equivalencia guardada puede ser "sin departamento" (0)', () => {
@@ -225,24 +306,25 @@ describe('ResolutorAdscripcion', () => {
         direccion: 'GRUPO PARLAMENTARIO DEL P. T.',
         departamento: 'OFICINA X',
       }),
-      titulos,
+      null,
     );
     expect(s).toMatchObject({
-      direccionId: '54',
-      departamentoId: '',
-      errores: [],
+      direccionId: 54,
+      departamentoId: null,
+      avisos: [],
     });
   });
 
   it('descarta una equivalencia guardada cuyo id ya no existe en el catálogo', () => {
     const llave = llaveEquivalencia('dependencia', '', 'LEGISLATURA', '');
-    const r = resolutor([[llave, 999]]);
-    const s = r.resolverFila(fila({ dependencia: 'LEGISLATURA' }), titulos);
-    expect(s.dependenciaId).toBe('8');
-    expect(r.equivalencias()[0].estado).toBe('exacta');
+    const s = resolutor([[llave, 999]]).resolverFila(
+      fila({ dependencia: 'LEGISLATURA' }),
+      null,
+    );
+    expect(s.dependenciaId).toBe(8);
   });
 
-  it('dos opciones iguales en el catálogo son ambiguas', () => {
+  it('dos opciones iguales en el catálogo son ambiguas: no se encuentra', () => {
     const cat: Catalogos = {
       ...catalogos,
       dependencias: [
@@ -250,25 +332,55 @@ describe('ResolutorAdscripcion', () => {
         { id: 2, nombre: 'CONTRALORIA' },
       ],
     };
-    const r = new ResolutorAdscripcion(cat, new Map(), new Map());
-    r.resolverFila(fila({ dependencia: 'Contraloría' }), titulos);
-    expect(r.equivalencias()[0].estado).toBe('ambigua');
-    expect(r.equivalencias()[0].opciones).toHaveLength(2);
+    const s = new ResolutorAdscripcion(cat).resolverFila(
+      fila({ dependencia: 'Contraloría' }),
+      null,
+    );
+    expect(s.dependencia).toBe('no_encontrada');
   });
 
-  it('con ids del catálogo no consulta nombres', () => {
-    const r = resolutor();
-    const s = r.resolverFila(
+  it('un empate entre candidatos parecidos no se resuelve', () => {
+    const cat: Catalogos = {
+      dependencias: [
+        { id: 1, nombre: 'COMISION DE FINANZAS PUBLICAS' },
+        { id: 2, nombre: 'COMISION DE FINANZAS PUBLICAN' },
+      ],
+      direcciones: [],
+      departamentos: [],
+    };
+    const s = new ResolutorAdscripcion(cat).resolverFila(
+      fila({ dependencia: 'COMISION DE FINANZAS PUBLICA' }),
+      null,
+    );
+    expect(s.dependencia).toBe('no_encontrada');
+  });
+
+  it('con ids del catálogo no consulta nombres; un id que no existe no se encuentra', () => {
+    const s = resolutor().resolverFila(
       fila({ idDependencia: '8', idDireccion: '54' }),
-      titulos,
+      null,
     );
     expect(s).toMatchObject({
-      dependenciaId: '8',
-      direccionId: '54',
-      departamentoId: '',
+      dependenciaId: 8,
+      direccionId: 54,
+      departamentoId: null,
+      avisos: [],
     });
-    expect(r.equivalencias()).toEqual([]);
+    expect(
+      resolutor().resolverFila(fila({ idDependencia: '999' }), null)
+        .dependencia,
+    ).toBe('no_encontrada');
   });
+
+  it('un id de dirección de otra dependencia se descarta con aviso', () => {
+    const s = resolutor().resolverFila(
+      fila({ idDependencia: '8', idDireccion: '11' }),
+      null,
+    );
+    expect(s).toMatchObject({ dependenciaId: 8, direccionId: null });
+    expect(s.avisos[0]).toContain('no pertenece a la dependencia');
+  });
+
   describe('departamento de otra dirección y nombres cortados', () => {
     const cat: Catalogos = {
       dependencias: [{ id: 1, nombre: 'Secretaría de Asuntos Parlamentarios' }],
@@ -294,57 +406,35 @@ describe('ResolutorAdscripcion', () => {
         },
       ],
     };
-    const entrada = fila({
-      dependencia: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
-      direccion: 'DIR DE RECURSOS MATERIALES',
-      departamento: 'DEPARTAMENTO DE LEGISLACION',
+
+    it('si el catálogo lo tiene en otra dirección manda el departamento', () => {
+      const s = new ResolutorAdscripcion(cat).resolverFila(
+        fila({
+          dependencia: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
+          direccion: 'DIR DE RECURSOS MATERIALES',
+          departamento: 'DEPARTAMENTO DE LEGISLACION',
+        }),
+        null,
+      );
+      expect(s).toMatchObject({ direccionId: 12, departamentoId: 201 });
     });
 
-    it('si el catálogo lo tiene en otra dirección lo sugiere y, al confirmarlo, manda el departamento', () => {
-      const pendiente = new ResolutorAdscripcion(cat, new Map(), new Map());
-      const s = pendiente.resolverFila(entrada, titulos);
-      expect(s.errores).toHaveLength(1);
-      const eq = pendiente
-        .equivalencias()
-        .find((e) => e.nivel === 'departamento')!;
-      expect(eq).toMatchObject({ estado: 'sugerida', catalogoId: 201 });
-
-      const llave = llaveEquivalencia(
-        'departamento',
-        '',
-        'DEPARTAMENTO DE LEGISLACION',
-        eq.contexto,
-      );
-      const confirmado = new ResolutorAdscripcion(
-        cat,
-        new Map(),
-        new Map([[llave, 201]]),
-      );
-      expect(confirmado.resolverFila(entrada, titulos)).toMatchObject({
-        direccionId: '12',
-        departamentoId: '201',
-        errores: [],
-      });
-    });
-
-    it('un nombre cortado por el límite de caracteres se sugiere, no se da por exacto', () => {
+    it('un nombre cortado por el límite de caracteres se toma como aproximado', () => {
       expect(
         puntaje(
           'DIR DE ADMINISTRACION Y DESARR DE PERSON',
           'DIRECCION DE ADMINISTRACION Y DESARROLLO DE PERSONAL',
         ),
       ).toBeGreaterThanOrEqual(0.9);
-      const r = new ResolutorAdscripcion(cat, new Map(), new Map());
-      r.resolverFila(
+      const s = new ResolutorAdscripcion(cat).resolverFila(
         fila({
           dependencia: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
           direccion: 'DIR DE ADMINISTRACION Y DESARR DE PERSON',
         }),
-        titulos,
+        null,
       );
-      expect(
-        r.equivalencias().find((e) => e.nivel === 'direccion'),
-      ).toMatchObject({ estado: 'sugerida', catalogoId: 13 });
+      expect(s.direccionId).toBe(13);
+      expect(s.avisos[0]).toContain('Dirección aproximada');
     });
   });
 });

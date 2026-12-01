@@ -18,6 +18,8 @@ export interface CeldaDosNivelesParams<T = unknown> extends ICellRendererParams<
   mismoEstilo?: boolean;
   /** Secundario en tipografía monoespaciada (CURP, folios…). */
   monoSecundario?: boolean;
+  /** Muestra todo el texto en varias líneas, sin recortar (usar con autoHeight en la columna). */
+  completo?: boolean;
 }
 
 interface Contenido {
@@ -37,7 +39,7 @@ interface Contenido {
     @if (avatar()) {
       <app-avatar-iniciales [nombre]="contenido().principal" [iniciales]="contenido().iniciales" />
     }
-    <div class="textos">
+    <div class="textos" [class.completo]="completo()">
       <span class="principal" [title]="contenido().ayuda || contenido().principal">{{
         contenido().principal
       }}</span>
@@ -92,6 +94,16 @@ interface Contenido {
       color: var(--ink);
     }
 
+    /* Variante sin recorte: cada nivel envuelve en las líneas que necesite. */
+    .completo .principal,
+    .completo .secundario {
+      display: block;
+      white-space: pre-line;
+      overflow: visible;
+      overflow-wrap: anywhere;
+      -webkit-line-clamp: unset;
+    }
+
     .secundario {
       font-size: 0.78rem;
       color: var(--muted);
@@ -120,6 +132,7 @@ export class CeldaDosNiveles<T = unknown> implements ICellRendererAngularComp {
   protected readonly avatar = signal(false);
   protected readonly mono = signal(false);
   protected readonly igual = signal(false);
+  protected readonly completo = signal(false);
 
   agInit(params: CeldaDosNivelesParams<T>): void {
     this.refresh(params);
@@ -130,6 +143,7 @@ export class CeldaDosNiveles<T = unknown> implements ICellRendererAngularComp {
     this.avatar.set(!!params.avatar);
     this.mono.set(!!params.monoSecundario);
     this.igual.set(!!params.mismoEstilo);
+    this.completo.set(!!params.completo);
     this.contenido.set(
       fila
         ? {

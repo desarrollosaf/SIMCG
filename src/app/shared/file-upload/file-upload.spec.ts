@@ -61,4 +61,20 @@ describe('FileUpload', () => {
     fixture.detectChanges();
     expect(zona.getAttribute('tabindex')).toBe('-1');
   });
+
+  it('en modo múltiple emite solo los archivos válidos y avisa de los demás', () => {
+    const fixture = crear(['.csv'], 100);
+    fixture.componentRef.setInput('multiple', true);
+    fixture.detectChanges();
+    const emitido = vi.fn();
+    fixture.componentInstance.archivosChange.subscribe(emitido);
+    const a = archivo('a.csv');
+    const b = archivo('b.csv');
+    fixture.componentInstance.procesarVarios([a, archivo('c.pdf'), b]);
+    fixture.detectChanges();
+    expect(emitido).toHaveBeenCalledWith([a, b]);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('c.pdf');
+    // La zona sigue visible para seguir agregando.
+    expect(fixture.nativeElement.querySelector('[role="button"]')).not.toBeNull();
+  });
 });

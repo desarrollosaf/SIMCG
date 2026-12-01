@@ -3,12 +3,29 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+export interface DatosFilaServidor {
+  cargo: string;
+  nivelCargo: string;
+  dependencia: string | null;
+  direccion: string | null;
+  departamento: string | null;
+  tipoMovimiento: string;
+  /** aaaa-mm-dd */
+  fechaMovimiento: string;
+}
+
 export interface FilaPrevisualizacionServidor {
   renglon: number;
   curp: string | null;
   nombre: string | null;
+  /** alta = la CURP no está en el padrón; movimiento = ya existe. */
+  accion: 'alta' | 'movimiento' | null;
+  /** Motivos por los que el renglón no pasa. */
   errores: string[];
-  accion?: 'alta' | 'movimiento' | null;
+  /** El renglón pasa, pero conviene revisar estos puntos. */
+  avisos: string[];
+  /** Datos tal como se guardarían (null si el renglón tiene errores). */
+  datos: DatosFilaServidor | null;
 }
 
 export interface ColumnaArchivo {
@@ -26,48 +43,11 @@ export interface CampoCarga {
   sugerencia: number | null;
 }
 
-export type NivelAdscripcion = 'dependencia' | 'direccion' | 'departamento';
-
-export type EstadoEquivalencia =
-  'exacta' | 'guardada' | 'confirmada' | 'sugerida' | 'ambigua' | 'sin_coincidencia';
-
-export interface OpcionCatalogo {
-  id: number;
-  nombre: string;
-}
-
-/** Texto del archivo (dependencia, dirección o departamento) y su opción del catálogo. */
-export interface EquivalenciaCarga {
-  nivel: NivelAdscripcion;
-  clave: string;
-  nombre: string;
-  contexto: string;
-  padre: string;
-  renglones: number;
-  estado: EstadoEquivalencia;
-  /** Opción elegida o sugerida; 0 = sin dirección / sin departamento. */
-  catalogoId: number | null;
-  opciones: OpcionCatalogo[];
-}
-
-export interface EquivalenciaConfirmada {
-  nivel: NivelAdscripcion;
-  clave: string;
-  nombre: string;
-  contexto: string;
-  catalogoId: number;
-}
-
-export interface ResumenEquivalencias {
-  automaticas: number;
-  confirmadas: number;
-  porConfirmar: number;
-}
-
 /** Lo que el usuario decidió en la previsualización (se envía junto con el archivo). */
 export interface OpcionesCargaServidores {
   mapeo?: Record<string, number | null>;
-  equivalencias?: EquivalenciaConfirmada[];
+  /** Renglones a importar (solo al confirmar); si no se envía, todos los válidos. */
+  renglones?: number[];
 }
 
 export interface PrevisualizacionServidores {
@@ -77,21 +57,57 @@ export interface PrevisualizacionServidores {
   faltantes: string[];
   columnas: ColumnaArchivo[];
   campos: CampoCarga[];
-  equivalencias: EquivalenciaCarga[];
-  resumenEquivalencias: ResumenEquivalencias;
   total: number;
   validas: number;
   conErrores: number;
+  /** Renglones válidos con al menos un aviso. */
+  conAvisos: number;
+  altas: number;
+  movimientos: number;
   filas: FilaPrevisualizacionServidor[];
 }
 
 export interface ResultadoCargaServidores {
   insertados: number;
+  nuevos: number;
+  actualizados: number;
+  conAvisos: number;
   omitidos: number;
-  nuevos?: number;
-  actualizados?: number;
-  fallidos?: { renglon: number; mensaje: string }[];
-  equivalenciasGuardadas?: number;
+  fallidos: { renglon: number; mensaje: string }[];
+}
+
+/** Un archivo dentro del análisis de varios archivos. */
+export interface PrevisualizacionArchivo extends Omit<PrevisualizacionServidores, 'formato'> {
+  indice: number;
+  nombre: string;
+  /** Mensaje si el archivo no se pudo leer. */
+  error: string | null;
+  formato: 'csv' | 'xlsx';
+}
+
+export interface PrevisualizacionVarios {
+  archivos: PrevisualizacionArchivo[];
+  total: number;
+  validas: number;
+  conErrores: number;
+  conAvisos: number;
+  altas: number;
+  movimientos: number;
+}
+
+/** Renglones elegidos de un archivo (por su posición en la lista enviada). */
+export interface SeleccionArchivo {
+  archivo: number;
+  renglones: number[];
+}
+
+export interface ResultadoCargaVarios {
+  insertados: number;
+  nuevos: number;
+  actualizados: number;
+  conAvisos: number;
+  omitidos: number;
+  fallidos: { archivo: string; renglon: number | null; mensaje: string }[];
 }
 
 export type EstadoNoObligado = 'aplicar' | 'ya_no_obligado' | 'error';
@@ -149,6 +165,28 @@ export class CargasService {
     );
   }
 
+  /** Analiza varios archivos como un solo conjunto; `mapeos` va por posición del archivo. */
+  previsualizarVarios(
+    archivos: File[],
+    mapeos: Record<number, Record<string, number | null>> = {},
+  ): Observable<PrevisualizacionVarios> {
+    return this.http.post<PrevisualizacionVarios>(
+      `${this.base}/servidores/previsualizar-varios`,
+      this.formularioVarios(archivos, mapeos),
+    );
+  }
+
+  /** Registra los renglones elegidos de todos los archivos, en orden de fecha de movimiento. */
+  confirmarVarios(
+    archivos: File[],
+    mapeos: Record<number, Record<string, number | null>>,
+    seleccion: SeleccionArchivo[],
+  ): Observable<ResultadoCargaVarios> {
+    const datos = this.formularioVarios(archivos, mapeos);
+    datos.append('seleccion', JSON.stringify(seleccion));
+    return this.http.post<ResultadoCargaVarios>(`${this.base}/servidores/confirmar-varios`, datos);
+  }
+
   descargarLayoutNoObligados(): Observable<Blob> {
     return this.http.get(`${this.base}/no-obligados/layout`, { responseType: 'blob' });
   }
@@ -167,13 +205,21 @@ export class CargasService {
     );
   }
 
+  private formularioVarios(
+    archivos: File[],
+    mapeos: Record<number, Record<string, number | null>>,
+  ): FormData {
+    const datos = new FormData();
+    for (const archivo of archivos) datos.append('archivos', archivo);
+    if (Object.keys(mapeos).length > 0) datos.append('mapeos', JSON.stringify(mapeos));
+    return datos;
+  }
+
   private formulario(archivo: File, opciones?: OpcionesCargaServidores): FormData {
     const datos = new FormData();
     datos.append('archivo', archivo);
     if (opciones?.mapeo) datos.append('mapeo', JSON.stringify(opciones.mapeo));
-    if (opciones?.equivalencias) {
-      datos.append('equivalencias', JSON.stringify(opciones.equivalencias));
-    }
+    if (opciones?.renglones) datos.append('renglones', JSON.stringify(opciones.renglones));
     return datos;
   }
 }

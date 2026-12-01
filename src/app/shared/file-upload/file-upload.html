@@ -6,11 +6,12 @@
     tabindex="-1"
     [id]="idEntrada"
     [accept]="accept()"
+    [multiple]="multiple()"
     [disabled]="deshabilitado()"
     (change)="alElegir($event)"
   />
 
-  @if (archivo(); as actual) {
+  @if (!multiple() && archivo(); as actual) {
     <div class="file-upload__archivo">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path

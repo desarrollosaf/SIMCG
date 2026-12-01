@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, input, model, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  input,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 let siguienteId = 0;
 
@@ -38,6 +47,9 @@ export class FileUpload {
   readonly maxBytes = input(15 * 1024 * 1024);
   readonly etiqueta = input('Arrastra un archivo aquí o haz clic para elegirlo');
   readonly deshabilitado = input(false);
+  /** Permite elegir o soltar varios archivos; los válidos salen por `archivosChange`. */
+  readonly multiple = input(false);
+  readonly archivosChange = output<File[]>();
 
   protected readonly arrastrando = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -51,14 +63,16 @@ export class FileUpload {
 
   alElegir(evento: Event): void {
     const entrada = evento.target as HTMLInputElement;
-    this.procesar(entrada.files?.[0] ?? null);
+    if (this.multiple()) this.procesarVarios(Array.from(entrada.files ?? []));
+    else this.procesar(entrada.files?.[0] ?? null);
   }
 
   alSoltar(evento: DragEvent): void {
     evento.preventDefault();
     this.arrastrando.set(false);
     if (this.deshabilitado()) return;
-    this.procesar(evento.dataTransfer?.files?.[0] ?? null);
+    if (this.multiple()) this.procesarVarios(Array.from(evento.dataTransfer?.files ?? []));
+    else this.procesar(evento.dataTransfer?.files?.[0] ?? null);
   }
 
   alArrastrar(evento: DragEvent): void {
@@ -101,5 +115,20 @@ export class FileUpload {
     }
     this.error.set(null);
     this.archivo.set(archivo);
+  }
+
+  /** Modo múltiple: emite los archivos válidos y avisa de los que se descartaron. */
+  procesarVarios(archivos: File[]): void {
+    const validos: File[] = [];
+    const errores: string[] = [];
+    for (const a of archivos) {
+      const mensaje = validarArchivo(a, this.extensiones(), this.maxBytes());
+      if (mensaje) errores.push(`${a.name}: ${mensaje}`);
+      else validos.push(a);
+    }
+    this.error.set(errores.length ? errores.join(' ') : null);
+    const nativa = this.entrada()?.nativeElement;
+    if (nativa) nativa.value = '';
+    if (validos.length) this.archivosChange.emit(validos);
   }
 }

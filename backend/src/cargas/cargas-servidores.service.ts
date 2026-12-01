@@ -8,9 +8,10 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { Op, Transaction } from 'sequelize';
+import { Op, Transaction, WhereOptions } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { traducir } from '../common/filters/all-exceptions.filter';
+import { validarCurpContraDatos } from '../common/curp-nombre';
 import {
   Declaracion,
   ESTATUS_DECLARACION_INICIAL,
@@ -28,19 +29,15 @@ import type { ArchivoSubido } from '../common/archivo-subido';
 import { generarCsv } from './csv';
 import {
   Catalogos,
-  EquivalenciaConfirmada,
-  EquivalenciaItem,
-  ESTADOS_PENDIENTES,
   ResolutorAdscripcion,
   SalidaFila,
-  camposLlave,
   llaveDe,
-  llaveEquivalencia,
 } from './adscripcion';
 import {
   CAMPOS_SERVIDORES,
   Mapeo,
   camposFaltantes,
+  normalizarTitulo,
   detectarMapeo,
   sugerirColumna,
 } from './columnas-servidores';
@@ -71,20 +68,17 @@ export const COLUMNAS_SERVIDORES = [
   'obligado',
 ];
 
-// Campos que deben traer dato en cada renglón (la adscripción se revisa aparte).
-const REQUERIDAS = [
+// Campos que debe traer el renglón de un servidor público nuevo (alta). La CURP,
+// el tipo y la fecha del movimiento se revisan siempre, para altas y movimientos.
+const REQUERIDAS_ALTA = [
   'nombre',
   'primer_apellido',
-  'curp',
   'rfc',
   'homoclave',
   'fecha_inicio',
   'cargo',
   'nivel_cargo',
-  'dependencia_id',
   'honorarios',
-  'tipo_movimiento',
-  'fecha_movimiento',
 ];
 
 // Propiedad del DTO -> columna del CSV (para hablarle al usuario en sus términos).
@@ -107,34 +101,75 @@ const COLUMNA_DE: Record<string, string> = {
   fechaDeclaracion: 'fecha_movimiento',
 };
 
-// alta = servidor nuevo; movimiento = ya existía (CURP y RFC) y recibe un movimiento nuevo.
+// alta = la CURP no está en el padrón (servidor público nuevo);
+// movimiento = la CURP ya existe y recibe un movimiento nuevo.
 export type AccionFila = 'alta' | 'movimiento';
 
+// Cambios que un movimiento aplica al servidor público existente.
+export interface PlanMovimiento {
+  // null = se conserva el valor actual.
+  cargo: string | null;
+  nivelCargo: string | null;
+  cveIssemym: string | null;
+  // Adscripción final (ya resuelta; conserva la actual si no se encontró).
+  dependenciaId: number | null;
+  direccionId: number | null;
+  departamentoId: number | null;
+}
+
 export interface FilaServidorAnalizada {
+  // Índice del archivo (0 si se analiza uno solo).
+  archivo: number;
   renglon: number;
   curp: string | null;
   nombre: string | null;
   errores: string[];
-  dto: CrearServidorDto | null;
+  avisos: string[];
+  accion: AccionFila | null;
   // Como el sistema anterior: solo el valor 1 marca al servidor como NO obligado.
   obligado: boolean;
-  accion: AccionFila | null;
-  // Equivalencias de adscripción que usó el renglón.
-  llaves: string[];
+  tipoMovimientoId: number | null;
+  fechaDeclaracion: string | null;
+  // Datos para crear al servidor (solo altas sin errores).
+  alta: CrearServidorDto | null;
+  // Cambios para un servidor existente (solo movimientos sin errores).
+  movimiento: PlanMovimiento | null;
+  datos: DatosFila | null;
 }
 
 // Lo que el usuario decidió en la previsualización.
 export interface OpcionesCarga {
   mapeo?: Record<string, number | null>;
-  equivalencias?: EquivalenciaConfirmada[];
+  // Renglones que el usuario quiere importar (si no viene, todos los válidos).
+  renglones?: number[];
 }
 
+// Datos clave de un renglón válido, con nombres legibles, tal como se guardarán.
+export interface DatosFila {
+  cargo: string;
+  nivelCargo: string;
+  dependencia: string | null;
+  direccion: string | null;
+  departamento: string | null;
+  tipoMovimiento: string;
+  fechaMovimiento: string;
+}
+
+const NOMBRE_TIPO_MOVIMIENTO: Record<number, string> = {
+  1: 'Ingreso',
+  2: 'Reingreso',
+  3: 'Modificación',
+  4: 'Conclusión',
+};
+
 export interface Analisis {
+  nombre: string;
+  // Mensaje si el archivo no se pudo leer (solo en el análisis tolerante).
+  error: string | null;
   tabla: Tabla;
   campos: CampoMapeado[];
   faltantes: string[];
   filas: FilaServidorAnalizada[];
-  resolutor: ResolutorAdscripcion | null;
 }
 
 export interface CampoMapeado {
@@ -163,8 +198,60 @@ const CAMPOS_HEREDADOS = [
   'regimenMatrimonial',
 ] as const;
 
-type Busqueda =
-  { servidor: ServidorPublico } | { servidor: null; error: string | null };
+// Archivo ya leído, con sus columnas reconocidas y sus renglones.
+interface Preparado {
+  nombre: string;
+  tabla: Tabla;
+  campos: CampoMapeado[];
+  faltantes: string[];
+  renglones: { renglon: number; valores: Record<string, string> }[];
+  tituloDe: (clave: string) => string;
+  error: string | null;
+}
+
+// Servidores públicos del padrón, localizados por CURP y por RFC + homoclave.
+interface Padron {
+  porCurp: Map<string, ServidorPublico>;
+  porRfc: Map<string, ServidorPublico>;
+}
+
+const LOTE_CONSULTA = 500;
+
+const mayus = (v: string | null | undefined) => (v ?? '').trim().toUpperCase();
+const llaveRfc = (rfc: string | null, homoclave: string | null) =>
+  `${mayus(rfc)}|${mayus(homoclave)}`;
+
+// Un renglón con errores no se puede guardar.
+function limpiarFila(fila: FilaServidorAnalizada): void {
+  fila.alta = null;
+  fila.movimiento = null;
+  fila.datos = null;
+}
+
+const fechaLegible = (iso: string): string =>
+  iso.split('-').reverse().join('/');
+
+// Persona nueva que se está por dar de alta: sus movimientos posteriores en el
+// lote se evalúan contra estos datos, como si ya estuviera en el padrón.
+function servidorDeAlta(
+  v: Record<string, string>,
+  ads: SalidaFila,
+): ServidorPublico {
+  return {
+    nombre: v.nombre,
+    primerApellido: v.primer_apellido,
+    segundoApellido: v.segundo_apellido,
+    curp: v.curp,
+    rfc: v.rfc,
+    homoclave: v.homoclave,
+    cargo: v.cargo.toUpperCase(),
+    nivelCargo: v.nivel_cargo.toUpperCase(),
+    cveIssemym: v.cve_issemym,
+    tipoDependenciaId: ads.dependenciaId,
+    tipoDireccionId: ads.direccionId,
+    tipoDepartamentoId: ads.departamentoId,
+  } as unknown as ServidorPublico;
+}
 
 const vacioANulo = (v: string): string | null => (v === '' ? null : v);
 
@@ -227,39 +314,79 @@ export class CargasServidoresService {
     opciones: OpcionesCarga = {},
   ) {
     const a = await this.analizar(archivo, opciones);
-    const conErrores = a.filas.filter((f) => f.errores.length > 0).length;
-    const equivalencias = a.resolutor?.equivalencias() ?? [];
+    return this.resumenArchivo(a, 0);
+  }
+
+  // Un archivo analizado, tal como lo ve el usuario en la previsualización.
+  private resumenArchivo(a: Analisis, indice: number) {
+    const validas = a.filas.filter((f) => f.errores.length === 0);
     return {
+      indice,
+      nombre: a.nombre,
+      error: a.error,
       formato: a.tabla.formato,
       // false si falta alguna columna obligatoria: el usuario debe indicar cuál es.
-      listo: a.faltantes.length === 0,
+      listo: a.error === null && a.faltantes.length === 0,
       faltantes: a.faltantes,
-      columnas: a.tabla.encabezados.map((titulo, indice) => ({
-        indice,
+      columnas: a.tabla.encabezados.map((titulo, i) => ({
+        indice: i,
         titulo,
       })),
       campos: a.campos,
-      equivalencias,
-      resumenEquivalencias: resumir(equivalencias),
       total: a.filas.length,
-      validas: a.filas.length - conErrores,
-      conErrores,
-      filas: a.filas.map(({ renglon, curp, nombre, errores, accion }) => ({
-        renglon,
-        curp,
-        nombre,
-        errores,
-        accion,
-      })),
+      validas: validas.length,
+      conErrores: a.filas.length - validas.length,
+      // Renglones válidos que dejan algún aviso (pasan, pero conviene revisarlos).
+      conAvisos: validas.filter((f) => f.avisos.length > 0).length,
+      altas: validas.filter((f) => f.accion === 'alta').length,
+      movimientos: validas.filter((f) => f.accion === 'movimiento').length,
+      filas: a.filas.map(
+        ({ renglon, curp, nombre, accion, errores, avisos, datos }) => ({
+          archivo: indice,
+          renglon,
+          curp,
+          nombre,
+          accion,
+          errores,
+          avisos,
+          datos: errores.length === 0 ? datos : null,
+        }),
+      ),
+    };
+  }
+
+  // Previsualiza varios archivos como un solo conjunto (ver analizarVarios).
+  async previsualizarVarios(
+    entradas: { archivo: ArchivoSubido; opciones?: OpcionesCarga }[],
+  ) {
+    const analisis = await this.analizarVarios(entradas, true);
+    const archivos = analisis.map((a, i) => this.resumenArchivo(a, i));
+    const suma = (
+      campo:
+        | 'total'
+        | 'validas'
+        | 'conErrores'
+        | 'conAvisos'
+        | 'altas'
+        | 'movimientos',
+    ) => archivos.reduce((t, a) => t + a[campo], 0);
+    return {
+      archivos,
+      total: suma('total'),
+      validas: suma('validas'),
+      conErrores: suma('conErrores'),
+      conAvisos: suma('conAvisos'),
+      altas: suma('altas'),
+      movimientos: suma('movimientos'),
     };
   }
 
   /**
    * Procesa solo los renglones válidos, uno por uno (como el sistema anterior):
-   * servidor nuevo -> alta con su primera declaración; servidor existente ->
-   * actualiza su cargo/adscripción y crea una declaración nueva con los datos
-   * copiados de la anterior. Cada renglón va en su propia transacción; si falla
-   * se revierte y se reporta en `fallidos` sin detener los demás.
+   * CURP que no está en el padrón -> alta con su primera declaración; CURP
+   * existente -> actualiza lo que el archivo trae y crea una declaración nueva
+   * con los datos copiados de la anterior. Cada renglón va en su propia
+   * transacción; si falla se revierte y se reporta en `fallidos` sin detener los demás.
    */
   async confirmar(
     archivo: ArchivoSubido | undefined,
@@ -267,83 +394,167 @@ export class CargasServidoresService {
     opciones: OpcionesCarga = {},
   ) {
     const analisis = await this.analizar(archivo, opciones);
-    if (analisis.faltantes.length > 0) {
-      const nombres = analisis.campos
-        .filter((c) => analisis.faltantes.includes(c.clave))
-        .map((c) => c.etiqueta);
-      throw new BadRequestException(
-        `Indica a qué columna del archivo corresponde: ${nombres.join(', ')}`,
-      );
+    this.exigirColumnas(analisis);
+    const r = await this.confirmarAnalisis(
+      [analisis],
+      opciones.renglones
+        ? [{ archivo: 0, renglones: opciones.renglones }]
+        : null,
+      actorId,
+    );
+    return {
+      ...r,
+      fallidos: r.fallidos.map(({ renglon, mensaje }) => ({
+        renglon,
+        mensaje,
+      })),
+    };
+  }
+
+  /**
+   * Confirma varios archivos a la vez: se revalida todo y los renglones elegidos
+   * de todos los archivos se registran en orden cronológico de su fecha de
+   * movimiento (el más antiguo primero), para que el último quede como la
+   * situación actual de la persona.
+   */
+  async confirmarVarios(
+    entradas: { archivo: ArchivoSubido; opciones?: OpcionesCarga }[],
+    seleccion: { archivo: number; renglones: number[] }[],
+    actorId: number,
+  ) {
+    const analisis = await this.analizarVarios(entradas, true);
+    for (const s of seleccion) {
+      const a = analisis[s.archivo];
+      if (!a) throw new BadRequestException('La selección no es válida');
+      if (a.error) {
+        throw new BadRequestException(`${a.nombre}: ${a.error}`);
+      }
+      this.exigirColumnas(a);
     }
-    const filas = analisis.filas;
-    const validas = filas.filter((f) => f.errores.length === 0 && f.dto);
+    return this.confirmarAnalisis(analisis, seleccion, actorId);
+  }
+
+  private exigirColumnas(analisis: Analisis): void {
+    if (analisis.faltantes.length === 0) return;
+    const nombres = analisis.campos
+      .filter((c) => analisis.faltantes.includes(c.clave))
+      .map((c) => c.etiqueta);
+    throw new BadRequestException(
+      `Indica a qué columna del archivo corresponde: ${nombres.join(', ')}`,
+    );
+  }
+
+  private async confirmarAnalisis(
+    analisis: Analisis[],
+    seleccion: { archivo: number; renglones: number[] }[] | null,
+    actorId: number,
+  ) {
+    // Se revalida todo; solo se procesan los renglones válidos que el usuario eligió.
+    const elegidos = seleccion
+      ? new Map(seleccion.map((s) => [s.archivo, new Set(s.renglones)]))
+      : null;
+    const nombreDe = (fila: FilaServidorAnalizada) =>
+      analisis[fila.archivo].nombre;
+    const total = analisis.reduce((t, a) => t + a.filas.length, 0);
+    const validas = analisis
+      .flatMap((a) => a.filas)
+      .filter(
+        (f) =>
+          f.errores.length === 0 &&
+          (f.alta || f.movimiento) &&
+          (elegidos === null || elegidos.get(f.archivo)?.has(f.renglon)),
+      )
+      // Orden cronológico; en empate, el de archivo y renglón.
+      .sort(
+        (a, b) =>
+          (a.fechaDeclaracion ?? '').localeCompare(b.fechaDeclaracion ?? '') ||
+          a.archivo - b.archivo ||
+          a.renglon - b.renglon,
+      );
     if (validas.length === 0) {
-      throw new BadRequestException('No hay renglones válidos para cargar');
+      throw new BadRequestException(
+        elegidos
+          ? 'Ninguno de los renglones seleccionados es válido para cargar'
+          : 'No hay renglones válidos para cargar',
+      );
     }
 
     let nuevos = 0;
     let actualizados = 0;
-    const fallidos: { renglon: number; mensaje: string }[] = [];
-    const llavesUsadas = new Set<string>();
+    let conAvisos = 0;
+    const fallidos: { archivo: string; renglon: number; mensaje: string }[] =
+      [];
     for (const fila of validas) {
       try {
         const accion = await this.procesarFila(fila);
         if (accion === 'alta') nuevos++;
         else actualizados++;
-        fila.llaves.forEach((l) => llavesUsadas.add(l));
+        if (fila.avisos.length > 0) conAvisos++;
       } catch (error) {
         const mensaje = mensajeDe(error);
         if (!mensaje) {
           this.logger.error(
-            `Renglón ${fila.renglon} de la carga de servidores: ${String(error)}`,
+            `Renglón ${fila.renglon} de la carga de servidores públicos: ${String(error)}`,
           );
         }
         fallidos.push({
+          archivo: nombreDe(fila),
           renglon: fila.renglon,
           mensaje: mensaje ?? 'Error inesperado al guardar el renglón',
         });
       }
     }
 
-    const equivalenciasGuardadas = await this.guardarEquivalencias(
-      analisis.resolutor?.paraGuardar(llavesUsadas) ?? [],
-    );
     this.logger.log(
-      `Usuario ${actorId} cargó servidores por archivo: ${nuevos} altas, ${actualizados} movimientos, ${fallidos.length} fallidos`,
+      `Usuario ${actorId} cargó servidores públicos por archivo: ${nuevos} altas, ${actualizados} movimientos, ${fallidos.length} fallidos`,
     );
     const insertados = nuevos + actualizados;
     return {
       insertados,
       nuevos,
       actualizados,
-      omitidos: filas.length - insertados,
+      conAvisos,
+      omitidos: total - insertados,
       fallidos,
-      equivalenciasGuardadas,
     };
   }
 
   // Un renglón completo: servidor (cddiputados, transacción) + declaración y su
   // árbol (declaranet, MyISAM: sin transacciones, se compensa a mano).
   private async procesarFila(fila: FilaServidorAnalizada): Promise<AccionFila> {
-    const dto = fila.dto!;
     const transaction = await this.sequelize.transaction();
     const creadas: FilasCreadas = new Map();
     let declaracion: Declaracion | null = null;
     try {
-      // Se repite dentro de la transacción: el servidor pudo cambiar desde la previsualización.
-      const busqueda = await this.buscarServidor(dto, transaction);
-      if (!busqueda.servidor && busqueda.error) {
-        throw new ConflictException(busqueda.error);
-      }
+      // Se repite dentro de la transacción: el padrón pudo cambiar desde la previsualización.
+      const curp = fila.curp ?? '';
+      const padron = await this.cargarPadron(
+        [curp],
+        fila.alta ? [fila.alta.rfc] : [],
+        transaction,
+      );
+      const servidorActual = padron.porCurp.get(curp);
 
       const estado = {
         obligado: fila.obligado,
         motivoNoObligadoId: fila.obligado ? null : MOTIVO_NO_OBLIGADO_OTRO,
       };
+      const tipoMovimientoId = fila.tipoMovimientoId!;
+      const fechaDeclaracion = fila.fechaDeclaracion!;
       let accion: AccionFila;
-      if (busqueda.servidor) {
+      // La acción se decide con el estado actual de la base: si una alta encuentra
+      // que la CURP ya existe (se creó antes en este mismo lote), es un movimiento.
+      const plan: PlanMovimiento | null =
+        fila.movimiento ??
+        (servidorActual && fila.alta ? planDesdeAlta(fila.alta) : null);
+      if (plan) {
         accion = 'movimiento';
-        const servidor = busqueda.servidor;
+        const servidor = servidorActual;
+        if (!servidor) {
+          throw new ConflictException(
+            'La persona no está en el padrón (¿falló su alta?); no se registró este movimiento',
+          );
+        }
         const previa = await this.declaracionModel.findOne({
           where: {
             servidorPublicoId: servidor.id,
@@ -351,17 +562,17 @@ export class CargasServidoresService {
           },
           order: [['id', 'DESC']],
         });
-        await servidor.update(
-          {
-            nivelCargo: dto.nivelCargo,
-            cargo: dto.cargo,
-            cveIssemym: dto.cveIssemym ?? null,
-            tipoDependenciaId: dto.tipoDependenciaId,
-            tipoDireccionId: dto.tipoDireccionId ?? null,
-            tipoDepartamentoId: dto.tipoDepartamentoId ?? null,
-          },
-          { transaction },
-        );
+        const cambios: Partial<ServidorPublico> = {
+          tipoDireccionId: plan.direccionId,
+          tipoDepartamentoId: plan.departamentoId,
+        };
+        if (plan.dependenciaId !== null) {
+          cambios.tipoDependenciaId = plan.dependenciaId;
+        }
+        if (plan.cargo !== null) cambios.cargo = plan.cargo;
+        if (plan.nivelCargo !== null) cambios.nivelCargo = plan.nivelCargo;
+        if (plan.cveIssemym !== null) cambios.cveIssemym = plan.cveIssemym;
+        await servidor.update(cambios, { transaction });
 
         const heredados: Record<string, unknown> = {};
         if (previa) {
@@ -373,12 +584,12 @@ export class CargasServidoresService {
         declaracion = await this.declaracionModel.create({
           ...heredados,
           servidorPublicoId: servidor.id,
-          tipoMovimientoId: dto.tipoMovimientoId,
-          fechaDeclaracion: dto.fechaDeclaracion,
+          tipoMovimientoId,
+          fechaDeclaracion,
           estatusDeclaracionId: ESTATUS_DECLARACION_INICIAL,
           ...estado,
-          cargo: dto.cargo,
-          nivelCargo: dto.nivelCargo,
+          cargo: plan.cargo ?? servidor.cargo,
+          nivelCargo: plan.nivelCargo ?? servidor.nivelCargo,
         });
         if (previa) {
           await copiarArbolDeclaracion(
@@ -390,6 +601,9 @@ export class CargasServidoresService {
         }
       } else {
         accion = 'alta';
+        const dto = fila.alta!;
+        const dueno = padron.porRfc.get(llaveRfc(dto.rfc, dto.homoclave));
+        if (dueno) throw new ConflictException(mensajeConflictoRfc(dueno));
         const servidor = await this.servidorModel.create(
           this.servidoresService.atributos(dto, {
             fechaInicio: dto.fechaInicio,
@@ -398,8 +612,8 @@ export class CargasServidoresService {
         );
         declaracion = await this.declaracionModel.create({
           servidorPublicoId: servidor.id,
-          tipoMovimientoId: dto.tipoMovimientoId,
-          fechaDeclaracion: dto.fechaDeclaracion,
+          tipoMovimientoId,
+          fechaDeclaracion,
           estatusDeclaracionId: ESTATUS_DECLARACION_INICIAL,
           honorarios: dto.honorarios,
           ...estado,
@@ -437,70 +651,33 @@ export class CargasServidoresService {
     return this.declaracionModel.sequelize as Sequelize;
   }
 
-  // Busca por CURP y RFC. Si solo coincide uno de los dos es un conflicto de datos.
-  private async buscarServidor(
-    dto: CrearServidorDto,
+  // Servidores públicos del padrón con esas CURP o RFC (en lotes), indexados para
+  // identificar a la persona por CURP y detectar RFC + homoclave ajenos.
+  private async cargarPadron(
+    curps: string[],
+    rfcs: string[],
     transaction?: Transaction,
-  ): Promise<Busqueda> {
-    const candidatos = await this.servidorModel.findAll({
-      where: { [Op.or]: [{ curp: dto.curp }, { rfc: dto.rfc }] },
-      transaction,
-    });
-    const igual = (a: string | null, b: string) =>
-      (a ?? '').toUpperCase() === b.toUpperCase();
-
-    const servidor = candidatos.find(
-      (s) => igual(s.curp, dto.curp) && igual(s.rfc, dto.rfc),
-    );
-    if (servidor) return { servidor };
-
-    const porCurp = candidatos.find((s) => igual(s.curp, dto.curp));
-    if (porCurp) {
-      return {
-        servidor: null,
-        error: `La CURP ya existe con otro RFC (${porCurp.rfc ?? 'sin RFC'}); no coincide con el RFC ${dto.rfc}`,
-      };
-    }
-    const porRfc = candidatos.find((s) => igual(s.rfc, dto.rfc));
-    if (porRfc) {
-      return {
-        servidor: null,
-        error: `El RFC ya existe con otra CURP (${porRfc.curp ?? 'sin CURP'}); no coincide con la CURP ${dto.curp}`,
-      };
-    }
-    return { servidor: null, error: null };
-  }
-
-  // Guarda (o actualiza) las equivalencias que el usuario confirmó para que la
-  // próxima carga las resuelva sola.
-  private async guardarEquivalencias(
-    lista: EquivalenciaConfirmada[],
-  ): Promise<number> {
-    let guardadas = 0;
-    for (const eq of lista) {
-      const llave = camposLlave(eq.nivel, eq.clave, eq.nombre, eq.contexto);
-      try {
-        const existente = await this.equivalenciaModel.findOne({
-          where: { ...llave },
-        });
-        if (existente) {
-          if (Number(existente.catalogoId) !== eq.catalogoId) {
-            await existente.update({ catalogoId: eq.catalogoId });
-          }
-        } else {
-          await this.equivalenciaModel.create({
-            ...llave,
-            catalogoId: eq.catalogoId,
-          });
+  ): Promise<Padron> {
+    const padron: Padron = { porCurp: new Map(), porRfc: new Map() };
+    const total = Math.max(curps.length, rfcs.length);
+    for (let i = 0; i < total; i += LOTE_CONSULTA) {
+      const c = curps.slice(i, i + LOTE_CONSULTA);
+      const r = rfcs.slice(i, i + LOTE_CONSULTA);
+      const o: WhereOptions<ServidorPublico>[] = [];
+      if (c.length > 0) o.push({ curp: { [Op.in]: c } });
+      if (r.length > 0) o.push({ rfc: { [Op.in]: r } });
+      const encontrados = await this.servidorModel.findAll({
+        where: { [Op.or]: o },
+        transaction,
+      });
+      for (const s of encontrados) {
+        if (s.curp) padron.porCurp.set(mayus(s.curp), s);
+        if (s.rfc && s.homoclave) {
+          padron.porRfc.set(llaveRfc(s.rfc, s.homoclave), s);
         }
-        guardadas++;
-      } catch (error) {
-        this.logger.error(
-          `No se pudo guardar la equivalencia "${eq.nombre}": ${String(error)}`,
-        );
       }
     }
-    return guardadas;
+    return padron;
   }
 
   private async cargarCatalogos(): Promise<Catalogos> {
@@ -532,16 +709,14 @@ export class CargasServidoresService {
     };
   }
 
+  // Resolutor con las equivalencias que ya estaban guardadas (ya no se piden nuevas).
   private async crearResolutor(
-    equivalencias: EquivalenciaConfirmada[],
+    catalogos: Catalogos,
   ): Promise<ResolutorAdscripcion> {
-    const [catalogos, guardadas] = await Promise.all([
-      this.cargarCatalogos(),
-      this.equivalenciaModel.findAll(),
-    ]);
-    const mapaGuardadas = new Map<string, number>();
+    const guardadas = await this.equivalenciaModel.findAll();
+    const mapa = new Map<string, number>();
     for (const g of guardadas) {
-      mapaGuardadas.set(
+      mapa.set(
         llaveDe({
           nivel: g.nivel,
           claveArchivo: g.claveArchivo,
@@ -551,22 +726,27 @@ export class CargasServidoresService {
         Number(g.catalogoId),
       );
     }
-    const confirmadas = new Map<string, number>();
-    for (const e of equivalencias) {
-      confirmadas.set(
-        llaveEquivalencia(e.nivel, e.clave, e.nombre, e.contexto),
-        e.catalogoId,
-      );
-    }
-    return new ResolutorAdscripcion(catalogos, mapaGuardadas, confirmadas);
+    return new ResolutorAdscripcion(catalogos, mapa);
   }
 
-  // Lee el archivo (Excel o CSV), reconoce las columnas por su título y valida
-  // todos los renglones (formato, repetidos y base de datos).
+  // Lee el archivo (Excel o CSV), reconoce las columnas por su título e identifica
+  // a cada persona por CURP para decidir si el renglón es alta o movimiento.
   async analizar(
     archivo: ArchivoSubido | undefined,
     opciones: OpcionesCarga = {},
   ): Promise<Analisis> {
+    const [analisis] = await this.analizarVarios(
+      [{ archivo, opciones }],
+      false,
+    );
+    return analisis;
+  }
+
+  // Lee un archivo y reconoce sus columnas (sin tocar la base de datos).
+  private prepararArchivo(
+    archivo: ArchivoSubido | undefined,
+    opciones: OpcionesCarga,
+  ): Preparado {
     const tabla = leerTabla(archivo);
     const { encabezados } = tabla;
     const automatico = detectarMapeo(encabezados);
@@ -602,9 +782,6 @@ export class CargasServidoresService {
           ? sugerirColumna(c, encabezados, usadas)
           : null,
     }));
-    if (faltantes.length > 0) {
-      return { tabla, campos, faltantes, filas: [], resolutor: null };
-    }
 
     const tituloDe = (clave: string): string => {
       const alterno =
@@ -616,125 +793,488 @@ export class CargasServidoresService {
         CAMPOS_SERVIDORES.find((c) => c.clave === alterno)?.etiqueta ?? clave;
       return indice !== null ? encabezados[indice] || etiqueta : etiqueta;
     };
-    const resolutor =
-      mapeo['dependencia'] !== null ||
-      mapeo['direccion'] !== null ||
-      mapeo['departamento'] !== null
-        ? await this.crearResolutor(opciones.equivalencias ?? [])
-        : null;
 
-    const porCurp = new Map<string, number>();
-    const porRfc = new Map<string, number>();
-    const resultado: FilaServidorAnalizada[] = [];
+    // Valores de cada renglón por campo.
+    const renglones =
+      faltantes.length > 0
+        ? []
+        : tabla.filas.map(({ renglon, celdas }) => {
+            const valores: Record<string, string> = {};
+            for (const campo of CAMPOS_SERVIDORES) {
+              const indice = mapeo[campo.clave];
+              valores[campo.clave] =
+                indice === null ? '' : (celdas[indice] ?? '').trim();
+            }
+            return { renglon, valores };
+          });
+    return {
+      nombre: archivo?.originalname ?? '',
+      tabla,
+      campos,
+      faltantes,
+      renglones,
+      tituloDe,
+      error: null,
+    };
+  }
 
-    for (const { renglon, celdas } of tabla.filas) {
-      const valores: Record<string, string> = {};
-      for (const campo of CAMPOS_SERVIDORES) {
-        const indice = mapeo[campo.clave];
-        valores[campo.clave] =
-          indice === null ? '' : (celdas[indice] ?? '').trim();
+  /**
+   * Analiza varios archivos como un solo conjunto: las filas se evalúan en orden
+   * de fecha de movimiento, de modo que la primera de una CURP nueva es el alta y
+   * las siguientes (de cualquier archivo) son movimientos de esa persona. Un mismo
+   * movimiento (CURP + tipo + fecha) repetido no pasa; si la CURP trae movimientos
+   * distintos, todos pasan con un aviso. Con `tolerante`, un archivo ilegible se
+   * reporta en su `error` en lugar de detener a los demás.
+   */
+  async analizarVarios(
+    entradas: {
+      archivo: ArchivoSubido | undefined;
+      opciones?: OpcionesCarga;
+    }[],
+    tolerante: boolean,
+  ): Promise<Analisis[]> {
+    const preparados: Preparado[] = entradas.map((e) => {
+      try {
+        return this.prepararArchivo(e.archivo, e.opciones ?? {});
+      } catch (error) {
+        if (!tolerante) throw error;
+        return {
+          nombre: e.archivo?.originalname ?? '',
+          tabla: { formato: 'csv', encabezados: [], filas: [] },
+          campos: [],
+          faltantes: [],
+          renglones: [],
+          tituloDe: (c: string) => c,
+          error: mensajeDe(error) ?? 'No se pudo leer el archivo',
+        };
       }
-      const adscripcion = resolutor
-        ? resolutor.resolverFila(
-            {
-              idDependencia: valores.dependencia_id,
-              idDireccion: valores.direccion_id,
-              idDepartamento: valores.departamento_id,
-              cveDependencia: valores.cve_dependencia,
-              dependencia: valores.dependencia,
-              cveDireccion: valores.cve_direccion,
-              direccion: valores.direccion,
-              cveDepartamento: valores.cve_departamento,
-              departamento: valores.departamento,
-            },
-            {
-              dependencia: tituloDe('dependencia'),
-              direccion: tituloDe('direccion'),
-              departamento: tituloDe('departamento'),
-            },
-          )
-        : null;
-      if (adscripcion) {
-        valores.dependencia_id = adscripcion.dependenciaId;
-        valores.direccion_id = adscripcion.direccionId;
-        valores.departamento_id = adscripcion.departamentoId;
+    });
+
+    const todos = preparados.flatMap((p, archivo) =>
+      p.renglones.map((r) => ({
+        archivo,
+        renglon: r.renglon,
+        valores: r.valores,
+        fecha: parsearFechaFlexible(r.valores.fecha_movimiento) ?? '9999-12-31',
+      })),
+    );
+    // Primero lo más antiguo; en empate, el orden de archivo y renglón.
+    todos.sort(
+      (a, b) =>
+        a.fecha.localeCompare(b.fecha) ||
+        a.archivo - b.archivo ||
+        a.renglon - b.renglon,
+    );
+
+    const filasPor: FilaServidorAnalizada[][] = preparados.map(() => []);
+    if (todos.length > 0) {
+      const catalogos = await this.cargarCatalogos();
+      const unicos = (campo: string) => [
+        ...new Set(todos.map((r) => mayus(r.valores[campo])).filter(Boolean)),
+      ];
+      const [resolutor, padron] = await Promise.all([
+        this.crearResolutor(catalogos),
+        this.cargarPadron(unicos('curp'), unicos('rfc')),
+      ]);
+
+      // Primera aparición (por fecha) de cada CURP que no está en el padrón.
+      const altas = new Map<
+        string,
+        {
+          archivo: string;
+          renglon: number;
+          fila: FilaServidorAnalizada;
+          servidor: ServidorPublico;
+        }
+      >();
+      const rfcsVistos = new Map<
+        string,
+        { archivo: string; renglon: number }
+      >();
+
+      for (const { archivo, renglon, valores } of todos) {
+        const p = preparados[archivo];
+        const curp = mayus(valores.curp);
+        const alta = curp ? altas.get(curp) : undefined;
+        const servidor =
+          (curp ? padron.porCurp.get(curp) : undefined) ?? alta?.servidor;
+        const adscripcion = resolutor.resolverFila(
+          {
+            idDependencia: valores.dependencia_id,
+            idDireccion: valores.direccion_id,
+            idDepartamento: valores.departamento_id,
+            cveDependencia: valores.cve_dependencia,
+            dependencia: valores.dependencia,
+            cveDireccion: valores.cve_direccion,
+            direccion: valores.direccion,
+            cveDepartamento: valores.cve_departamento,
+            departamento: valores.departamento,
+          },
+          servidor
+            ? {
+                dependenciaId: numeroONulo(servidor.tipoDependenciaId),
+                direccionId: numeroONulo(servidor.tipoDireccionId),
+                departamentoId: numeroONulo(servidor.tipoDepartamentoId),
+              }
+            : null,
+        );
+
+        const fila = await this.analizarFila(
+          renglon,
+          valores,
+          p.tituloDe,
+          curp,
+          servidor,
+          adscripcion,
+          padron,
+          catalogos,
+        );
+        fila.archivo = archivo;
+
+        if (alta) {
+          // Persona nueva: este movimiento se registra después de su alta.
+          const origen = `«${alta.archivo}» renglón ${alta.renglon}`;
+          if (alta.fila.errores.length > 0) {
+            fila.errores.push(
+              `La alta de esta persona (${origen}) no pasa; corrígela para registrar este movimiento`,
+            );
+          } else {
+            fila.avisos.push(`Se registra después del alta de ${origen}`);
+          }
+        } else if (curp && !servidor) {
+          // Dos altas con el mismo RFC y homoclave y otra CURP chocarían al guardar la segunda.
+          if (fila.alta) {
+            const llave = llaveRfc(fila.alta.rfc, fila.alta.homoclave);
+            const antes = rfcsVistos.get(llave);
+            if (antes !== undefined) {
+              fila.errores.push(
+                `El RFC y la homoclave ya aparecen en «${antes.archivo}» renglón ${antes.renglon} con otra CURP`,
+              );
+            } else {
+              rfcsVistos.set(llave, { archivo: p.nombre, renglon });
+            }
+          }
+          fila.alta = fila.errores.length > 0 ? null : fila.alta;
+          altas.set(curp, {
+            archivo: p.nombre,
+            renglon,
+            fila,
+            servidor: servidorDeAlta(valores, adscripcion),
+          });
+        }
+        if (fila.errores.length > 0) limpiarFila(fila);
+        filasPor[archivo].push(fila);
       }
 
-      const fila = await this.analizarFila(
-        renglon,
-        valores,
-        tituloDe,
-        adscripcion,
-      );
+      this.revisarMovimientosDeUnaPersona(preparados, filasPor);
+    }
 
-      if (fila.errores.length === 0 && fila.dto) {
-        const { curp, rfc, homoclave } = fila.dto;
-        const llaveRfc = `${rfc}|${homoclave}`;
-        const repetido = porCurp.get(curp) ?? porRfc.get(llaveRfc);
-        if (repetido !== undefined) {
-          fila.errores.push(`Repetido en el renglón ${repetido}`);
+    return preparados.map((p, i) => ({
+      nombre: p.nombre,
+      tabla: p.tabla,
+      campos: p.campos,
+      faltantes: p.faltantes,
+      error: p.error,
+      filas: filasPor[i].sort((a, b) => a.renglon - b.renglon),
+    }));
+  }
+
+  // Marca el movimiento repetido (misma CURP, tipo y fecha) y avisa cuando una
+  // persona tiene varios movimientos distintos.
+  private revisarMovimientosDeUnaPersona(
+    preparados: Preparado[],
+    filasPor: FilaServidorAnalizada[][],
+  ): void {
+    interface Ref {
+      fila: FilaServidorAnalizada;
+      archivo: string;
+      llave: string | null;
+    }
+    const porCurp = new Map<string, Ref[]>();
+    filasPor.forEach((filas, i) => {
+      [...filas]
+        .sort((a, b) => a.renglon - b.renglon)
+        .forEach((fila) => {
+          if (!fila.curp) return;
+          const llave =
+            fila.tipoMovimientoId !== null && fila.fechaDeclaracion !== null
+              ? `${fila.tipoMovimientoId}|${fila.fechaDeclaracion}`
+              : null;
+          const lista = porCurp.get(fila.curp) ?? [];
+          lista.push({ fila, archivo: preparados[i].nombre, llave });
+          porCurp.set(fila.curp, lista);
+        });
+    });
+
+    for (const lista of porCurp.values()) {
+      if (lista.length < 2) continue;
+      const vistos = new Map<string, Ref>();
+      const repetidos = new Set<Ref>();
+      for (const ref of lista) {
+        if (ref.llave === null) continue;
+        const antes = vistos.get(ref.llave);
+        if (antes) {
+          ref.fila.errores.push(
+            `Movimiento repetido: ya está en «${antes.archivo}» renglón ${antes.fila.renglon}`,
+          );
+          limpiarFila(ref.fila);
+          repetidos.add(ref);
         } else {
-          porCurp.set(curp, renglon);
-          porRfc.set(llaveRfc, renglon);
+          vistos.set(ref.llave, ref);
         }
       }
-
-      if (fila.errores.length === 0 && fila.dto) {
-        const { error, accion } = await this.validarBaseDeDatos(fila.dto);
-        if (error) fila.errores.push(error);
-        else fila.accion = accion;
+      for (const ref of lista) {
+        if (repetidos.has(ref)) continue;
+        const otros = lista.filter(
+          (o) =>
+            o !== ref &&
+            !repetidos.has(o) &&
+            o.llave !== null &&
+            o.llave !== ref.llave,
+        );
+        if (otros.length === 0) continue;
+        const texto = otros
+          .slice(0, 3)
+          .map(
+            (o) =>
+              `«${o.archivo}» renglón ${o.fila.renglon} (${NOMBRE_TIPO_MOVIMIENTO[o.fila.tipoMovimientoId!] ?? o.fila.tipoMovimientoId}, ${fechaLegible(o.fila.fechaDeclaracion!)})`,
+          )
+          .join('; ');
+        ref.fila.avisos.push(
+          `Esta persona también tiene ${otros.length === 1 ? 'un movimiento' : 'otros movimientos'} en ${texto}${otros.length > 3 ? ' y más' : ''}; se registran en orden de fecha`,
+        );
       }
-      resultado.push(fila);
     }
-    return { tabla, campos, faltantes, filas: resultado, resolutor };
   }
 
   private async analizarFila(
     renglon: number,
     v: Record<string, string>,
     titulo: (campo: string) => string,
-    adscripcion: SalidaFila | null,
+    curp: string,
+    servidor: ServidorPublico | undefined,
+    adscripcion: SalidaFila,
+    padron: Padron,
+    catalogos: Catalogos,
   ): Promise<FilaServidorAnalizada> {
     const errores: string[] = [];
+    const avisos = [...adscripcion.avisos];
     // Propiedades cuyo error ya se explicó aquí (no repetir el del validador).
     const omitir = new Set<string>();
 
-    for (const columna of REQUERIDAS) {
-      if (columna === 'dependencia_id') {
-        if (v.dependencia_id === '') {
-          // Si la dependencia del archivo no coincide, el error ya viene explicado.
-          if (!adscripcion || adscripcion.errores.length === 0) {
-            errores.push(`Falta el dato "${titulo('dependencia_id')}"`);
-          }
-          omitir.add('tipoDependenciaId');
-        }
-      } else if (v[columna] === '') {
-        errores.push(`Falta el dato "${titulo(columna)}"`);
+    // --- Lo que se exige a todos los renglones: CURP, tipo y fecha del movimiento.
+    if (curp === '') {
+      errores.push(`Falta el dato «${titulo('curp')}»`);
+    }
+
+    let tipoMovimientoId: number | null = null;
+    if (v.tipo_movimiento === '') {
+      errores.push(`Falta el dato «${titulo('tipo_movimiento')}»`);
+    } else {
+      const r = tipoDeMovimiento(v.tipo_movimiento);
+      if (r.id !== null) tipoMovimientoId = r.id;
+      else errores.push(r.error);
+    }
+    if (tipoMovimientoId === null) omitir.add('tipoMovimientoId');
+
+    let fechaDeclaracion: string | null = null;
+    if (v.fecha_movimiento === '') {
+      errores.push(`Falta el dato «${titulo('fecha_movimiento')}»`);
+    } else {
+      fechaDeclaracion = parsearFechaFlexible(v.fecha_movimiento);
+      if (!fechaDeclaracion) {
+        errores.push('La fecha del movimiento no es válida (usa dd/mm/aaaa)');
+      }
+    }
+    if (fechaDeclaracion === null) omitir.add('fechaDeclaracion');
+
+    // Como el sistema anterior: 1 = no obligado; vacío u otro valor = obligado.
+    const obligado = (v.obligado ?? '') !== '1';
+    const base = {
+      archivo: 0,
+      renglon,
+      curp: curp || null,
+      errores,
+      avisos,
+      obligado,
+      tipoMovimientoId,
+      fechaDeclaracion,
+      alta: null,
+      movimiento: null,
+      datos: null,
+    };
+
+    // La CURP no está en el padrón: se evalúa como alta.
+    if (!servidor) {
+      const nombre = nombreDelArchivo(v);
+      if (curp === '') {
+        return { ...base, nombre, accion: null };
+      }
+      const alta = await this.analizarAlta(
+        v,
+        titulo,
+        curp,
+        adscripcion,
+        padron,
+        errores,
+        omitir,
+        tipoMovimientoId,
+        fechaDeclaracion,
+      );
+      const fila: FilaServidorAnalizada = {
+        ...base,
+        nombre,
+        accion: 'alta',
+        alta,
+      };
+      if (errores.length === 0 && alta) {
+        fila.datos = datosDe(
+          alta.cargo,
+          alta.nivelCargo,
+          adscripcion,
+          tipoMovimientoId!,
+          fechaDeclaracion!,
+          catalogos,
+        );
+      }
+      return fila;
+    }
+
+    // --- Movimiento: la persona ya está en el padrón; se conserva lo suyo.
+    const plan = this.planMovimiento(v, servidor, adscripcion, avisos);
+    if (errores.length === 0 && tipoMovimientoId !== null) {
+      await this.validarTipo(tipoMovimientoId, errores);
+    }
+    const fila: FilaServidorAnalizada = {
+      ...base,
+      nombre: nombreDelServidor(servidor),
+      accion: 'movimiento',
+      movimiento: plan,
+    };
+    if (errores.length === 0) {
+      fila.datos = datosDe(
+        plan.cargo ?? servidor.cargo,
+        plan.nivelCargo ?? servidor.nivelCargo,
+        plan,
+        tipoMovimientoId!,
+        fechaDeclaracion!,
+        catalogos,
+      );
+    }
+    return fila;
+  }
+
+  private async validarTipo(tipo: number, errores: string[]): Promise<void> {
+    try {
+      await this.servidoresService.validarTipoMovimiento(tipo);
+    } catch (error) {
+      const mensaje = mensajeDe(error);
+      if (!mensaje) throw error;
+      errores.push(mensaje);
+    }
+  }
+
+  // Datos del movimiento de una persona que ya existe: lo que venga y sea válido se
+  // actualiza; lo vacío o inválido deja el valor actual (esto último con aviso).
+  private planMovimiento(
+    v: Record<string, string>,
+    servidor: ServidorPublico,
+    adscripcion: SalidaFila,
+    avisos: string[],
+  ): PlanMovimiento {
+    const plan: PlanMovimiento = {
+      cargo: null,
+      nivelCargo: null,
+      cveIssemym: null,
+      dependenciaId: adscripcion.dependenciaId,
+      direccionId: adscripcion.direccionId,
+      departamentoId: adscripcion.departamentoId,
+    };
+
+    // El padrón manda: RFC y homoclave distintos solo se avisan.
+    const rfc = mayus(v.rfc);
+    if (rfc !== '' && rfc !== mayus(servidor.rfc)) {
+      avisos.push(
+        `El RFC del archivo (${rfc}) es distinto al registrado (${servidor.rfc ?? 'sin RFC'}); se conserva el registrado`,
+      );
+    }
+    const homoclave = mayus(v.homoclave);
+    if (homoclave !== '' && homoclave !== mayus(servidor.homoclave)) {
+      avisos.push(
+        `La homoclave del archivo (${homoclave}) es distinta a la registrada (${servidor.homoclave ?? 'sin homoclave'}); se conserva la registrada`,
+      );
+    }
+
+    if (v.cargo !== '') {
+      if (v.cargo.length <= 191) plan.cargo = v.cargo.toUpperCase();
+      else {
+        avisos.push(
+          'El cargo del archivo excede 191 caracteres; se conserva el actual',
+        );
+      }
+    }
+    if (v.nivel_cargo !== '') {
+      const nivel = v.nivel_cargo.toUpperCase();
+      if (/^\d{2}-\d$/.test(nivel)) plan.nivelCargo = nivel;
+      else {
+        avisos.push(
+          `El nivel del cargo «${v.nivel_cargo}» no tiene el formato 00-0; se conserva el actual`,
+        );
+      }
+    }
+    if (v.cve_issemym !== '') {
+      if (/^\d{1,7}$/.test(v.cve_issemym)) plan.cveIssemym = v.cve_issemym;
+      else {
+        avisos.push(
+          `La clave ISSEMYM «${v.cve_issemym}» no es válida (hasta 7 dígitos); se conserva la actual`,
+        );
+      }
+    }
+    return plan;
+  }
+
+  // Alta: se exige todo lo necesario para crear un registro válido.
+  private async analizarAlta(
+    v: Record<string, string>,
+    titulo: (campo: string) => string,
+    curp: string,
+    adscripcion: SalidaFila,
+    padron: Padron,
+    errores: string[],
+    omitir: Set<string>,
+    tipoMovimientoId: number | null,
+    fechaDeclaracion: string | null,
+  ): Promise<CrearServidorDto | null> {
+    for (const columna of REQUERIDAS_ALTA) {
+      if (v[columna] === '') {
+        errores.push(`Falta el dato «${titulo(columna)}»`);
         omitir.add(propiedadDe(columna));
       }
     }
-    if (adscripcion && adscripcion.errores.length > 0) {
-      errores.push(...adscripcion.errores);
+
+    // La dependencia debe encontrarse (exacta o aproximada); sin ella no hay alta.
+    if (adscripcion.dependencia === 'sin_dato') {
+      errores.push(`Falta el dato «${titulo('dependencia_id')}»`);
+    } else if (adscripcion.dependencia === 'no_encontrada') {
+      errores.push(
+        `No se encontró la dependencia «${adscripcion.textoDependencia}»`,
+      );
+    }
+    if (adscripcion.dependencia !== 'resuelta') {
       omitir.add('tipoDependenciaId');
-      omitir.add('tipoDireccionId');
-      omitir.add('tipoDepartamentoId');
     }
 
     const fecha = (columna: string, etiqueta: string): string | undefined => {
       if (v[columna] === '') return undefined;
-      const fecha = parsearFechaFlexible(v[columna]);
-      if (!fecha) {
+      const f = parsearFechaFlexible(v[columna]);
+      if (!f) {
         errores.push(`${etiqueta} no es válida (usa dd/mm/aaaa)`);
         omitir.add(propiedadDe(columna));
         return undefined;
       }
-      return fecha;
+      return f;
     };
     const fechaInicio = fecha('fecha_inicio', 'La fecha de inicio');
-    const fechaDeclaracion = fecha(
-      'fecha_movimiento',
-      'La fecha del movimiento',
-    );
 
     let honorarios: number | undefined;
     if (v.honorarios !== '') {
@@ -751,8 +1291,7 @@ export class CargasServidoresService {
       }
     }
 
-    // ISSEMYM: se acepta de 1 a 7 dígitos tal cual (la base ya tiene claves de 5 y 6
-    // dígitos). El DTO exige 7, así que se valida con un relleno y se restaura el original.
+    // ISSEMYM: se acepta de 1 a 7 dígitos tal cual (la base ya tiene claves de 5 y 6 dígitos).
     const issemym = vacioANulo(v.cve_issemym ?? '');
     if (issemym !== null && !/^\d{1,7}$/.test(issemym)) {
       errores.push('La clave ISSEMYM debe tener hasta 7 dígitos');
@@ -763,19 +1302,19 @@ export class CargasServidoresService {
       nombre: v.nombre,
       primerApellido: v.primer_apellido,
       segundoApellido: vacioANulo(v.segundo_apellido ?? ''),
-      curp: v.curp,
+      curp,
       rfc: v.rfc,
       homoclave: v.homoclave,
       fechaInicio,
       cargo: v.cargo,
       nivelCargo: v.nivel_cargo,
       cveIssemym: issemym,
-      tipoDependenciaId: v.dependencia_id,
-      tipoDireccionId: vacioANulo(v.direccion_id ?? ''),
-      tipoDepartamentoId: vacioANulo(v.departamento_id ?? ''),
+      tipoDependenciaId: adscripcion.dependenciaId ?? undefined,
+      tipoDireccionId: adscripcion.direccionId,
+      tipoDepartamentoId: adscripcion.departamentoId,
       honorarios,
-      tipoMovimientoId: v.tipo_movimiento,
-      fechaDeclaracion,
+      tipoMovimientoId: tipoMovimientoId ?? undefined,
+      fechaDeclaracion: fechaDeclaracion ?? undefined,
     };
     const dto = plainToInstance(CrearServidorDto, plano);
     const fallas = await validate(dto, { whitelist: true });
@@ -791,49 +1330,146 @@ export class CargasServidoresService {
       }
     }
 
-    const nombre =
-      [v.nombre, v.primer_apellido, v.segundo_apellido]
-        .filter(Boolean)
-        .join(' ')
-        .toUpperCase() || null;
-    return {
-      renglon,
-      curp: v.curp ? v.curp.toUpperCase() : null,
-      nombre,
-      errores,
-      dto: errores.length === 0 ? dto : null,
-      // Igual que el sistema anterior: 1 = no obligado; vacío u otro valor = obligado.
-      obligado: (v.obligado ?? '') !== '1',
-      accion: null,
-      llaves: adscripcion?.llaves ?? [],
-    };
+    // La CURP debe cuadrar con el nombre y los apellidos (solo para personas nuevas).
+    if (curp.length === 18 && v.nombre !== '' && v.primer_apellido !== '') {
+      const r = validarCurpContraDatos({
+        curp,
+        nombre: v.nombre,
+        primerApellido: v.primer_apellido,
+        segundoApellido: vacioANulo(v.segundo_apellido ?? ''),
+      });
+      if (!r.ok) {
+        for (const d of r.diferencias) {
+          if (!errores.includes(d)) errores.push(d);
+        }
+      }
+    }
+
+    // La CURP es nueva, pero el RFC y la homoclave ya son de otra persona.
+    if (v.rfc !== '' && v.homoclave !== '') {
+      const dueno = padron.porRfc.get(llaveRfc(v.rfc, v.homoclave));
+      if (dueno) errores.push(mensajeConflictoRfc(dueno));
+    }
+
+    if (errores.length === 0) {
+      await this.validarAltaEnBd(dto, errores);
+    }
+    return errores.length === 0 ? dto : null;
   }
 
-  // Reglas del alta (adscripción, honorarios, tipo de movimiento) y búsqueda por CURP y RFC.
-  private async validarBaseDeDatos(
+  // Reglas del catálogo (adscripción, honorarios, tipo de movimiento).
+  private async validarAltaEnBd(
     dto: CrearServidorDto,
-  ): Promise<{ error: string | null; accion: AccionFila | null }> {
+    errores: string[],
+  ): Promise<void> {
     try {
       await this.servidoresService.validarAlta(dto);
-      const busqueda = await this.buscarServidor(dto);
-      if (busqueda.servidor) return { error: null, accion: 'movimiento' };
-      if (busqueda.error) return { error: busqueda.error, accion: null };
-      return { error: null, accion: 'alta' };
     } catch (error) {
       const mensaje = mensajeDe(error);
-      if (mensaje) return { error: mensaje, accion: null };
-      throw error;
+      if (!mensaje) throw error;
+      errores.push(mensaje);
     }
   }
 }
 
-function resumir(equivalencias: EquivalenciaItem[]) {
-  const cuenta = (estados: string[]) =>
-    equivalencias.filter((e) => estados.includes(e.estado)).length;
+const TIPOS_POR_NOMBRE: Record<string, number> = {
+  INICIAL: 1,
+  INGRESO: 1,
+  'INICIAL INGRESO': 1,
+  ALTA: 1,
+  REINGRESO: 2,
+  'INICIAL REINGRESO': 2,
+  MODIFICACION: 3,
+  CONCLUSION: 4,
+  BAJA: 4,
+};
+
+// El tipo de movimiento puede venir como número o por nombre (sin importar acentos ni mayúsculas).
+export function tipoDeMovimiento(
+  texto: string,
+): { id: number; error?: undefined } | { id: null; error: string } {
+  const clave = normalizarTitulo(texto);
+  const n = /^\d+$/.test(clave)
+    ? Number(clave)
+    : (TIPOS_POR_NOMBRE[clave] ?? 0);
+  if (n === TIPO_MOV_INTERESES || clave === 'INTERESES') {
+    return {
+      id: null,
+      error: 'El tipo de movimiento «Intereses» no se puede cargar por archivo',
+    };
+  }
+  if (n < 1) {
+    return {
+      id: null,
+      error: `El tipo de movimiento «${texto}» no es válido: usa Ingreso, Reingreso, Modificación o Conclusión (o 1, 2, 3, 4)`,
+    };
+  }
+  return { id: n };
+}
+
+function planDesdeAlta(dto: CrearServidorDto): PlanMovimiento {
   return {
-    automaticas: cuenta(['exacta', 'guardada']),
-    confirmadas: cuenta(['confirmada']),
-    porConfirmar: cuenta(ESTADOS_PENDIENTES),
+    cargo: dto.cargo ?? null,
+    nivelCargo: dto.nivelCargo ?? null,
+    cveIssemym: dto.cveIssemym ?? null,
+    dependenciaId: dto.tipoDependenciaId ?? null,
+    direccionId: dto.tipoDireccionId ?? null,
+    departamentoId: dto.tipoDepartamentoId ?? null,
+  };
+}
+
+function mensajeConflictoRfc(dueno: ServidorPublico): string {
+  return `La CURP no está en el padrón, pero el RFC y la homoclave ya pertenecen a otro servidor público (${nombreDelServidor(dueno)}, CURP ${dueno.curp ?? 'sin CURP'}); revisa la CURP del archivo`;
+}
+
+function nombreDelArchivo(v: Record<string, string>): string | null {
+  return (
+    [v.nombre, v.primer_apellido, v.segundo_apellido]
+      .filter(Boolean)
+      .join(' ')
+      .toUpperCase() || null
+  );
+}
+
+function nombreDelServidor(s: ServidorPublico): string {
+  return [s.nombre, s.primerApellido, s.segundoApellido]
+    .filter(Boolean)
+    .join(' ')
+    .toUpperCase();
+}
+
+function numeroONulo(n: number | string | null | undefined): number | null {
+  return n === null || n === undefined || n === '' ? null : Number(n);
+}
+
+function datosDe(
+  cargo: string,
+  nivelCargo: string,
+  ads: {
+    dependenciaId: number | null;
+    direccionId: number | null;
+    departamentoId: number | null;
+  },
+  tipoMovimientoId: number,
+  fechaMovimiento: string,
+  c: Catalogos,
+): DatosFila {
+  const nombreDe = (
+    lista: { id: number; nombre: string }[],
+    id: number | null,
+  ) =>
+    id === null
+      ? null
+      : (lista.find((x) => x.id === id)?.nombre.trim() ?? String(id));
+  return {
+    cargo,
+    nivelCargo: nivelCargo.trim(),
+    dependencia: nombreDe(c.dependencias, ads.dependenciaId),
+    direccion: nombreDe(c.direcciones, ads.direccionId),
+    departamento: nombreDe(c.departamentos, ads.departamentoId),
+    tipoMovimiento:
+      NOMBRE_TIPO_MOVIMIENTO[tipoMovimientoId] ?? String(tipoMovimientoId),
+    fechaMovimiento,
   };
 }
 

@@ -18,38 +18,62 @@ jest.mock('./copiar-declaracion');
 const ENCABEZADO =
   'nombre,primer_apellido,segundo_apellido,curp,rfc,homoclave,fecha_inicio,cargo,nivel_cargo,cve_issemym,dependencia_id,direccion_id,departamento_id,honorarios,tipo_movimiento,fecha_movimiento,obligado';
 
+const BASE: Record<string, string> = {
+  nombre: 'ana',
+  primer_apellido: 'lopez',
+  segundo_apellido: '',
+  curp: 'LOXA010101MMCPXN09',
+  rfc: 'LOPA010101',
+  homoclave: 'AB1',
+  fecha_inicio: '01/01/2025',
+  cargo: 'analista',
+  nivel_cargo: '25-1',
+  cve_issemym: '',
+  dependencia_id: '3',
+  direccion_id: '7',
+  departamento_id: '',
+  honorarios: 'NO',
+  tipo_movimiento: '1',
+  fecha_movimiento: '15/01/2025',
+  obligado: '',
+};
+
 const renglon = (sobre: Record<string, string> = {}) => {
-  const base: Record<string, string> = {
-    nombre: 'ana',
-    primer_apellido: 'lopez',
-    segundo_apellido: '',
-    curp: 'LOPA010101MMCPNA09',
-    rfc: 'LOPA010101',
-    homoclave: 'AB1',
-    fecha_inicio: '01/01/2025',
-    cargo: 'analista',
-    nivel_cargo: '25-1',
-    cve_issemym: '',
-    dependencia_id: '3',
-    direccion_id: '7',
-    departamento_id: '',
-    honorarios: 'NO',
-    tipo_movimiento: '1',
-    fecha_movimiento: '15/01/2025',
-    obligado: '',
-    ...sobre,
-  };
+  const base = { ...BASE, ...sobre };
   return ENCABEZADO.split(',')
     .map((c) => base[c])
     .join(',');
 };
 
-const csv = (...renglones: string[]) => ({
-  buffer: Buffer.from([ENCABEZADO, ...renglones].join('\n')),
+const archivoCsv = (texto: string) => ({
+  buffer: Buffer.from(texto),
   originalname: 'servidores.csv',
   mimetype: 'text/csv',
   size: 1,
 });
+
+const csv = (...renglones: string[]) =>
+  archivoCsv([ENCABEZADO, ...renglones].join('\n'));
+
+// Archivo con solo las columnas indicadas (valores tomados de BASE o de `sobre`).
+const csvCon = (columnas: string[], ...filas: Record<string, string>[]) =>
+  archivoCsv(
+    [
+      columnas.join(','),
+      ...filas.map((f) =>
+        columnas.map((c) => ({ ...BASE, ...f })[c] ?? '').join(','),
+      ),
+    ].join('\n'),
+  );
+
+const COLUMNAS_MOVIMIENTO = [
+  'curp',
+  'tipo_movimiento',
+  'fecha_movimiento',
+  'dependencia',
+  'direccion',
+  'departamento',
+];
 
 describe('CargasServidoresService', () => {
   let service: CargasServidoresService;
@@ -65,10 +89,10 @@ describe('CargasServidoresService', () => {
   };
   const servidoresService = {
     validarAlta: jest.fn(),
+    validarTipoMovimiento: jest.fn(),
     atributos: jest.fn((dto: object, extra: object) => ({ ...dto, ...extra })),
   };
 
-  // Con el layout de ids no se consulta el catálogo; por si acaso, vacío.
   const modeloCatalogo = () => ({
     findAll: jest.fn(),
     findOne: jest.fn(),
@@ -79,14 +103,43 @@ describe('CargasServidoresService', () => {
   const departamentoModel = modeloCatalogo();
   const equivalenciaModel = modeloCatalogo();
 
+  // Servidor público que ya está en el padrón (misma persona del renglón base).
   const existente = (sobre: Record<string, unknown> = {}) => ({
     id: 10,
-    curp: 'LOPA010101MMCPNA09',
+    nombre: 'ANA',
+    primerApellido: 'LOPEZ',
+    segundoApellido: null,
+    curp: 'LOXA010101MMCPXN09',
     rfc: 'LOPA010101',
+    homoclave: 'AB1',
+    cargo: 'JEFA',
+    nivelCargo: '20-1',
+    cveIssemym: '111',
+    tipoDependenciaId: 3,
+    tipoDireccionId: 7,
+    tipoDepartamentoId: 9,
     honorarios: 2,
     update: jest.fn().mockResolvedValue(undefined),
     ...sobre,
   });
+
+  const catalogoBasico = () => {
+    dependenciaModel.findAll.mockResolvedValue([
+      { id: 3, nombre: 'LEGISLATURA' },
+      { id: 4, nombre: 'CONTRALORIA' },
+    ]);
+    direccionModel.findAll.mockResolvedValue([
+      { id: 7, nombre: 'DIRECCION DE FINANZAS', dependenciaId: 3 },
+    ]);
+    departamentoModel.findAll.mockResolvedValue([
+      {
+        id: 9,
+        nombre: 'DEPARTAMENTO DE NOMINA',
+        dependenciaId: 3,
+        direccionId: 7,
+      },
+    ]);
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -102,6 +155,7 @@ describe('CargasServidoresService', () => {
       m.findAll.mockResolvedValue([]);
       m.findOne.mockResolvedValue(null);
     }
+    catalogoBasico();
     servidoresService.atributos.mockImplementation(
       (dto: object, extra: object) => ({ ...dto, ...extra }),
     );
@@ -136,8 +190,8 @@ describe('CargasServidoresService', () => {
     service = modulo.get(CargasServidoresService);
   });
 
-  describe('previsualizar', () => {
-    it('marca como alta un renglón correcto de un servidor nuevo y normaliza los datos', async () => {
+  describe('previsualizar: altas (la CURP no está en el padrón)', () => {
+    it('marca como alta un renglón correcto y normaliza los datos', async () => {
       const resultado = await service.previsualizar(csv(renglon()));
 
       expect(resultado).toMatchObject({
@@ -145,12 +199,16 @@ describe('CargasServidoresService', () => {
         total: 1,
         validas: 1,
         conErrores: 0,
+        conAvisos: 0,
+        altas: 1,
+        movimientos: 0,
         filas: [
           {
             renglon: 2,
-            curp: 'LOPA010101MMCPNA09',
+            curp: 'LOXA010101MMCPXN09',
             nombre: 'ANA LOPEZ',
             errores: [],
+            avisos: [],
             accion: 'alta',
           },
         ],
@@ -169,46 +227,115 @@ describe('CargasServidoresService', () => {
       expect(servidorModel.findAll).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            [Op.or]: [{ curp: 'LOPA010101MMCPNA09' }, { rfc: 'LOPA010101' }],
+            [Op.or]: [
+              { curp: { [Op.in]: ['LOXA010101MMCPXN09'] } },
+              { rfc: { [Op.in]: ['LOPA010101'] } },
+            ],
           },
         }),
       );
     });
 
-    it('un servidor que ya existe con la misma CURP y RFC no es error: es un movimiento', async () => {
-      servidorModel.findAll.mockResolvedValue([existente()]);
+    it('devuelve por renglón válido los datos clave con nombres del catálogo', async () => {
+      const { filas } = await service.previsualizar(
+        csv(renglon(), renglon({ curp: 'MALO' })),
+      );
 
-      const resultado = await service.previsualizar(csv(renglon()));
-
-      expect(resultado.conErrores).toBe(0);
-      expect(resultado.filas[0]).toMatchObject({
-        errores: [],
-        accion: 'movimiento',
+      expect(filas[0].datos).toEqual({
+        cargo: 'ANALISTA',
+        nivelCargo: '25-1',
+        dependencia: 'LEGISLATURA',
+        direccion: 'DIRECCION DE FINANZAS',
+        departamento: null,
+        tipoMovimiento: 'Ingreso',
+        fechaMovimiento: '2025-01-15',
       });
+      expect(filas[1].datos).toBeNull();
     });
 
-    it('reporta error si la CURP existe con otro RFC', async () => {
+    it('alta con dependencia que no se encuentra: error claro', async () => {
+      const columnas = [
+        'nombre',
+        'primer_apellido',
+        'curp',
+        'rfc',
+        'homoclave',
+        'fecha_inicio',
+        'cargo',
+        'nivel_cargo',
+        'dependencia',
+        'honorarios',
+        'tipo_movimiento',
+        'fecha_movimiento',
+      ];
+      const r = await service.previsualizar(
+        csvCon(columnas, { dependencia: 'Marcianos Unidos' }),
+      );
+
+      expect(r.filas[0].errores).toEqual([
+        'No se encontró la dependencia «Marcianos Unidos»',
+      ]);
+      expect(r.conErrores).toBe(1);
+      expect(servidoresService.validarAlta).not.toHaveBeenCalled();
+    });
+
+    it('alta con dirección y departamento desconocidos pasa con avisos y los deja vacíos', async () => {
+      const columnas = [
+        'nombre',
+        'primer_apellido',
+        'curp',
+        'rfc',
+        'homoclave',
+        'fecha_inicio',
+        'cargo',
+        'nivel_cargo',
+        'dependencia',
+        'direccion',
+        'departamento',
+        'honorarios',
+        'tipo_movimiento',
+        'fecha_movimiento',
+      ];
+      const r = await service.previsualizar(
+        csvCon(columnas, {
+          dependencia: 'legislatura',
+          direccion: 'Dir. Inexistente de Marte',
+          departamento: 'Oficina Rara',
+        }),
+      );
+
+      expect(r.filas[0].errores).toEqual([]);
+      expect(r.filas[0].avisos).toHaveLength(2);
+      expect(r.conAvisos).toBe(1);
+      expect(servidoresService.validarAlta).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipoDependenciaId: 3,
+          tipoDireccionId: null,
+          tipoDepartamentoId: null,
+        }),
+      );
+    });
+
+    it('reporta error si la CURP no cuadra con el nombre (solo en altas)', async () => {
+      const resultado = await service.previsualizar(
+        csv(renglon({ curp: 'LOXJ010101MMCPXN09' })),
+      );
+
+      expect(resultado.filas[0].errores).toEqual([
+        'La CURP empieza con LOXJ pero por el nombre debería ser LOXA',
+      ]);
+      expect(resultado.filas[0].accion).toBe('alta');
+    });
+
+    it('reporta error si el RFC y la homoclave son de otro servidor público', async () => {
       servidorModel.findAll.mockResolvedValue([
-        existente({ rfc: 'OTRA010101' }),
+        existente({ curp: 'LOXA020202MMCPXN09' }),
       ]);
 
       const { filas } = await service.previsualizar(csv(renglon()));
 
-      expect(filas[0].accion).toBeNull();
       expect(filas[0].errores).toEqual([
-        'La CURP ya existe con otro RFC (OTRA010101); no coincide con el RFC LOPA010101',
-      ]);
-    });
-
-    it('reporta error si el RFC existe con otra CURP', async () => {
-      servidorModel.findAll.mockResolvedValue([
-        existente({ curp: 'ZZZZ010101MMCPNA09' }),
-      ]);
-
-      const { filas } = await service.previsualizar(csv(renglon()));
-
-      expect(filas[0].errores).toEqual([
-        'El RFC ya existe con otra CURP (ZZZZ010101MMCPNA09); no coincide con la CURP LOPA010101MMCPNA09',
+        'La CURP no está en el padrón, pero el RFC y la homoclave ya pertenecen a otro servidor público (ANA LOPEZ, CURP LOXA020202MMCPXN09); revisa la CURP del archivo',
       ]);
     });
 
@@ -220,7 +347,7 @@ describe('CargasServidoresService', () => {
             fecha_inicio: '31/02/2025',
             honorarios: 'tal',
           }),
-          renglon({ nombre: '', rfc: '' }),
+          renglon({ curp: 'LOXA020202MMCPXN09', nombre: '', rfc: '' }),
         ),
       );
 
@@ -235,8 +362,8 @@ describe('CargasServidoresService', () => {
       );
       expect(a.errores.join(' ')).not.toMatch(/must|fechaInicio/);
       expect(b.errores).toEqual([
-        'Falta el dato "nombre"',
-        'Falta el dato "rfc"',
+        'Falta el dato «nombre»',
+        'Falta el dato «rfc»',
       ]);
       expect(resultado.conErrores).toBe(2);
       expect(servidoresService.validarAlta).not.toHaveBeenCalled();
@@ -254,53 +381,36 @@ describe('CargasServidoresService', () => {
       );
     });
 
-    it('la columna obligado es opcional', async () => {
-      const sinColumna = {
-        buffer: Buffer.from(
-          [
-            ENCABEZADO.replace(',obligado', ''),
-            renglon().replace(/,$/, ''),
-          ].join('\n'),
-        ),
-        originalname: 'servidores.csv',
-        mimetype: 'text/csv',
-        size: 1,
-      };
-      const resultado = await service.previsualizar(sinColumna);
-      expect(resultado.conErrores).toBe(0);
-    });
-
-    it('detecta repetidos dentro del archivo por CURP y por RFC+homoclave', async () => {
+    it('detecta el mismo RFC y homoclave en dos altas del archivo', async () => {
       const resultado = await service.previsualizar(
-        csv(
-          renglon(),
-          renglon({ rfc: 'OTRA010101', homoclave: 'ZZ9' }),
-          renglon({ curp: 'ZZZZ010101MMCPNA09' }),
-        ),
+        csv(renglon(), renglon({ curp: 'LOXA020202MMCPXN09' })),
       );
 
       expect(resultado.filas.map((f) => f.errores)).toEqual([
         [],
-        ['Repetido en el renglón 2'],
-        ['Repetido en el renglón 2'],
+        [
+          'El RFC y la homoclave ya aparecen en «servidores.csv» renglón 2 con otra CURP',
+        ],
       ]);
     });
 
     it('convierte los errores de BD (adscripción) en errores del renglón', async () => {
       servidoresService.validarAlta
         .mockRejectedValueOnce(
-          new BadRequestException('La dependencia no existe'),
+          new BadRequestException('La respuesta de honorarios no es válida'),
         )
         .mockResolvedValueOnce(undefined);
 
       const resultado = await service.previsualizar(
         csv(
           renglon(),
-          renglon({ curp: 'ZZZZ010101MMCPNA09', rfc: 'ZZZZ010101' }),
+          renglon({ curp: 'LOXA020202MMCPXN09', rfc: 'ZZZZ010101' }),
         ),
       );
 
-      expect(resultado.filas[0].errores).toEqual(['La dependencia no existe']);
+      expect(resultado.filas[0].errores).toEqual([
+        'La respuesta de honorarios no es válida',
+      ]);
       expect(resultado.filas[1].errores).toEqual([]);
     });
 
@@ -312,11 +422,254 @@ describe('CargasServidoresService', () => {
     });
   });
 
+  describe('previsualizar: movimientos (la CURP ya está en el padrón)', () => {
+    it('una CURP existente es un movimiento, aunque el nombre o la CURP no cuadren con el nombre', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const resultado = await service.previsualizar(
+        csv(renglon({ nombre: 'otra persona', primer_apellido: 'distinta' })),
+      );
+
+      expect(resultado).toMatchObject({
+        conErrores: 0,
+        movimientos: 1,
+        altas: 0,
+      });
+      expect(resultado.filas[0]).toMatchObject({
+        errores: [],
+        accion: 'movimiento',
+        nombre: 'ANA LOPEZ',
+      });
+      expect(servidoresService.validarAlta).not.toHaveBeenCalled();
+      expect(servidoresService.validarTipoMovimiento).toHaveBeenCalledWith(1);
+    });
+
+    it('con RFC distinto al nuestro solo avisa y conserva el registrado', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const { filas, conAvisos } = await service.previsualizar(
+        csv(renglon({ rfc: 'OTRA010101', homoclave: 'ZZ9' })),
+      );
+
+      expect(filas[0].errores).toEqual([]);
+      expect(filas[0].avisos).toEqual([
+        'El RFC del archivo (OTRA010101) es distinto al registrado (LOPA010101); se conserva el registrado',
+        'La homoclave del archivo (ZZ9) es distinta a la registrada (AB1); se conserva la registrada',
+      ]);
+      expect(conAvisos).toBe(1);
+    });
+
+    it('un departamento desconocido pasa con aviso y conserva la adscripción actual', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const { filas, validas } = await service.previsualizar(
+        csvCon(COLUMNAS_MOVIMIENTO, {
+          dependencia: 'Legislatura',
+          direccion: 'Dirección de Finanzas',
+          departamento: 'Oficina que no existe',
+        }),
+      );
+
+      expect(validas).toBe(1);
+      expect(filas[0].errores).toEqual([]);
+      expect(filas[0].avisos).toEqual([
+        'No se encontró el departamento «Oficina que no existe» en el catálogo; se conserva la adscripción actual',
+      ]);
+      expect(filas[0].datos).toMatchObject({
+        dependencia: 'LEGISLATURA',
+        direccion: 'DIRECCION DE FINANZAS',
+        departamento: 'DEPARTAMENTO DE NOMINA',
+        cargo: 'JEFA',
+        nivelCargo: '20-1',
+      });
+    });
+
+    it('un departamento aproximado pasa con aviso y se resuelve solo', async () => {
+      servidorModel.findAll.mockResolvedValue([
+        existente({ tipoDepartamentoId: null }),
+      ]);
+
+      const { filas } = await service.previsualizar(
+        csvCon(COLUMNAS_MOVIMIENTO, {
+          dependencia: 'Legislatura',
+          direccion: 'Dirección de Finanzas',
+          departamento: 'Depto de Nominas',
+        }),
+      );
+
+      expect(filas[0].errores).toEqual([]);
+      expect(filas[0].avisos).toEqual([
+        'Departamento aproximado: «Depto de Nominas» → «DEPARTAMENTO DE NOMINA»',
+      ]);
+      expect(filas[0].datos?.departamento).toBe('DEPARTAMENTO DE NOMINA');
+    });
+
+    it('una dependencia desconocida conserva la adscripción actual con aviso', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const { filas } = await service.previsualizar(
+        csvCon(COLUMNAS_MOVIMIENTO, { dependencia: 'Marcianos Unidos' }),
+      );
+
+      expect(filas[0].errores).toEqual([]);
+      expect(filas[0].avisos).toEqual([
+        'No se encontró la dependencia «Marcianos Unidos» en el catálogo; se conserva la adscripción actual',
+      ]);
+      expect(filas[0].datos).toMatchObject({
+        dependencia: 'LEGISLATURA',
+        direccion: 'DIRECCION DE FINANZAS',
+      });
+    });
+
+    it('cargo, nivel e ISSEMYM inválidos solo avisan; vacíos se conservan', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const { filas } = await service.previsualizar(
+        csvCon(
+          [
+            'curp',
+            'tipo_movimiento',
+            'fecha_movimiento',
+            'nivel_cargo',
+            'cve_issemym',
+          ],
+          { nivel_cargo: 'XX', cve_issemym: 'ABC' },
+        ),
+      );
+
+      expect(filas[0].errores).toEqual([]);
+      expect(filas[0].avisos).toEqual([
+        'El nivel del cargo «XX» no tiene el formato 00-0; se conserva el actual',
+        'La clave ISSEMYM «ABC» no es válida (hasta 7 dígitos); se conserva la actual',
+      ]);
+      expect(filas[0].datos).toMatchObject({
+        cargo: 'JEFA',
+        nivelCargo: '20-1',
+      });
+    });
+
+    it('un archivo solo con CURP, tipo y fecha basta para movimientos', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const r = await service.previsualizar(
+        csvCon(['curp', 'tipo_movimiento', 'fecha_movimiento'], {}),
+      );
+
+      expect(r.listo).toBe(true);
+      expect(r.movimientos).toBe(1);
+    });
+  });
+
+  describe('previsualizar: errores que bloquean el renglón', () => {
+    it('movimiento repetido en el archivo (misma CURP, tipo y fecha)', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+
+      const resultado = await service.previsualizar(
+        csv(renglon(), renglon({ rfc: 'OTRA010101' })),
+      );
+
+      expect(resultado.filas.map((f) => f.errores)).toEqual([
+        [],
+        ['Movimiento repetido: ya está en «servidores.csv» renglón 2'],
+      ]);
+      expect(resultado.conErrores).toBe(1);
+    });
+
+    it('falta la CURP, el tipo o la fecha del movimiento', async () => {
+      const resultado = await service.previsualizar(
+        csv(
+          renglon({ curp: '' }),
+          renglon({ curp: 'LOXA020202MMCPXN09', tipo_movimiento: '' }),
+          renglon({ curp: 'LOXA030303MMCPXN09', fecha_movimiento: '' }),
+          renglon({
+            curp: 'LOXA040404MMCPXN09',
+            tipo_movimiento: '5',
+          }),
+          renglon({
+            curp: 'LOXA050505MMCPXN09',
+            fecha_movimiento: '31/02/2025',
+          }),
+        ),
+      );
+
+      expect(resultado.filas.map((f) => f.errores)).toEqual([
+        ['Falta el dato «curp»'],
+        ['Falta el dato «tipo_movimiento»'],
+        ['Falta el dato «fecha_movimiento»'],
+        ['El tipo de movimiento «Intereses» no se puede cargar por archivo'],
+        ['La fecha del movimiento no es válida (usa dd/mm/aaaa)'],
+      ]);
+      expect(servidoresService.validarAlta).not.toHaveBeenCalled();
+    });
+
+    it('acepta el tipo de movimiento por nombre, sin importar acentos ni mayúsculas', async () => {
+      const nombres: [string, number][] = [
+        ['INICIAL (INGRESO)', 1],
+        ['ingreso', 1],
+        ['Reingreso', 2],
+        ['MODIFICACIÓN', 3],
+        ['Modificacion', 3],
+        ['CONCLUSIÓN', 4],
+        ['baja', 4],
+      ];
+      const r = await service.previsualizar(
+        csv(
+          ...nombres.map(([t], i) =>
+            renglon({
+              curp: `LOXA0${i}0101MMCPXN09`,
+              rfc: `ZZZZ01010${i}`,
+              tipo_movimiento: t.includes(',') ? `"${t}"` : t,
+            }),
+          ),
+        ),
+      );
+      expect(r.filas.flatMap((f) => f.errores)).toEqual([]);
+      const llamadas = servidoresService.validarAlta.mock.calls as unknown as [
+        { tipoMovimientoId: number },
+      ][];
+      const ids = llamadas.map(([dto]) => dto.tipoMovimientoId);
+      expect(ids).toEqual(nombres.map(([, id]) => id));
+    });
+
+    it('un nombre de tipo de movimiento desconocido da un error claro', async () => {
+      const { filas } = await service.previsualizar(
+        csv(renglon({ tipo_movimiento: 'Vacaciones' })),
+      );
+      expect(filas[0].errores[0]).toContain('«Vacaciones» no es válido');
+    });
+
+    it('recorta los espacios del nivel del cargo en los datos del movimiento', async () => {
+      servidorModel.findAll.mockResolvedValue([
+        existente({ nivelCargo: ' 14-3 ' }),
+      ]);
+      const { filas } = await service.previsualizar(
+        csv(renglon({ nivel_cargo: '' })),
+      );
+      expect(filas[0].datos?.nivelCargo).toBe('14-3');
+    });
+
+    it('un tipo de movimiento que no existe en la base es error también en movimientos', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+      servidoresService.validarTipoMovimiento.mockRejectedValue(
+        new BadRequestException('El tipo de movimiento no es válido'),
+      );
+
+      const { filas } = await service.previsualizar(
+        csv(renglon({ tipo_movimiento: '9' })),
+      );
+
+      expect(filas[0].errores).toEqual(['El tipo de movimiento no es válido']);
+    });
+  });
+
   describe('confirmar', () => {
     const dosValidas = () =>
       csv(
         renglon(),
-        renglon({ curp: 'ZZZZ010101MMCPNA09', rfc: 'ZZZZ010101' }),
+        renglon({
+          curp: 'LOXA020202MMCPXN09',
+          rfc: 'ZZZZ010101',
+        }),
         renglon({ curp: 'MALO' }),
       );
 
@@ -359,6 +712,33 @@ describe('CargasServidoresService', () => {
       expect(copiarArbolDeclaracion).not.toHaveBeenCalled();
     });
 
+    it('con renglones seleccionados solo procesa esos', async () => {
+      servidorModel.create.mockResolvedValue({ id: 10 });
+      declaracionModel.create.mockResolvedValue({ id: 1 });
+
+      const resultado = await service.confirmar(dosValidas(), 1, {
+        renglones: [3],
+      });
+
+      expect(resultado).toMatchObject({
+        insertados: 1,
+        nuevos: 1,
+        omitidos: 2,
+      });
+      expect(servidorModel.create).toHaveBeenCalledTimes(1);
+      expect(servidorModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ curp: 'LOXA020202MMCPXN09' }),
+        { transaction },
+      );
+    });
+
+    it('si ningún renglón seleccionado es válido, rechaza', async () => {
+      await expect(
+        service.confirmar(dosValidas(), 1, { renglones: [4, 99] }),
+      ).rejects.toThrow('Ninguno de los renglones seleccionados');
+      expect(servidorModel.create).not.toHaveBeenCalled();
+    });
+
     it('obligado=1 marca no obligado con motivo 3; cualquier otro valor, obligado', async () => {
       servidorModel.create.mockResolvedValue({ id: 10 });
       declaracionModel.create.mockResolvedValue({ id: 1 });
@@ -367,7 +747,7 @@ describe('CargasServidoresService', () => {
         csv(
           renglon({ obligado: '1' }),
           renglon({
-            curp: 'ZZZZ010101MMCPNA09',
+            curp: 'LOXA020202MMCPXN09',
             rfc: 'ZZZZ010101',
             obligado: '0',
           }),
@@ -416,7 +796,8 @@ describe('CargasServidoresService', () => {
           cveIssemym: '1234567',
           tipoDependenciaId: 3,
           tipoDireccionId: 7,
-          tipoDepartamentoId: null,
+          // La columna departamento_id viene vacía: conserva el actual.
+          tipoDepartamentoId: 9,
         },
         { transaction },
       );
@@ -449,6 +830,39 @@ describe('CargasServidoresService', () => {
         expect.any(Map),
       );
       expect(transaction.commit).toHaveBeenCalled();
+    });
+
+    it('un movimiento con departamento desconocido conserva la adscripción y el cargo actuales', async () => {
+      const servidor = existente();
+      servidorModel.findAll.mockResolvedValue([servidor]);
+      declaracionModel.findOne.mockResolvedValue(null);
+      declaracionModel.create.mockResolvedValue({ id: 99 });
+
+      const resultado = await service.confirmar(
+        csvCon(COLUMNAS_MOVIMIENTO, {
+          dependencia: 'Legislatura',
+          direccion: 'Dirección de Finanzas',
+          departamento: 'Oficina que no existe',
+        }),
+        1,
+      );
+
+      expect(resultado).toMatchObject({
+        actualizados: 1,
+        conAvisos: 1,
+        fallidos: [],
+      });
+      expect(servidor.update).toHaveBeenCalledWith(
+        {
+          tipoDependenciaId: 3,
+          tipoDireccionId: 7,
+          tipoDepartamentoId: 9,
+        },
+        { transaction },
+      );
+      expect(declaracionModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ cargo: 'JEFA', nivelCargo: '20-1' }),
+      );
     });
 
     it('si el servidor existe y no tiene declaración previa, no copia nada', async () => {
@@ -487,7 +901,7 @@ describe('CargasServidoresService', () => {
       const resultado = await service.confirmar(
         csv(
           renglon(),
-          renglon({ curp: 'ZZZZ010101MMCPNA09', rfc: 'ZZZZ010101' }),
+          renglon({ curp: 'LOXA020202MMCPXN09', rfc: 'ZZZZ010101' }),
         ),
         1,
       );
@@ -539,11 +953,11 @@ describe('CargasServidoresService', () => {
       expect(nueva.destroy).toHaveBeenCalledWith({ force: true });
     });
 
-    it('si al confirmar aparece un conflicto de CURP/RFC, solo falla ese renglón', async () => {
-      // Previsualización: sin coincidencias; al confirmar: la CURP ya existe con otro RFC.
+    it('si al confirmar el RFC de un alta ya es de otra persona, solo falla ese renglón', async () => {
+      // Previsualización: sin coincidencias; al confirmar aparece otro servidor con ese RFC.
       servidorModel.findAll
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([existente({ rfc: 'OTRA010101' })]);
+        .mockResolvedValueOnce([existente({ curp: 'LOXA020202MMCPXN09' })]);
 
       const resultado = await service.confirmar(csv(renglon()), 1);
 
@@ -551,10 +965,191 @@ describe('CargasServidoresService', () => {
       expect(resultado.fallidos[0]).toEqual({
         renglon: 2,
         mensaje:
-          'La CURP ya existe con otro RFC (OTRA010101); no coincide con el RFC LOPA010101',
+          'La CURP no está en el padrón, pero el RFC y la homoclave ya pertenecen a otro servidor público (ANA LOPEZ, CURP LOXA020202MMCPXN09); revisa la CURP del archivo',
       });
       expect(transaction.rollback).toHaveBeenCalled();
       expect(declaracionModel.create).not.toHaveBeenCalled();
+    });
+
+    it('si al confirmar la CURP de un alta ya existe, se registra como movimiento', async () => {
+      servidorModel.findAll
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([existente()]);
+      declaracionModel.findOne.mockResolvedValue(null);
+      declaracionModel.create.mockResolvedValue({ id: 1 });
+
+      const resultado = await service.confirmar(csv(renglon()), 1);
+
+      expect(resultado).toMatchObject({
+        actualizados: 1,
+        nuevos: 0,
+        fallidos: [],
+      });
+      expect(servidorModel.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('varios archivos', () => {
+    const archivoNombrado = (nombre: string, ...renglones: string[]) => ({
+      ...csv(...renglones),
+      originalname: nombre,
+    });
+
+    it('la misma CURP con distinta fecha o tipo pasa en ambos archivos, con aviso', async () => {
+      const r = await service.previsualizarVarios([
+        { archivo: archivoNombrado('q16.csv', renglon()) },
+        {
+          archivo: archivoNombrado(
+            'q18.csv',
+            renglon({ tipo_movimiento: '4', fecha_movimiento: '15/09/2026' }),
+          ),
+        },
+      ]);
+
+      const [a, b] = r.archivos;
+      expect(a.filas[0].errores).toEqual([]);
+      expect(b.filas[0].errores).toEqual([]);
+      expect(a.filas[0].accion).toBe('alta');
+      expect(b.filas[0].accion).toBe('movimiento');
+      expect(b.filas[0].avisos).toContain(
+        'Se registra después del alta de «q16.csv» renglón 2',
+      );
+      expect(a.filas[0].avisos[0]).toBe(
+        'Esta persona también tiene un movimiento en «q18.csv» renglón 2 (Conclusión, 15/09/2026); se registran en orden de fecha',
+      );
+      expect(r).toMatchObject({
+        validas: 2,
+        conErrores: 0,
+        altas: 1,
+        movimientos: 1,
+      });
+    });
+
+    it('el movimiento repetido entre archivos (CURP, tipo y fecha) no pasa', async () => {
+      const r = await service.previsualizarVarios([
+        { archivo: archivoNombrado('a.csv', renglon()) },
+        { archivo: archivoNombrado('b.csv', renglon()) },
+      ]);
+      expect(r.archivos[1].filas[0].errores).toEqual([
+        'Movimiento repetido: ya está en «a.csv» renglón 2',
+      ]);
+      expect(r.archivos[0].filas[0].errores).toEqual([]);
+    });
+
+    it('el alta es la fila más antigua aunque venga en el archivo posterior', async () => {
+      const r = await service.previsualizarVarios([
+        {
+          archivo: archivoNombrado(
+            'tarde.csv',
+            renglon({ tipo_movimiento: '3', fecha_movimiento: '01/03/2025' }),
+          ),
+        },
+        { archivo: archivoNombrado('temprano.csv', renglon()) },
+      ]);
+      expect(r.archivos[1].filas[0].accion).toBe('alta');
+      expect(r.archivos[0].filas[0].accion).toBe('movimiento');
+    });
+
+    it('si la primera alta no pasa, las siguientes de esa CURP tampoco', async () => {
+      const r = await service.previsualizarVarios([
+        { archivo: archivoNombrado('a.csv', renglon({ nombre: '' })) },
+        {
+          archivo: archivoNombrado(
+            'b.csv',
+            renglon({ tipo_movimiento: '4', fecha_movimiento: '15/09/2026' }),
+          ),
+        },
+      ]);
+      expect(r.archivos[0].filas[0].errores).toContain(
+        'Falta el dato «nombre»',
+      );
+      expect(r.archivos[1].filas[0].errores).toEqual([
+        'La alta de esta persona («a.csv» renglón 2) no pasa; corrígela para registrar este movimiento',
+      ]);
+    });
+
+    it('un archivo ilegible se reporta sin detener a los demás', async () => {
+      const r = await service.previsualizarVarios([
+        { archivo: { ...archivoCsv(''), originalname: 'vacio.csv' } },
+        { archivo: archivoNombrado('b.csv', renglon()) },
+      ]);
+      expect(r.archivos[0].error).toEqual(expect.any(String));
+      expect(r.archivos[0].listo).toBe(false);
+      expect(r.archivos[1].listo).toBe(true);
+    });
+
+    it('al confirmar registra en orden cronológico entre archivos: alta y luego movimiento', async () => {
+      servidorModel.findAll
+        .mockResolvedValueOnce([]) // análisis
+        .mockResolvedValueOnce([]) // alta
+        .mockResolvedValueOnce([existente()]); // movimiento
+      servidorModel.create.mockResolvedValue({ id: 10 });
+      declaracionModel.findOne.mockResolvedValue(null);
+      declaracionModel.create.mockResolvedValue({ id: 1 });
+
+      const r = await service.confirmarVarios(
+        [
+          {
+            // Archivo 0: el movimiento más reciente.
+            archivo: archivoNombrado(
+              'q18.csv',
+              renglon({ tipo_movimiento: '4', fecha_movimiento: '15/09/2026' }),
+            ),
+          },
+          {
+            archivo: archivoNombrado(
+              'q16.csv',
+              renglon({ fecha_movimiento: '16/08/2026' }),
+            ),
+          },
+        ],
+        [
+          { archivo: 0, renglones: [2] },
+          { archivo: 1, renglones: [2] },
+        ],
+        1,
+      );
+
+      expect(r).toMatchObject({
+        insertados: 2,
+        nuevos: 1,
+        actualizados: 1,
+        fallidos: [],
+      });
+      expect(
+        declaracionModel.create.mock.calls.map(
+          (c: [{ fechaDeclaracion: string }]) => c[0].fechaDeclaracion,
+        ),
+      ).toEqual(['2026-08-16', '2026-09-15']);
+      expect(servidorModel.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('solo registra los renglones elegidos de cada archivo', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+      declaracionModel.findOne.mockResolvedValue(null);
+      declaracionModel.create.mockResolvedValue({ id: 1 });
+      const r = await service.confirmarVarios(
+        [
+          { archivo: archivoNombrado('a.csv', renglon()) },
+          {
+            archivo: archivoNombrado(
+              'b.csv',
+              renglon({ tipo_movimiento: '3', fecha_movimiento: '01/03/2025' }),
+            ),
+          },
+        ],
+        [{ archivo: 1, renglones: [2] }],
+        1,
+      );
+      expect(r.insertados).toBe(1);
+      expect(declaracionModel.create).toHaveBeenCalledTimes(1);
+      expect(
+        (
+          declaracionModel.create.mock.calls[0] as [
+            { fechaDeclaracion: string },
+          ]
+        )[0].fechaDeclaracion,
+      ).toBe('2025-03-01');
     });
   });
 
@@ -587,7 +1182,7 @@ describe('CargasServidoresService', () => {
         45763,
         'LOPA010101',
         ' AB1',
-        'LOPA010101MMCPNA09',
+        'LOXA010101MMCPXN09',
         'ANA',
         'LOPEZ',
         '',
@@ -655,7 +1250,8 @@ describe('CargasServidoresService', () => {
         total: 1,
         validas: 1,
         conErrores: 0,
-        resumenEquivalencias: { automaticas: 3, porConfirmar: 0 },
+        conAvisos: 0,
+        altas: 1,
       });
       const dto = servidoresService.validarAlta.mock.calls[0] as unknown[];
       expect(dto[0]).toMatchObject({
@@ -672,12 +1268,12 @@ describe('CargasServidoresService', () => {
       });
     });
 
-    it('acepta claves ISSEMYM de 1 a 7 dígitos tal cual y rechaza otras', async () => {
+    it('acepta claves ISSEMYM de 1 a 7 dígitos tal cual y rechaza otras en altas', async () => {
       catalogos();
       const r = await service.previsualizar(
         excel([
           DATOS({ 17: 12345 }),
-          DATOS({ 17: 'AB12', 2: 'XXXX010101', 4: 'XXXX010101MMCPNA09' }),
+          DATOS({ 17: 'AB12', 2: 'XXXX010101', 4: 'LOXA020202MMCPXN09' }),
         ]),
       );
       expect(r.filas[0].errores).toEqual([]);
@@ -691,98 +1287,60 @@ describe('CargasServidoresService', () => {
       ]);
     });
 
-    it('las equivalencias por confirmar dejan el renglón con error y listan opciones', async () => {
+    it('una dirección parecida se toma sola con aviso y no bloquea el renglón', async () => {
       catalogos();
       const r = await service.previsualizar(
         excel([DATOS({ 13: 'DIR RECURSOS MATERIAL' })]),
       );
-      expect(r.validas).toBe(0);
-      expect(r.filas[0].errores).toEqual([
-        expect.stringContaining(
-          'DIRECCIÓN "DIR RECURSOS MATERIAL" no coincide',
-        ),
-      ]);
-      expect(r.resumenEquivalencias.porConfirmar).toBe(1);
-      const eq = r.equivalencias.find((e) => e.nivel === 'direccion')!;
-      expect(eq).toMatchObject({
-        estado: 'sugerida',
-        catalogoId: 11,
-        clave: '20001',
-      });
-    });
-
-    it('con la equivalencia confirmada el renglón es válido y al confirmar se guarda', async () => {
-      catalogos();
-      servidorModel.create.mockResolvedValue({ id: 10 });
-      declaracionModel.create.mockResolvedValue({ id: 1 });
-      const opciones = {
-        equivalencias: [
-          {
-            nivel: 'direccion' as const,
-            clave: '20001',
-            nombre: 'DIR RECURSOS MATERIAL',
-            contexto: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
-            catalogoId: 11,
-          },
-        ],
-      };
-      const archivo = excel([DATOS({ 13: 'DIR RECURSOS MATERIAL' })]);
-      const r = await service.previsualizar(archivo, opciones);
       expect(r.validas).toBe(1);
-      expect(r.resumenEquivalencias.confirmadas).toBe(1);
-
-      const res = await service.confirmar(archivo, 1, opciones);
-      expect(res.equivalenciasGuardadas).toBe(1);
-      expect(equivalenciaModel.create).toHaveBeenCalledWith({
-        nivel: 'direccion',
-        claveArchivo: '20001',
-        nombreArchivo: 'DIR RECURSOS MATERIAL',
-        contexto: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
-        catalogoId: 11,
-      });
+      expect(r.filas[0].errores).toEqual([]);
+      expect(r.filas[0].avisos).toEqual([
+        'Dirección aproximada: «DIR RECURSOS MATERIAL» → «DIRECCION DE RECURSOS MATERIALES»',
+      ]);
+      expect(r.conAvisos).toBe(1);
+      expect(r.filas[0].datos?.direccion).toBe(
+        'DIRECCION DE RECURSOS MATERIALES',
+      );
     });
 
-    it('las equivalencias guardadas se aplican solas', async () => {
+    it('las equivalencias guardadas antes se siguen aplicando sin aviso', async () => {
       catalogos();
       equivalenciaModel.findAll.mockResolvedValue([
         {
           nivel: 'direccion',
           claveArchivo: '20001',
-          nombreArchivo: 'DIR RECURSOS MATERIAL',
+          nombreArchivo: 'DIRECCION RARISIMA',
           contexto: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
           catalogoId: 11,
         },
       ]);
       const r = await service.previsualizar(
-        excel([DATOS({ 13: 'DIR RECURSOS MATERIAL' })]),
+        excel([DATOS({ 13: 'DIRECCION RARISIMA' })]),
       );
       expect(r.validas).toBe(1);
-      expect(r.resumenEquivalencias).toEqual({
-        automaticas: 3,
-        confirmadas: 0,
-        porConfirmar: 0,
-      });
+      expect(r.filas[0].avisos).toEqual([]);
     });
 
     it('si falta una columna obligatoria avisa y permite elegir la columna a mano', async () => {
       catalogos();
       const titulos = TITULOS.map((t) =>
-        t === 'PRIMER APELLIDO' ? 'APELIDO 1' : t,
+        t === 'TIPO MOV' ? 'TIPO DE MOVIMIENTOS' : t,
       );
       const archivo = excel([DATOS()], titulos);
       const r = await service.previsualizar(archivo);
       expect(r.listo).toBe(false);
-      expect(r.faltantes).toEqual(['primer_apellido']);
+      expect(r.faltantes).toEqual(['tipo_movimiento']);
       expect(r.filas).toEqual([]);
-      const campo = r.campos.find((c) => c.clave === 'primer_apellido')!;
+      expect(r.total).toBe(0);
+      const campo = r.campos.find((c) => c.clave === 'tipo_movimiento')!;
       expect(campo.indice).toBeNull();
-      expect(campo.sugerencia).toBe(6);
+      expect(campo.sugerencia).toBe(18);
       await expect(service.confirmar(archivo, 1)).rejects.toThrow(
-        'Primer apellido',
+        'Tipo de movimiento',
       );
 
       const manual = await service.previsualizar(archivo, {
-        mapeo: { primer_apellido: 6 },
+        mapeo: { tipo_movimiento: 18 },
       });
       expect(manual.listo).toBe(true);
       expect(manual.validas).toBe(1);
@@ -800,7 +1358,7 @@ describe('CargasServidoresService', () => {
         excel([DATOS({ 5: '', 4: 'MALA' })]),
       );
       expect(r.filas[0].errores).toEqual(
-        expect.arrayContaining(['Falta el dato "NOMBRE"']),
+        expect.arrayContaining(['Falta el dato «NOMBRE»']),
       );
     });
   });

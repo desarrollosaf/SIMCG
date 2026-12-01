@@ -35,24 +35,13 @@ describe('CargasService', () => {
     req.flush({ total: 0, validas: 0, conErrores: 0, filas: [] });
   });
 
-  it('envía el mapeo de columnas y las equivalencias como JSON junto con el archivo', () => {
-    const opciones = {
-      mapeo: { nombre: 5, segundo_apellido: null },
-      equivalencias: [
-        {
-          nivel: 'direccion' as const,
-          clave: '20001',
-          nombre: 'DIR DE FINANZAS',
-          contexto: 'LEGISLATURA',
-          catalogoId: 70,
-        },
-      ],
-    };
+  it('envía el mapeo de columnas como JSON junto con el archivo', () => {
+    const opciones = { mapeo: { nombre: 5, segundo_apellido: null } };
     servicio.previsualizarServidores(archivo, opciones).subscribe();
     const prev = http.expectOne('/api/cargas/servidores/previsualizar');
     const cuerpo = prev.request.body as FormData;
     expect(JSON.parse(cuerpo.get('mapeo') as string)).toEqual(opciones.mapeo);
-    expect(JSON.parse(cuerpo.get('equivalencias') as string)).toEqual(opciones.equivalencias);
+    expect(cuerpo.has('equivalencias')).toBe(false);
     prev.flush({});
 
     servicio.confirmarServidores(archivo, opciones).subscribe();
@@ -61,11 +50,38 @@ describe('CargasService', () => {
     conf.flush({});
   });
 
+  it('envía los renglones seleccionados como JSON al confirmar', () => {
+    servicio.confirmarServidores(archivo, { renglones: [2, 5] }).subscribe();
+    const req = http.expectOne('/api/cargas/servidores/confirmar');
+    expect((req.request.body as FormData).get('renglones')).toBe('[2,5]');
+    req.flush({ insertados: 2, omitidos: 0 });
+  });
+
   it('confirma servidores con el archivo', () => {
     servicio.confirmarServidores(archivo).subscribe();
     const req = http.expectOne('/api/cargas/servidores/confirmar');
     expect((req.request.body as FormData).get('archivo')).toBeInstanceOf(File);
     req.flush({ insertados: 1, omitidos: 0 });
+  });
+
+  it('previsualiza varios archivos con sus mapeos por posición', () => {
+    const otro = new File(['b'], 'otro.csv');
+    servicio.previsualizarVarios([archivo, otro], { 1: { curp: 3 } }).subscribe();
+    const req = http.expectOne('/api/cargas/servidores/previsualizar-varios');
+    const cuerpo = req.request.body as FormData;
+    expect(cuerpo.getAll('archivos')).toEqual([archivo, otro]);
+    expect(JSON.parse(cuerpo.get('mapeos') as string)).toEqual({ 1: { curp: 3 } });
+    req.flush({ archivos: [] });
+  });
+
+  it('confirma varios archivos con la selección por archivo', () => {
+    const seleccion = [{ archivo: 1, renglones: [2, 3] }];
+    servicio.confirmarVarios([archivo, archivo], {}, seleccion).subscribe();
+    const req = http.expectOne('/api/cargas/servidores/confirmar-varios');
+    const cuerpo = req.request.body as FormData;
+    expect(cuerpo.has('mapeos')).toBe(false);
+    expect(JSON.parse(cuerpo.get('seleccion') as string)).toEqual(seleccion);
+    req.flush({ insertados: 2 });
   });
 
   it('pide el layout de no obligados como blob', () => {

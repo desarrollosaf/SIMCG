@@ -17,49 +17,6 @@ export interface Catalogos {
   departamentos: ItemCatalogo[];
 }
 
-export type EstadoEquivalencia =
-  | 'exacta' // coincide con el catálogo (tras expandir abreviaturas)
-  | 'guardada' // la confirmó antes un usuario
-  | 'confirmada' // la confirmó el usuario en esta carga
-  | 'sugerida' // hay una opción parecida; falta confirmarla
-  | 'ambigua' // varias opciones iguales; falta elegir
-  | 'sin_coincidencia'; // nada parecido; falta elegir
-
-export const ESTADOS_PENDIENTES: EstadoEquivalencia[] = [
-  'sugerida',
-  'ambigua',
-  'sin_coincidencia',
-];
-
-export interface OpcionCatalogo {
-  id: number;
-  nombre: string;
-}
-
-export interface EquivalenciaItem {
-  nivel: NivelAdscripcion;
-  clave: string;
-  nombre: string;
-  // Texto (normalizado) de lo que contiene: la dependencia de una dirección, etc.
-  contexto: string;
-  // Cómo se llama el "padre" en el archivo, para mostrarlo al usuario.
-  padre: string;
-  renglones: number;
-  estado: EstadoEquivalencia;
-  // Id elegido o sugerido; 0 = sin dirección / sin departamento.
-  catalogoId: number | null;
-  opciones: OpcionCatalogo[];
-}
-
-// Equivalencia ya decidida (guardada o confirmada ahora).
-export interface EquivalenciaConfirmada {
-  nivel: NivelAdscripcion;
-  clave: string;
-  nombre: string;
-  contexto: string;
-  catalogoId: number;
-}
-
 const SIN_ACENTOS = /[̀-ͯ]/g;
 
 // Mayúsculas, sin acentos ni puntos y con espacios simples:
@@ -155,8 +112,8 @@ export function puntaje(a: string, b: string): number {
   return mejor;
 }
 
-const UMBRAL_SUGERENCIA = 0.6;
-const MAX_OPCIONES = 40;
+// Puntaje mínimo para aceptar sola una coincidencia aproximada.
+export const UMBRAL_APROXIMADO = 0.7;
 
 const recortar = (texto: string, max: number) => texto.slice(0, max);
 
@@ -204,336 +161,322 @@ export interface EntradaFila {
   departamento: string;
 }
 
-export interface Titulos {
-  dependencia: string;
-  direccion: string;
-  departamento: string;
+// Adscripción que ya tiene un servidor público (movimientos).
+export interface AdscripcionActual {
+  dependenciaId: number | null;
+  direccionId: number | null;
+  departamentoId: number | null;
 }
 
 export interface SalidaFila {
-  // Ids para el DTO ('' = sin dato).
-  dependenciaId: string;
-  direccionId: string;
-  departamentoId: string;
-  errores: string[];
-  // Equivalencias que usó el renglón (para guardar las confirmadas que sí se usaron).
-  llaves: string[];
+  // Ids finales a guardar (null = sin dato).
+  dependenciaId: number | null;
+  direccionId: number | null;
+  departamentoId: number | null;
+  // Cómo quedó la dependencia: el alta exige que se haya encontrado.
+  dependencia: 'sin_dato' | 'resuelta' | 'no_encontrada';
+  // Lo que venía en el archivo para la dependencia (para explicar el error).
+  textoDependencia: string;
+  avisos: string[];
 }
 
-interface Resolucion {
-  id: number | null; // 0 = ninguno
-  pendiente: boolean;
+interface Hallazgo {
+  estado: 'sin_dato' | 'encontrado' | 'no_encontrado';
+  // null con estado 'encontrado' = el catálogo dice "sin dirección / departamento".
+  id: number | null;
+  aproximado: boolean;
+  texto: string;
 }
 
-interface Registro {
-  item: EquivalenciaItem;
-  resolucion: Resolucion;
-  confirmada: boolean;
+interface ParametrosBusqueda {
+  nivel: NivelAdscripcion;
+  idTexto: string;
+  clave: string;
+  nombre: string;
+  contexto: string;
+  candidatos: ItemCatalogo[];
+  amplios?: ItemCatalogo[];
+  igualA?: string;
 }
 
+const NOMBRE_NIVEL: Record<NivelAdscripcion, string> = {
+  dependencia: 'dependencia',
+  direccion: 'dirección',
+  departamento: 'departamento',
+};
+const ARTICULO_NIVEL: Record<NivelAdscripcion, string> = {
+  dependencia: 'la',
+  direccion: 'la',
+  departamento: 'el',
+};
+
+const sinNulos = (n: number | null | undefined) => n ?? null;
+
+/**
+ * Resuelve la adscripción de un renglón contra el catálogo sin pedir
+ * confirmaciones: toma la coincidencia exacta o la más parecida (si supera el
+ * umbral y no hay empate) y deja un aviso cuando fue aproximada o no se encontró.
+ */
 export class ResolutorAdscripcion {
-  private readonly registros = new Map<string, Registro>();
-
   constructor(
     private readonly catalogos: Catalogos,
-    // llave -> id del catálogo (0 = ninguno), de la tabla de equivalencias.
-    private readonly guardadas: Map<string, number>,
-    // llave -> id elegido por el usuario en esta carga.
-    private readonly confirmadas: Map<string, number>,
+    // llave -> id del catálogo (0 = ninguno), de la tabla de equivalencias ya guardadas.
+    private readonly guardadas: Map<string, number> = new Map(),
   ) {}
 
-  resolverFila(entrada: EntradaFila, titulos: Titulos): SalidaFila {
-    const errores: string[] = [];
-    const llaves: string[] = [];
+  resolverFila(e: EntradaFila, actual: AdscripcionActual | null): SalidaFila {
+    const avisos: string[] = [];
 
-    // --- Dependencia
-    let dependenciaId: number | null = null;
-    let contextoDependencia = '';
-    let nombreDependencia = '';
-    if (entrada.idDependencia !== '') {
-      dependenciaId = Number(entrada.idDependencia);
-      if (!Number.isInteger(dependenciaId)) dependenciaId = null;
-      contextoDependencia = `#${entrada.idDependencia}`;
-      nombreDependencia = contextoDependencia;
-    } else if (entrada.dependencia !== '') {
-      const r = this.resolver({
-        nivel: 'dependencia',
-        clave: entrada.cveDependencia,
-        nombre: entrada.dependencia,
-        contexto: '',
-        padre: '',
-        candidatos: this.catalogos.dependencias,
-        permiteNinguno: false,
-      });
-      llaves.push(r.llave);
-      contextoDependencia = entrada.dependencia;
-      nombreDependencia = entrada.dependencia;
-      if (r.resolucion.pendiente) {
-        errores.push(
-          mensajePendiente(titulos.dependencia, entrada.dependencia),
-        );
-      }
-      dependenciaId = r.resolucion.id ?? r.sugerencia;
-    }
-
-    // --- Dirección
-    const direccion = this.resolverHijo({
-      nivel: 'direccion',
-      idTexto: entrada.idDireccion,
-      clave: entrada.cveDireccion,
-      nombre: entrada.direccion,
-      contexto: contextoDependencia,
-      padre: nombreDependencia,
-      titulo: titulos.direccion,
-      candidatos: this.catalogos.direcciones.filter(
-        (d) => dependenciaId === null || d.dependenciaId === dependenciaId,
-      ),
-      iguales: '',
-      errores,
-      llaves,
+    const dep = this.hallar({
+      nivel: 'dependencia',
+      idTexto: e.idDependencia,
+      clave: e.cveDependencia,
+      nombre: e.dependencia,
+      contexto: '',
+      candidatos: this.catalogos.dependencias,
     });
 
-    // --- Departamento
-    // Con la dirección pendiente se usa la sugerida para acotar los departamentos.
-    const direccionBase = direccion.id ?? direccion.sugerido;
-    const departamento = this.resolverHijo({
-      nivel: 'departamento',
-      idTexto: entrada.idDepartamento,
-      clave: entrada.cveDepartamento,
-      nombre: entrada.departamento,
-      contexto: `${contextoDependencia}>${entrada.direccion || entrada.idDireccion}`,
-      padre: `${nombreDependencia} > ${entrada.direccion || entrada.idDireccion}`,
-      titulo: titulos.departamento,
-      candidatos: this.catalogos.departamentos.filter(
-        (d) =>
-          (dependenciaId === null || d.dependenciaId === dependenciaId) &&
-          (direccionBase === null ||
-            direccionBase === 0 ||
-            d.direccionId === direccionBase),
-      ),
-      // Si el archivo lo pone en otra dirección, se busca en toda la dependencia.
-      amplios: this.catalogos.departamentos.filter(
-        (d) => dependenciaId === null || d.dependenciaId === dependenciaId,
-      ),
-      // Grupos parlamentarios: el departamento se llama igual que la dirección.
-      iguales: entrada.direccion,
-      errores,
-      llaves,
-    });
-
-    const aTexto = (n: number | null) =>
-      n === null || n === 0 ? '' : String(n);
-    // Si el departamento elegido es de otra dirección del catálogo, manda el departamento.
-    let direccionId = direccion.texto ?? aTexto(direccion.id);
-    if (departamento.id) {
-      const dep = this.catalogos.departamentos.find(
-        (d) => d.id === departamento.id,
-      );
-      if (dep?.direccionId && dep.direccionId !== direccion.id) {
-        direccionId = String(dep.direccionId);
-      }
-    }
-    return {
-      dependenciaId:
-        dependenciaId === null ? entrada.idDependencia : String(dependenciaId),
-      direccionId,
-      departamentoId: departamento.texto ?? aTexto(departamento.id),
-      errores,
-      llaves,
-    };
-  }
-
-  private resolverHijo(p: {
-    nivel: NivelAdscripcion;
-    idTexto: string;
-    clave: string;
-    nombre: string;
-    contexto: string;
-    padre: string;
-    titulo: string;
-    candidatos: ItemCatalogo[];
-    amplios?: ItemCatalogo[];
-    iguales: string;
-    errores: string[];
-    llaves: string[];
-  }): { id: number | null; texto: string | null; sugerido: number | null } {
-    if (p.idTexto !== '') {
-      const n = Number(p.idTexto);
+    if (dep.estado !== 'encontrado' && !actual) {
+      // Alta sin dependencia: el renglón tendrá error; no hay nada más que resolver.
       return {
-        id: Number.isInteger(n) ? n : null,
-        texto: p.idTexto,
-        sugerido: null,
+        dependenciaId: null,
+        direccionId: null,
+        departamentoId: null,
+        dependencia: dep.estado === 'sin_dato' ? 'sin_dato' : 'no_encontrada',
+        textoDependencia: dep.texto,
+        avisos,
       };
     }
-    if (p.nombre === '') return { id: null, texto: '', sugerido: null };
 
-    const r = this.resolver({
-      nivel: p.nivel,
-      clave: p.clave,
-      nombre: p.nombre,
-      contexto: p.contexto,
-      padre: p.padre,
-      candidatos: p.candidatos,
-      amplios: p.amplios,
-      permiteNinguno: true,
-      igualA: p.iguales,
+    let dependenciaId = sinNulos(actual?.dependenciaId);
+    let direccionId = sinNulos(actual?.direccionId);
+    let departamentoId = sinNulos(actual?.departamentoId);
+    let omitirInferiores = false;
+
+    if (dep.estado === 'encontrado') {
+      dependenciaId = dep.id;
+      this.avisarAproximado('dependencia', dep, dependenciaId, avisos);
+    } else if (dep.estado === 'no_encontrado') {
+      avisos.push(this.avisoNoEncontrado('dependencia', dep.texto, actual));
+      // Lo de abajo del archivo pertenecía a esa dependencia: no se usa.
+      omitirInferiores = true;
+    }
+
+    if (!omitirInferiores) {
+      // --- Dirección
+      const dir = this.hallar({
+        nivel: 'direccion',
+        idTexto: e.idDireccion,
+        clave: e.cveDireccion,
+        nombre: e.direccion,
+        contexto: dep.texto,
+        candidatos: this.catalogos.direcciones.filter(
+          (d) => dependenciaId === null || d.dependenciaId === dependenciaId,
+        ),
+      });
+      if (dir.estado === 'encontrado') {
+        direccionId = dir.id;
+        this.avisarAproximado('direccion', dir, direccionId, avisos);
+      } else if (dir.estado === 'no_encontrado') {
+        avisos.push(this.avisoNoEncontrado('direccion', dir.texto, actual));
+      }
+      // Una dirección que no es de la dependencia no se puede conservar.
+      if (
+        direccionId !== null &&
+        (direccionId !== actual?.direccionId ||
+          dependenciaId !== actual?.dependenciaId)
+      ) {
+        const d = this.catalogos.direcciones.find((x) => x.id === direccionId);
+        if (!d || d.dependenciaId !== dependenciaId) {
+          avisos.push(
+            `La dirección «${d?.nombre.trim() ?? direccionId}» no pertenece a la dependencia; se deja sin dirección`,
+          );
+          direccionId = null;
+          departamentoId = null;
+        }
+      }
+
+      // --- Departamento
+      const textoDireccion = e.direccion || e.idDireccion;
+      const enDependencia = this.catalogos.departamentos.filter(
+        (d) => dependenciaId === null || d.dependenciaId === dependenciaId,
+      );
+      const depto = this.hallar({
+        nivel: 'departamento',
+        idTexto: e.idDepartamento,
+        clave: e.cveDepartamento,
+        nombre: e.departamento,
+        contexto: `${dep.texto}>${textoDireccion}`,
+        candidatos: enDependencia.filter(
+          (d) => !direccionId || d.direccionId === direccionId,
+        ),
+        amplios: enDependencia,
+        // Grupos parlamentarios: el departamento se llama igual que la dirección.
+        igualA: e.direccion,
+      });
+      if (depto.estado === 'encontrado') {
+        departamentoId = depto.id;
+        this.avisarAproximado('departamento', depto, departamentoId, avisos);
+        // Si el departamento es de otra dirección de la dependencia, manda el departamento.
+        const enCatalogo = enDependencia.find((d) => d.id === departamentoId);
+        if (enCatalogo?.direccionId && enCatalogo.direccionId !== direccionId) {
+          direccionId = enCatalogo.direccionId;
+        }
+      } else if (depto.estado === 'no_encontrado') {
+        avisos.push(
+          this.avisoNoEncontrado('departamento', depto.texto, actual),
+        );
+      }
+      if (
+        departamentoId !== null &&
+        (departamentoId !== actual?.departamentoId ||
+          direccionId !== actual?.direccionId)
+      ) {
+        const d = this.catalogos.departamentos.find(
+          (x) => x.id === departamentoId,
+        );
+        if (
+          !d ||
+          direccionId === null ||
+          d.direccionId !== direccionId ||
+          d.dependenciaId !== dependenciaId
+        ) {
+          avisos.push(
+            `El departamento «${d?.nombre.trim() ?? departamentoId}» no pertenece a la dirección; se deja sin departamento`,
+          );
+          departamentoId = null;
+        }
+      }
+    }
+
+    return {
+      dependenciaId,
+      direccionId,
+      departamentoId,
+      dependencia:
+        dep.estado === 'encontrado'
+          ? 'resuelta'
+          : dep.estado === 'sin_dato'
+            ? 'sin_dato'
+            : 'no_encontrada',
+      textoDependencia: dep.texto,
+      avisos,
+    };
+  }
+
+  private avisoNoEncontrado(
+    nivel: NivelAdscripcion,
+    texto: string,
+    actual: AdscripcionActual | null,
+  ): string {
+    const nombre = NOMBRE_NIVEL[nivel];
+    const base = `No se encontró ${ARTICULO_NIVEL[nivel]} ${nombre} «${texto}» en el catálogo`;
+    return actual
+      ? `${base}; se conserva la adscripción actual`
+      : `${base}; se guardará sin ${nombre}`;
+  }
+
+  private avisarAproximado(
+    nivel: NivelAdscripcion,
+    h: Hallazgo,
+    id: number | null,
+    avisos: string[],
+  ): void {
+    if (!h.aproximado || id === null) return;
+    const catalogo = this.lista(nivel).find((c) => c.id === id);
+    const etiqueta = NOMBRE_NIVEL[nivel];
+    const adjetivo = nivel === 'departamento' ? 'aproximado' : 'aproximada';
+    avisos.push(
+      `${etiqueta.charAt(0).toUpperCase()}${etiqueta.slice(1)} ${adjetivo}: «${h.texto}» → «${catalogo?.nombre.trim() ?? id}»`,
+    );
+  }
+
+  private hallar(p: ParametrosBusqueda): Hallazgo {
+    if (p.idTexto !== '') {
+      const n = Number(p.idTexto);
+      const existe =
+        Number.isInteger(n) && this.lista(p.nivel).some((c) => c.id === n);
+      return existe
+        ? { estado: 'encontrado', id: n, aproximado: false, texto: p.idTexto }
+        : {
+            estado: 'no_encontrado',
+            id: null,
+            aproximado: false,
+            texto: p.idTexto,
+          };
+    }
+    if (p.nombre === '') {
+      return { estado: 'sin_dato', id: null, aproximado: false, texto: '' };
+    }
+    const noEncontrado: Hallazgo = {
+      estado: 'no_encontrado',
+      id: null,
+      aproximado: false,
+      texto: p.nombre,
+    };
+    const encontrado = (id: number | null, aproximado: boolean): Hallazgo => ({
+      estado: 'encontrado',
+      id,
+      aproximado,
+      texto: p.nombre,
     });
-    p.llaves.push(r.llave);
-    if (r.resolucion.pendiente) {
-      p.errores.push(mensajePendiente(p.titulo, p.nombre));
-    }
-    return { id: r.resolucion.id, texto: null, sugerido: r.sugerencia };
-  }
 
-  private resolver(p: {
-    nivel: NivelAdscripcion;
-    clave: string;
-    nombre: string;
-    contexto: string;
-    padre: string;
-    candidatos: ItemCatalogo[];
-    amplios?: ItemCatalogo[];
-    permiteNinguno: boolean;
-    igualA?: string;
-  }): { llave: string; resolucion: Resolucion; sugerencia: number | null } {
-    const llave = llaveEquivalencia(p.nivel, p.clave, p.nombre, p.contexto);
-    let registro = this.registros.get(llave);
-    if (!registro) {
-      registro = this.crearRegistro(llave, p);
-      this.registros.set(llave, registro);
-    }
-    registro.item.renglones++;
-    const sugerencia =
-      registro.resolucion.id === null && registro.item.catalogoId
-        ? registro.item.catalogoId
-        : null;
-    return { llave, resolucion: registro.resolucion, sugerencia };
-  }
-
-  private crearRegistro(
-    llave: string,
-    p: {
-      nivel: NivelAdscripcion;
-      clave: string;
-      nombre: string;
-      contexto: string;
-      padre: string;
-      candidatos: ItemCatalogo[];
-      amplios?: ItemCatalogo[];
-      permiteNinguno: boolean;
-      igualA?: string;
-    },
-  ): Registro {
-    const item: EquivalenciaItem = {
-      nivel: p.nivel,
-      clave: p.clave.trim(),
-      nombre: p.nombre,
-      contexto: recortar(normalizarNombre(p.contexto), 191),
-      padre: p.padre,
-      renglones: 0,
-      estado: 'sin_coincidencia',
-      catalogoId: null,
-      opciones: [],
-    };
-    const decidida = (
-      estado: EstadoEquivalencia,
-      id: number,
-      confirmada: boolean,
-    ): Registro => {
-      item.estado = estado;
-      item.catalogoId = id;
-      item.opciones = this.opciones(p, id);
-      return { item, resolucion: { id, pendiente: false }, confirmada };
-    };
-
-    // 1. Lo que eligió el usuario en esta carga.
-    const elegida = this.confirmadas.get(llave);
-    if (
-      elegida !== undefined &&
-      (elegida === 0 ? p.permiteNinguno : this.existe(p.nivel, elegida))
-    ) {
-      return decidida('confirmada', elegida, true);
-    }
-    // 2. Lo que se confirmó en cargas anteriores.
-    const guardada = this.guardadas.get(llave);
-    if (
-      guardada !== undefined &&
-      (guardada === 0 ? p.permiteNinguno : this.existe(p.nivel, guardada))
-    ) {
-      return decidida('guardada', guardada, false);
+    // 1. Lo que se confirmó en cargas anteriores.
+    const guardada = this.guardadas.get(
+      llaveEquivalencia(p.nivel, p.clave, p.nombre, p.contexto),
+    );
+    if (guardada !== undefined) {
+      if (guardada === 0 && p.nivel !== 'dependencia') {
+        return encontrado(null, false);
+      }
+      if (guardada > 0 && this.lista(p.nivel).some((c) => c.id === guardada)) {
+        return encontrado(guardada, false);
+      }
     }
 
-    // 3. Mismo nombre que en el catálogo.
+    // 2. Mismo nombre que en el catálogo (dentro de lo que le corresponde).
     const exactas = p.candidatos.filter(
       (c) => puntaje(c.nombre, p.nombre) === 1,
     );
-    if (exactas.length === 1) {
-      item.estado = 'exacta';
-      item.catalogoId = exactas[0].id;
-      return {
-        item,
-        resolucion: { id: exactas[0].id, pendiente: false },
-        confirmada: false,
-      };
-    }
-    if (exactas.length > 1) {
-      item.estado = 'ambigua';
-      item.opciones = this.opciones(p, null, exactas);
-      return {
-        item,
-        resolucion: { id: null, pendiente: true },
-        confirmada: false,
-      };
-    }
+    if (exactas.length === 1) return encontrado(exactas[0].id, false);
+    if (exactas.length > 1) return noEncontrado; // ambiguo
 
-    // 3b. Mismo nombre, pero en otra dirección de la misma dependencia: se sugiere.
+    // 3. Mismo nombre, pero en otra dirección de la misma dependencia.
+    const ids = new Set(p.candidatos.map((c) => c.id));
     const fuera = (p.amplios ?? []).filter(
-      (c) =>
-        !p.candidatos.some((x) => x.id === c.id) &&
-        puntaje(c.nombre, p.nombre) === 1,
+      (c) => !ids.has(c.id) && puntaje(c.nombre, p.nombre) === 1,
     );
-    if (fuera.length > 0) {
-      item.estado = fuera.length === 1 ? 'sugerida' : 'ambigua';
-      item.catalogoId = fuera.length === 1 ? fuera[0].id : null;
-      item.opciones = this.opciones(p, item.catalogoId, fuera);
-      return {
-        item,
-        resolucion: { id: null, pendiente: true },
-        confirmada: false,
-      };
+    if (fuera.length === 1) {
+      return encontrado(fuera[0].id, true);
     }
+    if (fuera.length > 1) return noEncontrado;
 
     // 4. Departamento que se llama igual que su dirección y el catálogo no tiene departamentos.
     if (
       p.nivel === 'departamento' &&
-      p.permiteNinguno &&
       p.candidatos.length === 0 &&
       p.igualA &&
       compacta(p.igualA) === compacta(p.nombre)
     ) {
-      item.estado = 'exacta';
-      item.catalogoId = 0;
-      return {
-        item,
-        resolucion: { id: 0, pendiente: false },
-        confirmada: false,
-      };
+      return encontrado(null, false);
     }
 
-    // 5. Lo más parecido, para que el usuario lo confirme.
-    const mejor = this.alcance(p)
+    // 5. Lo más parecido, si supera el umbral y no hay empate.
+    const puntuados = [
+      ...p.candidatos,
+      ...(p.amplios ?? []).filter((c) => !ids.has(c.id)),
+    ]
       .map((c) => ({ c, s: puntaje(c.nombre, p.nombre) }))
-      .sort((a, b) => b.s - a.s)[0];
-    if (mejor && mejor.s >= UMBRAL_SUGERENCIA) {
-      item.estado = 'sugerida';
-      item.catalogoId = mejor.c.id;
+      .sort((a, b) => b.s - a.s);
+    const [mejor, segundo] = puntuados;
+    if (
+      mejor &&
+      mejor.s >= UMBRAL_APROXIMADO &&
+      !(segundo && Math.abs(segundo.s - mejor.s) < 1e-9)
+    ) {
+      return encontrado(mejor.c.id, true);
     }
-    item.opciones = this.opciones(p, item.catalogoId);
-    return {
-      item,
-      resolucion: { id: null, pendiente: true },
-      confirmada: false,
-    };
+    return noEncontrado;
   }
 
   private lista(nivel: NivelAdscripcion): ItemCatalogo[] {
@@ -543,76 +486,4 @@ export class ResolutorAdscripcion {
         ? this.catalogos.direcciones
         : this.catalogos.departamentos;
   }
-
-  private existe(nivel: NivelAdscripcion, id: number): boolean {
-    return this.lista(nivel).some((c) => c.id === id);
-  }
-
-  // Candidatos estrictos primero y, después, el resto de la dependencia.
-  private alcance(p: {
-    candidatos: ItemCatalogo[];
-    amplios?: ItemCatalogo[];
-  }): ItemCatalogo[] {
-    const ids = new Set(p.candidatos.map((c) => c.id));
-    return [
-      ...p.candidatos,
-      ...(p.amplios ?? []).filter((c) => !ids.has(c.id)),
-    ];
-  }
-
-  // Opciones del selector, de más a menos parecida; siempre incluye la elegida.
-  private opciones(
-    p: {
-      nombre: string;
-      candidatos: ItemCatalogo[];
-      amplios?: ItemCatalogo[];
-      nivel: NivelAdscripcion;
-    },
-    elegida: number | null,
-    forzadas?: ItemCatalogo[],
-  ): OpcionCatalogo[] {
-    const base = forzadas ?? this.alcance(p);
-    const ordenadas = base
-      .map((c) => ({ c, s: puntaje(c.nombre, p.nombre) }))
-      .sort((a, b) => b.s - a.s || a.c.nombre.localeCompare(b.c.nombre))
-      .slice(0, MAX_OPCIONES)
-      .map(({ c }) => ({ id: c.id, nombre: c.nombre.trim() }));
-    if (elegida && !ordenadas.some((o) => o.id === elegida)) {
-      const extra = this.lista(p.nivel).find((c) => c.id === elegida);
-      if (extra) {
-        ordenadas.unshift({ id: extra.id, nombre: extra.nombre.trim() });
-      }
-    }
-    return ordenadas;
-  }
-
-  equivalencias(): EquivalenciaItem[] {
-    const orden = { dependencia: 0, direccion: 1, departamento: 2 };
-    return [...this.registros.values()]
-      .map((r) => r.item)
-      .sort(
-        (a, b) =>
-          orden[a.nivel] - orden[b.nivel] || a.nombre.localeCompare(b.nombre),
-      );
-  }
-
-  // Las que confirmó el usuario en esta carga y usó algún renglón válido.
-  paraGuardar(llavesUsadas: Set<string>): EquivalenciaConfirmada[] {
-    const salida: EquivalenciaConfirmada[] = [];
-    for (const [llave, r] of this.registros) {
-      if (!r.confirmada || !llavesUsadas.has(llave)) continue;
-      salida.push({
-        nivel: r.item.nivel,
-        clave: r.item.clave,
-        nombre: r.item.nombre,
-        contexto: r.item.contexto,
-        catalogoId: r.item.catalogoId ?? 0,
-      });
-    }
-    return salida;
-  }
-}
-
-function mensajePendiente(titulo: string, valor: string): string {
-  return `${titulo} "${valor}" no coincide con el catálogo: confírmala en la tabla de equivalencias`;
 }

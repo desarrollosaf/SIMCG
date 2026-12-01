@@ -1,109 +1,283 @@
-import { Component, computed, signal, inject } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import Swal from 'sweetalert2';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { AgGridAngular } from 'ag-grid-angular';
-import { ColDef } from 'ag-grid-community';
+import { ColDef, GridApi, GridReadyEvent, RowSelectionOptions, SelectionChangedEvent } from 'ag-grid-community';
 import {
   CampoCarga,
   CargasService,
-  EquivalenciaCarga,
-  EquivalenciaConfirmada,
   FilaPrevisualizacionServidor,
-  NivelAdscripcion,
-  OpcionesCargaServidores,
-  PrevisualizacionServidores,
+  PrevisualizacionArchivo,
+  ResultadoCargaVarios,
+  SeleccionArchivo,
 } from '../../core/services/cargas.service';
+import { ConfirmacionService } from '../../shared/confirmacion/confirmacion.service';
 import { ToastService } from '../../core/services/toast.service';
 import {
   AG_GRID_COLUMNA_BASE,
   AG_GRID_LOCALE,
   simcgGridTheme,
 } from '../../shared/ag-grid/ag-grid-setup';
+import { CeldaDosNiveles } from '../../shared/ag-grid/celda-dos-niveles';
+import { EncabezadoArchivo, ResumenGrupo } from './encabezado-archivo';
 import { EstadoCelda, EstadoVisual } from '../../shared/ag-grid/estado-celda';
 import { Ayuda } from '../../shared/ayuda/ayuda';
-import { FileUpload } from '../../shared/file-upload/file-upload';
-import { mensajeDeError } from '../../shared/utils/descarga';
+import { FileUpload, formatearTamano } from '../../shared/file-upload/file-upload';
+import { Icono } from '../../shared/icono/icono';
+import { formatearFecha, mensajeDeError } from '../../shared/utils/descarga';
 
 export interface ColumnaAyuda {
   nombre: string;
   descripcion: string;
 }
 
-const MAX_BYTES_ARCHIVO = 5 * 1024 * 1024; // Mismo límite que el backend.
+export type FiltroEstado = 'todos' | 'avisos' | 'no_pasan';
 
-const ETIQUETA_NIVEL: Record<NivelAdscripcion, string> = {
-  dependencia: 'Dependencia',
-  direccion: 'Dirección',
-  departamento: 'Departamento',
+type FilaBase = FilaPrevisualizacionServidor;
+
+/** Renglón de un archivo, ya combinado con los de los demás. */
+export type Fila = FilaBase & {
+  /** Identificador único del renglón en la tabla combinada. */
+  clave: string;
+  archivoId: number;
+  archivo: string;
+  /** Solo en los encabezados de grupo (una fila falsa por archivo). */
+  grupo?: ResumenGrupo;
 };
 
-/** Clave estable de una equivalencia (nivel, clave, texto y lo que la contiene). */
-export const llaveEquivalencia = (e: EquivalenciaCarga): string =>
-  `${e.nivel}|${e.clave}|${e.nombre}|${e.contexto}`;
+export type EstadoArchivo = 'analizando' | 'listo' | 'faltan' | 'error';
+
+export interface ArchivoCarga {
+  id: number;
+  archivo: File;
+  estado: EstadoArchivo;
+  /** Último análisis del archivo (se conserva mientras se vuelve a analizar el conjunto). */
+  vista: PrevisualizacionArchivo | null;
+  mensaje: string | null;
+  /** Columna elegida para cada dato faltante (índice en el archivo; null = sin elegir). */
+  mapeo: Record<string, number | null>;
+  /** Columnas ya enviadas al backend tras «Volver a analizar». */
+  mapeoAplicado: Record<string, number | null> | null;
+}
+
+export interface ResumenArchivo {
+  total: number;
+  pasan: number;
+  conAvisos: number;
+  noPasan: number;
+}
+
+const sinAcentos = (t: string): string =>
+  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Texto sobre el que busca el buscador de la tabla (archivo, persona, adscripción, estado, detalle). */
+export function textoDeBusqueda(f: Fila): string {
+  return sinAcentos(
+    [
+      f.archivo,
+      `renglon ${f.renglon}`,
+      f.nombre,
+      f.curp,
+      f.datos?.dependencia,
+      subAdscripcionDe(f),
+      f.datos?.tipoMovimiento,
+      estadoDe(f).texto,
+      ...detallesDe(f),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+}
+
+/** Fila falsa que hace de encabezado del archivo (a todo lo ancho). */
+export function encabezadoDe(f: Fila, grupo: ResumenGrupo): Fila {
+  return {
+    renglon: 0,
+    curp: null,
+    nombre: null,
+    accion: null,
+    errores: [],
+    avisos: [],
+    datos: null,
+    clave: `g-${f.archivoId}`,
+    archivoId: f.archivoId,
+    archivo: f.archivo,
+    grupo,
+  };
+}
+
+const MAX_BYTES_ARCHIVO = 5 * 1024 * 1024; // Mismo límite que el backend.
+const FUENTES_IGNORADAS = new Set<string>([
+  'api',
+  'rowDataChanged',
+  'selectableChanged',
+  'gridInitializing',
+  'filterChanged',
+  'rowGroupChanged',
+]);
+
+export { formatearFecha };
+
+export const pasa = (f: FilaBase): boolean => f.errores.length === 0;
+
+/** Estado de un renglón: pasa, pasa con avisos o no pasa. */
+export function estadoDe(f: FilaBase): EstadoVisual {
+  if (f.errores.length > 0) return { texto: 'No pasa', tono: 'error' };
+  if (f.avisos.length > 0) return { texto: 'Pasa con avisos', tono: 'aviso' };
+  return { texto: 'Pasa', tono: 'ok' };
+}
+
+/** Motivos (errores primero, luego avisos) de un renglón. */
+export const detallesDe = (f: FilaBase): string[] => [...f.errores, ...f.avisos];
+
+/** Dirección y departamento en una sola línea. */
+export function subAdscripcionDe(f: FilaBase): string {
+  return [f.datos?.direccion, f.datos?.departamento].filter(Boolean).join(' · ');
+}
+
+/** Texto en singular o plural según la cantidad. */
+export const plural = (n: number, uno: string, varios: string): string =>
+  `${n} ${n === 1 ? uno : varios}`;
+
+/** Une los renglones de los archivos analizados, en orden de archivo y renglón. */
+export function combinarFilas(archivos: readonly ArchivoCarga[]): Fila[] {
+  const salida: Fila[] = [];
+  for (const a of archivos) {
+    if (!a.vista?.listo) continue;
+    for (const f of a.vista.filas) {
+      salida.push({
+        ...f,
+        clave: `${a.id}-${f.renglon}`,
+        archivoId: a.id,
+        archivo: a.archivo.name,
+      });
+    }
+  }
+  return salida;
+}
 
 @Component({
   selector: 'app-carga-servidores',
   standalone: true,
-  imports: [AgGridAngular, FileUpload, Ayuda],
+  imports: [AgGridAngular, FileUpload, Ayuda, Icono],
   templateUrl: './carga-servidores.html',
   styleUrl: './carga-servidores.scss',
 })
-export class CargaServidores {
+export class CargaServidores implements OnDestroy {
   private readonly cargasService = inject(CargasService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmacion = inject(ConfirmacionService);
 
-  protected readonly archivo = signal<File | null>(null);
-  protected readonly vista = signal<PrevisualizacionServidores | null>(null);
-  protected readonly cargando = signal(false);
-  protected readonly soloErrores = signal(false);
+  protected readonly archivos = signal<ArchivoCarga[]>([]);
+  protected readonly importando = signal(false);
+  protected readonly resultado = signal<ResultadoCargaVarios | null>(null);
 
-  /** Columna elegida para cada dato (índice en el archivo; null = ninguna). */
-  protected readonly mapeo = signal<Record<string, number | null>>({});
-  /** Opción del catálogo elegida para cada texto del archivo (null = sin elegir). */
-  protected readonly elecciones = signal<Record<string, number | null>>({});
+  /** Renglones válidos que el usuario desmarcó (por clave). */
+  protected readonly excluidos = signal<ReadonlySet<string>>(new Set());
+  protected readonly filtro = signal<FiltroEstado>('todos');
+  protected readonly busqueda = signal('');
 
+  private siguienteId = 0;
+  private suscripcion: Subscription | null = null;
+  private api: GridApi<Fila> | null = null;
+  private sincronizando = false;
+
+  protected readonly analizando = computed(() =>
+    this.archivos().some((a) => a.estado === 'analizando'),
+  );
+  protected readonly ocupado = computed(() => this.analizando() || this.importando());
+
+  protected readonly archivosListos = computed(() =>
+    this.archivos().filter((a) => a.estado === 'listo' || (a.estado === 'analizando' && a.vista?.listo)),
+  );
+
+  protected readonly filas = computed(() => combinarFilas(this.archivos()));
+
+  protected readonly resumenes = computed(() => {
+    const mapa = new Map<number, ResumenArchivo>();
+    for (const f of this.filas()) {
+      const r = mapa.get(f.archivoId) ?? { total: 0, pasan: 0, conAvisos: 0, noPasan: 0 };
+      r.total++;
+      if (pasa(f) && f.avisos.length > 0) r.conAvisos++;
+      if (pasa(f)) r.pasan++;
+      else r.noPasan++;
+      mapa.set(f.archivoId, r);
+    }
+    return mapa;
+  });
+
+  protected readonly totales = computed(() => {
+    const filas = this.filas();
+    const validas = filas.filter(pasa);
+    return {
+      total: filas.length,
+      validas: validas.length,
+      conAvisos: validas.filter((f) => f.avisos.length > 0).length,
+      noPasan: filas.length - validas.length,
+      altas: validas.filter((f) => f.accion === 'alta').length,
+      movimientos: validas.filter((f) => f.accion !== 'alta').length,
+    };
+  });
+
+  protected readonly seleccionados = computed(() => {
+    const excluidos = this.excluidos();
+    return this.filas().filter((f) => pasa(f) && !excluidos.has(f.clave));
+  });
+
+  protected readonly porAgregar = computed(() => {
+    const sel = this.seleccionados();
+    return {
+      altas: sel.filter((f) => f.accion === 'alta').length,
+      movimientos: sel.filter((f) => f.accion !== 'alta').length,
+      archivos: new Set(sel.map((f) => f.archivoId)).size,
+    };
+  });
+
+  /** Renglones que muestra la tabla según el filtro de estado y el buscador. */
   protected readonly filasVisibles = computed(() => {
-    const filas = this.vista()?.filas ?? [];
-    return this.soloErrores() ? filas.filter((f) => f.errores.length > 0) : filas;
+    const f = this.filtro();
+    const texto = sinAcentos(this.busqueda().trim());
+    return this.filas().filter(
+      (x) =>
+        (f === 'avisos' ? pasa(x) && x.avisos.length > 0 : f === 'no_pasan' ? !pasa(x) : true) &&
+        (texto === '' || textoDeBusqueda(x).includes(texto)),
+    );
   });
 
-  /** Equivalencias que el usuario debe revisar: las pendientes y las que ya confirmó. */
-  protected readonly equivalenciasVisibles = computed(() =>
-    (this.vista()?.equivalencias ?? []).filter(
-      (e) => e.estado !== 'exacta' && e.estado !== 'guardada',
-    ),
-  );
+  /** Archivos cuyos renglones están ocultos (colapsados). */
+  protected readonly colapsados = signal<ReadonlySet<number>>(new Set());
+  /** Con una columna ordenada se muestran los renglones seguidos, sin encabezados de archivo. */
+  protected readonly ordenado = signal(false);
 
-  protected readonly pendientes = computed(
-    () =>
-      this.equivalenciasVisibles().filter(
-        (e) => e.estado !== 'confirmada' && this.eleccion(e) === null,
-      ).length,
-  );
+  /** Con más de un archivo hay encabezados de grupo y botones para colapsar. */
+  protected readonly variosArchivos = computed(() => this.archivosListos().length > 1);
+  protected readonly conEncabezados = computed(() => this.variosArchivos() && !this.ordenado());
 
-  /** Datos que el sistema necesita y que no se encontraron (la dependencia se acepta por id). */
-  protected readonly faltantes = computed(() => {
-    const v = this.vista();
-    if (!v) return [] as CampoCarga[];
-    return v.campos.filter((c) => v.faltantes.includes(c.clave));
-  });
-
-  /** Columnas detectadas, para el resumen del bloque de columnas. */
-  protected readonly detectadas = computed(
-    () => this.vista()?.campos.filter((c) => c.indice !== null).length ?? 0,
-  );
-
-  /** Hay cambios (columnas o equivalencias) que aún no se reflejan en la previsualización. */
-  protected readonly cambiosPendientes = computed(() => {
-    const v = this.vista();
-    if (!v) return false;
-    const mapeo = this.mapeo();
-    if (v.campos.some((c) => (mapeo[c.clave] ?? null) !== c.indice)) return true;
-    return this.equivalenciasVisibles().some((e) => {
-      const elegida = this.eleccion(e);
-      if (e.estado === 'confirmada') return elegida !== e.catalogoId;
-      return elegida !== null;
-    });
+  /** Datos de la tabla: renglones visibles, con un encabezado por archivo cuando aplica. */
+  protected readonly datosGrid = computed<Fila[]>(() => {
+    const visibles = this.filasVisibles();
+    if (!this.conEncabezados()) return visibles;
+    const resumenes = this.resumenes();
+    const colapsados = this.colapsados();
+    const salida: Fila[] = [];
+    let actual = -1;
+    for (const f of visibles) {
+      const r = resumenes.get(f.archivoId);
+      if (f.archivoId !== actual) {
+        actual = f.archivoId;
+        salida.push(
+          encabezadoDe(f, {
+            total: r?.total ?? 0,
+            pasan: r?.pasan ?? 0,
+            conAvisos: r?.conAvisos ?? 0,
+            noPasan: r?.noPasan ?? 0,
+            colapsado: colapsados.has(f.archivoId),
+          }),
+        );
+      }
+      if (!colapsados.has(f.archivoId)) salida.push(f);
+    }
+    return salida;
   });
 
   protected readonly extensiones = ['.xlsx', '.xls', '.csv'];
@@ -111,226 +285,430 @@ export class CargaServidores {
   protected readonly gridTheme = simcgGridTheme;
   protected readonly localeText = AG_GRID_LOCALE;
   protected readonly columnaBase = AG_GRID_COLUMNA_BASE;
-  protected readonly columnas: ColDef<FilaPrevisualizacionServidor>[] = this.definirColumnas();
+  protected readonly tamano = formatearTamano;
+  protected readonly plural = plural;
+  protected readonly seleccionFilas: RowSelectionOptions<Fila> = {
+    mode: 'multiRow',
+    checkboxes: true,
+    headerCheckbox: true,
+    enableClickSelection: false,
+    isRowSelectable: (nodo) => !!nodo.data && !nodo.data.grupo && pasa(nodo.data),
+  };
+  protected readonly columnas: ColDef<Fila>[] = this.definirColumnas();
+  protected readonly esEncabezado = (p: { rowNode: { data?: Fila } }): boolean =>
+    !!p.rowNode.data?.grupo;
+  protected readonly encabezadoRenderer = EncabezadoArchivo;
+  protected readonly paramsEncabezado = { alternar: (id: number) => this.alternarArchivo(id) };
+  protected readonly alturaFila = (p: { data: Fila | undefined }): number | undefined =>
+    p.data?.grupo ? 40 : undefined;
+  protected readonly idFila = (p: { data: Fila }): string => p.data.clave;
+
+  protected readonly filtros: { valor: FiltroEstado; etiqueta: string }[] = [
+    { valor: 'todos', etiqueta: 'Todos' },
+    { valor: 'avisos', etiqueta: 'Con avisos' },
+    { valor: 'no_pasan', etiqueta: 'No pasan' },
+  ];
 
   protected readonly columnasAyuda: ColumnaAyuda[] = [
-    {
-      nombre: 'Nombre, Primer apellido, Segundo apellido',
-      descripcion: 'El segundo apellido es opcional.',
-    },
-    { nombre: 'C.U.R.P / CURP', descripcion: 'CURP de 18 caracteres.' },
-    { nombre: 'R.F.C. y HOMCVE', descripcion: 'RFC de 10 caracteres y homoclave de 3.' },
-    {
-      nombre: 'Fecha de inicio, Fecha de movimiento',
-      descripcion: 'dd/mm/aaaa, o fecha de Excel.',
-    },
-    { nombre: 'Cargo, Nivel del empleo', descripcion: 'El nivel con formato 00-0.' },
-    {
-      nombre: 'Dependencia, Dirección, Departamento',
-      descripcion:
-        'Por nombre (se compara con el catálogo, aunque venga abreviado) o por id del catálogo (dependencia_id, direccion_id, departamento_id). Sus claves (CVE.) ayudan a recordar las equivalencias.',
-    },
-    { nombre: 'Esta contratado por honorarios', descripcion: 'SI / NO (o 1 / 2).' },
-    { nombre: 'CVE. ISSEMYM', descripcion: 'De 1 a 7 dígitos (opcional).' },
+    { nombre: 'C.U.R.P / CURP', descripcion: 'Obligatoria. Identifica al servidor público.' },
     {
       nombre: 'Tipo mov',
       descripcion:
-        'Número del tipo de movimiento: 1 Ingreso, 2 Reingreso, 3 Modificación, 4 Conclusión.',
+        'Obligatoria. 1 Ingreso, 2 Reingreso, 3 Modificación, 4 Conclusión.',
+    },
+    {
+      nombre: 'Fecha de movimiento',
+      descripcion: 'Obligatoria. dd/mm/aaaa, o fecha de Excel.',
+    },
+    {
+      nombre: 'Dependencia, Dirección, Departamento',
+      descripcion:
+        'Por nombre (se compara con el catálogo, aunque venga abreviado) o por id del catálogo.',
+    },
+    { nombre: 'Cargo, Nivel del empleo, CVE. ISSEMYM', descripcion: 'Nivel con formato 00-0.' },
+    {
+      nombre: 'Nombre, apellidos, R.F.C., HOMCVE, Fecha de inicio, Honorarios',
+      descripcion: 'Solo se exigen cuando la CURP es nueva (alta).',
     },
     {
       nombre: 'Obligado',
-      descripcion:
-        'Opcional. 1 = no obligado (motivo «Otro»); vacío o cualquier otro valor = obligado a declarar.',
+      descripcion: 'Opcional. 1 = no obligado (motivo «Otro»); vacío = obligado a declarar.',
     },
   ];
 
-  protected etiquetaNivel(nivel: NivelAdscripcion): string {
-    return ETIQUETA_NIVEL[nivel];
+  ngOnDestroy(): void {
+    this.suscripcion?.unsubscribe();
   }
 
-  /** Opción elegida para una equivalencia: lo que el usuario cambió o, si no, lo que trae. */
-  protected eleccion(e: EquivalenciaCarga): number | null {
-    const elegidas = this.elecciones();
-    const llave = llaveEquivalencia(e);
-    return llave in elegidas ? elegidas[llave] : e.catalogoId;
+  /** Agrega archivos a la lista (sin repetir) y los analiza de inmediato. */
+  agregarArchivos(nuevos: File[]): void {
+    if (this.importando()) return;
+    const repetidos: string[] = [];
+    const entradas: ArchivoCarga[] = [];
+    for (const archivo of nuevos) {
+      const igual = [...this.archivos(), ...entradas].some(
+        (a) =>
+          a.archivo.name === archivo.name &&
+          a.archivo.size === archivo.size &&
+          a.archivo.lastModified === archivo.lastModified,
+      );
+      if (igual) {
+        repetidos.push(archivo.name);
+        continue;
+      }
+      entradas.push({
+        id: ++this.siguienteId,
+        archivo,
+        estado: 'analizando',
+        vista: null,
+        mensaje: null,
+        mapeo: {},
+        mapeoAplicado: null,
+      });
+    }
+    if (repetidos.length > 0) {
+      this.toastService.error(`Ya estaba en la lista: ${repetidos.join(', ')}.`);
+    }
+    if (entradas.length === 0) return;
+    this.resultado.set(null);
+    this.archivos.update((l) => [...l, ...entradas]);
+    this.analizarConjunto();
   }
 
-  protected tituloColumna(indice: number | null): string {
-    if (indice === null) return '';
-    return this.vista()?.columnas.find((c) => c.indice === indice)?.titulo ?? '';
+  /** Quita un archivo y, con él, sus renglones. */
+  quitarArchivo(id: number): void {
+    if (this.importando()) return;
+    this.archivos.update((l) => l.filter((a) => a.id !== id));
+    this.analizarConjunto();
   }
 
-  alternarSoloErrores(evento: Event): void {
-    this.soloErrores.set((evento.target as HTMLInputElement).checked);
+  /** Datos obligatorios que no se encontraron en el archivo. */
+  faltantesDe(a: ArchivoCarga): CampoCarga[] {
+    const v = a.vista;
+    return v ? v.campos.filter((c) => v.faltantes.includes(c.clave)) : [];
   }
 
-  elegirColumna(clave: string, evento: Event): void {
+  faltaElegir(a: ArchivoCarga): boolean {
+    return this.faltantesDe(a).some((c) => a.mapeo[c.clave] == null);
+  }
+
+  elegirColumna(id: number, clave: string, evento: Event): void {
     const valor = (evento.target as HTMLSelectElement).value;
-    this.mapeo.update((m) => ({ ...m, [clave]: valor === '' ? null : Number(valor) }));
-  }
-
-  elegirOpcion(e: EquivalenciaCarga, evento: Event): void {
-    const valor = (evento.target as HTMLSelectElement).value;
-    this.elecciones.update((m) => ({
-      ...m,
-      [llaveEquivalencia(e)]: valor === '' ? null : Number(valor),
+    this.actualizar(id, (a) => ({
+      ...a,
+      mapeo: { ...a.mapeo, [clave]: valor === '' ? null : Number(valor) },
     }));
   }
 
-  /** Al cambiar el archivo se descarta la previsualización anterior. */
-  alCambiarArchivo(archivo: File | null): void {
-    this.archivo.set(archivo);
-    this.vista.set(null);
-    this.soloErrores.set(false);
-    this.mapeo.set({});
-    this.elecciones.set({});
+  /** Vuelve a analizar un archivo con las columnas elegidas para los datos que faltaban. */
+  reanalizar(id: number): void {
+    const a = this.archivos().find((x) => x.id === id);
+    if (!a || a.estado !== 'faltan' || this.importando() || this.faltaElegir(a)) return;
+    const mapeo: Record<string, number | null> = {};
+    for (const c of this.faltantesDe(a)) mapeo[c.clave] = a.mapeo[c.clave] ?? null;
+    this.actualizar(id, (x) => ({ ...x, mapeoAplicado: mapeo }));
+    this.analizarConjunto();
+  }
+
+  cambiarFiltro(valor: FiltroEstado): void {
+    this.filtro.set(valor);
+  }
+
+  alEscribir(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
+  }
+
+  limpiarBusqueda(): void {
+    this.busqueda.set('');
+  }
+
+  alListoGrid(evento: GridReadyEvent<Fila>): void {
+    this.api = evento.api;
+    this.sincronizarGrid();
+  }
+
+  alActualizarFilas(): void {
+    this.sincronizarGrid();
+  }
+
+  /** Colapsa o expande los renglones de un archivo (la selección no cambia). */
+  alternarArchivo(id: number): void {
+    this.colapsados.update((c) => {
+      const s = new Set(c);
+      if (!s.delete(id)) s.add(id);
+      return s;
+    });
+  }
+
+  expandirTodos(): void {
+    this.colapsados.set(new Set());
+  }
+
+  colapsarTodos(): void {
+    this.colapsados.set(new Set(this.archivosListos().map((a) => a.id)));
+  }
+
+  /** Al ordenar por una columna se quitan los encabezados de archivo. */
+  alCambiarOrden(): void {
+    this.ordenado.set(!!this.api?.getColumnState().some((c) => c.sort));
+  }
+
+  /** Recibe los renglones marcados en la tabla. */
+  protected alSeleccionarEnGrid(evento?: SelectionChangedEvent<Fila>): void {
+    if (!this.api || this.sincronizando) return;
+    // Solo cuentan los cambios del usuario: los que provoca la propia tabla al actualizar renglones no.
+    if (evento && FUENTES_IGNORADAS.has(evento.source)) return;
+    const marcados = new Set(this.api.getSelectedRows().map((f) => f.clave));
+    // El checkbox del encabezado actúa sobre todos los renglones válidos, incluso los colapsados.
+    if (evento?.source.startsWith('uiSelectAll')) {
+      const validas = this.filas().filter(pasa);
+      const todos = this.datosGrid()
+        .filter((f) => !f.grupo && pasa(f))
+        .every((f) => marcados.has(f.clave));
+      this.excluidos.set(todos ? new Set() : new Set(validas.map((f) => f.clave)));
+      return;
+    }
+    const visibles = this.datosGrid().filter((f) => !f.grupo);
+    const claves = new Set(visibles.map((f) => f.clave));
+    // Lo desmarcado en renglones que hoy no se ven (filtro, búsqueda o colapsados) se conserva.
+    const siguiente = new Set([...this.excluidos()].filter((c) => !claves.has(c)));
+    for (const f of visibles) if (pasa(f) && !marcados.has(f.clave)) siguiente.add(f.clave);
+    this.excluidos.set(siguiente);
+  }
+
+  /** «Importar N seleccionados»: pide confirmación y registra lo marcado en orden de fecha. */
+  async importar(): Promise<void> {
+    const marcados = this.seleccionados();
+    if (marcados.length === 0 || this.ocupado()) return;
+
+    const { altas, movimientos, archivos: nArchivos } = this.porAgregar();
+    const salida: { res?: ResultadoCargaVarios } = {};
+    this.importando.set(true);
+    try {
+      const confirmado = await this.confirmacion.confirmar({
+        tipo: 'pregunta',
+        titulo: `¿Importar ${plural(marcados.length, 'registro', 'registros')}?`,
+        mensaje: `Se registrarán ${plural(movimientos, 'movimiento', 'movimientos')} y ${plural(altas, 'alta', 'altas')} de ${plural(nArchivos, 'archivo', 'archivos')}, en orden de fecha.`,
+        textoConfirmar: 'Sí, importar',
+        alConfirmar: async () => {
+          salida.res = await firstValueFrom(this.cargasService.confirmarVarios(
+            this.archivos().map((a) => a.archivo),
+            this.mapeosAplicados(),
+            this.seleccionPorArchivo(marcados),
+          ));
+        },
+      });
+      const r = salida.res;
+      if (!confirmado || !r) return;
+      if (r.insertados > 0) {
+        this.toastService.success(`Se registraron ${plural(r.insertados, 'registro', 'registros')}.`);
+      } else {
+        this.toastService.error('No se pudo registrar ningún renglón.');
+      }
+      this.resultado.set(r);
+      this.vaciar();
+    } catch (error) {
+      const err = error as HttpErrorResponse;
+      this.toastService.error(mensajeDeError(err) ?? 'No se pudieron importar los archivos.');
+    } finally {
+      this.importando.set(false);
+    }
+  }
+
+  /** Cierra el resultado para cargar otros archivos. */
+  nuevaCarga(): void {
+    this.resultado.set(null);
+  }
+
+  /** Renglones marcados, por posición del archivo en la lista enviada. */
+  private seleccionPorArchivo(marcados: Fila[]): SeleccionArchivo[] {
+    const lista = this.archivos();
+    const salida: SeleccionArchivo[] = [];
+    lista.forEach((a, indice) => {
+      const renglones = marcados.filter((f) => f.archivoId === a.id).map((f) => f.renglon);
+      if (renglones.length > 0) salida.push({ archivo: indice, renglones });
+    });
+    return salida;
+  }
+
+  /** Columnas elegidas a mano, por posición del archivo. */
+  private mapeosAplicados(): Record<number, Record<string, number | null>> {
+    const salida: Record<number, Record<string, number | null>> = {};
+    this.archivos().forEach((a, indice) => {
+      if (a.mapeoAplicado) salida[indice] = a.mapeoAplicado;
+    });
+    return salida;
+  }
+
+  private vaciar(): void {
+    this.suscripcion?.unsubscribe();
+    this.suscripcion = null;
+    this.archivos.set([]);
+    this.excluidos.set(new Set());
+    this.filtro.set('todos');
+    this.busqueda.set('');
+  }
+
+  private actualizar(id: number, cambio: (a: ArchivoCarga) => ArchivoCarga): void {
+    this.archivos.update((l) => l.map((a) => (a.id === id ? cambio(a) : a)));
+  }
+
+  /** Refleja en la tabla los renglones desmarcados (sin disparar el cambio de selección). */
+  private sincronizarGrid(): void {
+    const api = this.api;
+    if (!api) return;
+    const excluidos = this.excluidos();
+    this.sincronizando = true;
+    try {
+      api.forEachNode((nodo) => {
+        if (nodo.data && !nodo.data.grupo && pasa(nodo.data)) {
+          nodo.setSelected(!excluidos.has(nodo.data.clave), false, 'api');
+        }
+      });
+    } finally {
+      this.sincronizando = false;
+    }
   }
 
   /**
-   * «Importar registros»: valida el archivo y, si todos los renglones son válidos, los importa;
-   * si hay errores los muestra para corregirlos o importar solo los válidos.
+   * Analiza todos los archivos juntos (la CURP repetida y el orden de las altas se
+   * deciden entre archivos). Se repite al agregar o quitar archivos o al elegir columnas.
    */
-  importar(): void {
-    const archivo = this.archivo();
-    if (!archivo || this.cargando()) return;
-    this.previsualizar(archivo, undefined, true);
-  }
-
-  /** Vuelve a previsualizar con las columnas y equivalencias que eligió el usuario. */
-  actualizar(): void {
-    const archivo = this.archivo();
-    if (!archivo || this.cargando()) return;
-    this.previsualizar(archivo, this.opciones(), false);
-  }
-
-  private previsualizar(
-    archivo: File,
-    opciones: OpcionesCargaServidores | undefined,
-    importarSiEsValido: boolean,
-  ): void {
-    this.cargando.set(true);
-    this.cargasService.previsualizarServidores(archivo, opciones).subscribe({
-      next: (vista) => {
-        this.vista.set(vista);
-        this.soloErrores.set(false);
-        this.iniciarElecciones(vista);
-        this.cargando.set(false);
-        if (importarSiEsValido && vista.listo && vista.total > 0 && vista.conErrores === 0) {
-          this.enviar(archivo, undefined);
-        }
-      },
-      error: (err: HttpErrorResponse) => {
-        this.cargando.set(false);
-        this.toastService.error(mensajeDeError(err) ?? 'No se pudo previsualizar el archivo.');
-      },
-    });
-  }
-
-  // Columnas: se preselecciona la detectada o, si falta, la que el sistema sugiere.
-  // Equivalencias: se parte de lo que devolvió el servidor (la sugerencia queda preseleccionada).
-  private iniciarElecciones(vista: PrevisualizacionServidores): void {
-    const mapeo: Record<string, number | null> = {};
-    for (const c of vista.campos) mapeo[c.clave] = c.indice ?? c.sugerencia;
-    this.mapeo.set(mapeo);
-    this.elecciones.set({});
-  }
-
-  /** Columnas y equivalencias elegidas, tal como las recibe el backend. */
-  private opciones(): OpcionesCargaServidores {
-    const vista = this.vista();
-    const equivalencias: EquivalenciaConfirmada[] = [];
-    for (const e of vista?.equivalencias ?? []) {
-      if (e.estado === 'exacta') continue;
-      const elegida = this.eleccion(e);
-      if (elegida === null) continue;
-      equivalencias.push({
-        nivel: e.nivel,
-        clave: e.clave,
-        nombre: e.nombre,
-        contexto: e.contexto,
-        catalogoId: elegida,
+  private analizarConjunto(): void {
+    this.suscripcion?.unsubscribe();
+    this.suscripcion = null;
+    const lista = this.archivos();
+    if (lista.length === 0) return;
+    this.archivos.update((l) => l.map((a) => ({ ...a, estado: 'analizando', mensaje: null })));
+    this.suscripcion = this.cargasService
+      .previsualizarVarios(
+        lista.map((a) => a.archivo),
+        this.mapeosAplicados(),
+      )
+      .subscribe({
+        next: (r) => {
+          this.suscripcion = null;
+          const ids = lista.map((a) => a.id);
+          this.archivos.update((l) =>
+            l.map((a) => {
+              const v = r.archivos[ids.indexOf(a.id)];
+              if (!v) return a;
+              if (v.error) return { ...a, vista: null, estado: 'error', mensaje: v.error };
+              // Se preselecciona la columna sugerida para cada dato que falta.
+              const mapeo: Record<string, number | null> = { ...a.mapeo };
+              for (const c of v.campos) {
+                if (v.faltantes.includes(c.clave) && mapeo[c.clave] === undefined) {
+                  mapeo[c.clave] = c.sugerencia;
+                }
+              }
+              return { ...a, vista: v, mapeo, mensaje: null, estado: v.listo ? 'listo' : 'faltan' };
+            }),
+          );
+        },
+        error: (err: HttpErrorResponse) => {
+          this.suscripcion = null;
+          const mensaje = mensajeDeError(err) ?? 'No se pudo analizar los archivos.';
+          this.archivos.update((l) => l.map((a) => ({ ...a, estado: 'error', mensaje })));
+          this.toastService.error(mensaje);
+        },
       });
-    }
-    return { mapeo: this.mapeo(), equivalencias };
   }
 
-  confirmar(): void {
-    const archivo = this.archivo();
-    const vista = this.vista();
-    if (!archivo || !vista || vista.validas === 0 || this.cargando() || this.cambiosPendientes()) {
-      return;
-    }
-
-    const omitidos = vista.conErrores;
-    Swal.fire({
-      title: `¿Cargar ${vista.validas} registros válidos?`,
-      text:
-        omitidos > 0
-          ? `Se omitirán ${omitidos} registros con errores.`
-          : 'Todos los registros son válidos.',
-      icon: 'question',
-      showCancelButton: true,
-      reverseButtons: true,
-      confirmButtonText: 'Sí, cargar',
-      cancelButtonText: 'Cancelar',
-      confirmButtonColor: 'var(--brand-primary)',
-      cancelButtonColor: 'var(--brand-muted)',
-    }).then((resultado) => {
-      if (!resultado.isConfirmed) return;
-      this.enviar(archivo, this.opciones());
-    });
-  }
-
-  private enviar(archivo: File, opciones: OpcionesCargaServidores | undefined): void {
-    this.cargando.set(true);
-    this.cargasService.confirmarServidores(archivo, opciones).subscribe({
-      next: (res) => {
-        this.cargando.set(false);
-        this.toastService.success(
-          `Se cargaron ${res.insertados} servidores (${res.omitidos} omitidos).`,
-        );
-        this.alCambiarArchivo(null);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.cargando.set(false);
-        const mensaje =
-          mensajeDeError(err) ??
-          (err.status === 409
-            ? 'Hubo cambios desde la previsualización. Vuelve a previsualizar el archivo.'
-            : 'No se pudo cargar el archivo.');
-        this.toastService.error(mensaje);
-      },
-    });
-  }
-
-  private definirColumnas(): ColDef<FilaPrevisualizacionServidor>[] {
+  private definirColumnas(): ColDef<Fila>[] {
     return [
-      { field: 'renglon', headerName: 'Renglón', width: 110 },
-      { field: 'curp', headerName: 'CURP', minWidth: 190, flex: 1 },
-      { field: 'nombre', headerName: 'Nombre', minWidth: 220, flex: 1.4 },
       {
-        headerName: 'Movimiento',
-        width: 140,
-        valueGetter: (p) =>
-          p.data?.accion === 'alta' ? 'Alta' : p.data?.accion === 'movimiento' ? 'Movimiento' : '',
-      },
-      {
-        headerName: 'Estado',
-        width: 140,
-        cellRenderer: EstadoCelda,
+        colId: 'archivo',
+        headerName: 'Archivo',
+        headerTooltip: 'Archivo y renglón de origen',
+        minWidth: 125,
+        flex: 2,
+        valueGetter: (p) => `${p.data?.archivo ?? ''} ${p.data?.renglon ?? ''}`,
+        cellRenderer: CeldaDosNiveles,
+        autoHeight: true,
         cellRendererParams: {
-          estado: (fila: FilaPrevisualizacionServidor): EstadoVisual =>
-            fila.errores.length
-              ? { texto: 'Con errores', tono: 'error' }
-              : { texto: 'Válido', tono: 'ok' },
+          completo: true,
+          principal: (f: Fila) => f.archivo,
+          secundario: (f: Fila) => `Renglón ${f.renglon}`,
         },
       },
       {
-        headerName: 'Errores',
-        minWidth: 260,
+        colId: 'persona',
+        headerName: 'Servidor público',
+        minWidth: 145,
         flex: 2,
-        valueGetter: (p) => p.data?.errores.join('; ') ?? '',
-        tooltipValueGetter: (p) => p.value as string,
+        valueGetter: (p) => `${p.data?.nombre ?? ''} ${p.data?.curp ?? ''}`,
+        cellRenderer: CeldaDosNiveles,
+        autoHeight: true,
+        cellRendererParams: {
+          completo: true,
+          monoSecundario: true,
+          principal: (f: Fila) => f.nombre ?? '—',
+          secundario: (f: Fila) => f.curp,
+        },
+      },
+      {
+        colId: 'accion',
+        headerName: 'Acción',
+        width: 108,
+        minWidth: 108,
+        valueGetter: (p) => (p.data?.accion === 'alta' ? 'Alta' : 'Movimiento'),
+        cellRenderer: EstadoCelda,
+        cellRendererParams: {
+          estado: (f: Fila): EstadoVisual =>
+            f.accion === 'alta'
+              ? { texto: 'Alta', tono: 'info' }
+              : { texto: 'Movimiento', tono: 'neutro' },
+        },
+      },
+      {
+        colId: 'adscripcion',
+        headerName: 'Adscripción',
+        minWidth: 140,
+        flex: 3,
+        valueGetter: (p) =>
+          [p.data?.datos?.dependencia, subAdscripcionDe(p.data as Fila)].filter(Boolean).join(' '),
+        cellRenderer: CeldaDosNiveles,
+        autoHeight: true,
+        cellRendererParams: {
+          completo: true,
+          principal: (f: Fila) => f.datos?.dependencia ?? '—',
+          secundario: subAdscripcionDe,
+        },
+      },
+      {
+        colId: 'movimiento',
+        headerName: 'Movimiento',
+        minWidth: 144,
+        flex: 1,
+        valueGetter: (p) => p.data?.datos?.tipoMovimiento ?? '',
+        cellRenderer: CeldaDosNiveles,
+        cellRendererParams: {
+          principal: (f: Fila) => f.datos?.tipoMovimiento ?? '—',
+          secundario: (f: Fila) => formatearFecha(f.datos?.fechaMovimiento),
+        },
+      },
+      {
+        colId: 'estado',
+        headerName: 'Estado',
+        width: 115,
+        minWidth: 115,
+        valueGetter: (p) => (p.data ? estadoDe(p.data).texto : ''),
+        cellRenderer: EstadoCelda,
+        cellRendererParams: { estado: estadoDe },
+      },
+      {
+        colId: 'detalle',
+        headerName: 'Detalle',
+        minWidth: 128,
+        flex: 4,
+        valueGetter: (p) => (p.data ? detallesDe(p.data).join(' ') : ''),
+        cellRenderer: CeldaDosNiveles,
+        autoHeight: true,
+        cellRendererParams: {
+          completo: true,
+          principal: (f: Fila) => detallesDe(f).join('\n') || '—',
+          ayuda: (f: Fila) => detallesDe(f).join('\n'),
+        },
       },
     ];
   }
