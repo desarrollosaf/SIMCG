@@ -42,7 +42,7 @@ const ICONOS: Record<TipoConfirmacion, NombreIcono> = {
             type="button"
             class="btn btn--outline"
             [disabled]="solicitud.procesando()"
-            [attr.cdk-focus-initial]="solicitud.tipoEfectivo === 'peligro' ? '' : null"
+            [attr.cdkFocusInitial]="solicitud.tipoEfectivo === 'peligro' ? '' : null"
             (click)="solicitud.responder(false)"
           >
             {{ solicitud.textoCancelar ?? 'Cancelar' }}
@@ -53,7 +53,7 @@ const ICONOS: Record<TipoConfirmacion, NombreIcono> = {
             [class.btn--peligro]="solicitud.tipoEfectivo === 'peligro'"
             [class.btn--primary]="solicitud.tipoEfectivo !== 'peligro'"
             [disabled]="solicitud.procesando()"
-            [attr.cdk-focus-initial]="solicitud.tipoEfectivo === 'peligro' ? null : ''"
+            [attr.cdkFocusInitial]="solicitud.tipoEfectivo === 'peligro' ? null : ''"
             (click)="solicitud.confirmar()"
           >
             @if (solicitud.procesando()) {

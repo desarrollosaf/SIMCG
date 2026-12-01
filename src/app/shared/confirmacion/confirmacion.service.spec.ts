@@ -95,14 +95,14 @@ describe('ConfirmacionHost', () => {
     expect(el.querySelector('.aviso__icono svg')).not.toBeNull();
     const botones = el.querySelectorAll<HTMLButtonElement>('.modal__pie button');
     expect(botones[1].classList.contains('btn--primary')).toBe(true);
-    expect(botones[1].hasAttribute('cdk-focus-initial')).toBe(true);
-    expect(botones[0].hasAttribute('cdk-focus-initial')).toBe(false);
+    expect(botones[1].hasAttribute('cdkfocusinitial')).toBe(true);
+    expect(botones[0].hasAttribute('cdkfocusinitial')).toBe(false);
 
     void servicio.confirmar({ titulo: 'T', mensaje: 'M', peligro: true });
     fixture.detectChanges();
     const b2 = el.querySelectorAll<HTMLButtonElement>('.modal__pie button');
-    expect(b2[0].hasAttribute('cdk-focus-initial')).toBe(true);
-    expect(b2[1].hasAttribute('cdk-focus-initial')).toBe(false);
+    expect(b2[0].hasAttribute('cdkfocusinitial')).toBe(true);
+    expect(b2[1].hasAttribute('cdkfocusinitial')).toBe(false);
   });
 
   it('el botón puede mostrar un texto propio mientras procesa', async () => {

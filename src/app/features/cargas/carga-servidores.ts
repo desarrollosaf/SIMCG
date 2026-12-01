@@ -557,7 +557,7 @@ export class CargaServidores implements OnDestroy {
   /** Refleja en la tabla los renglones desmarcados (sin disparar el cambio de selección). */
   private sincronizarGrid(): void {
     const api = this.api;
-    if (!api) return;
+    if (!api || api.isDestroyed()) return;
     const excluidos = this.excluidos();
     this.sincronizando = true;
     try {
