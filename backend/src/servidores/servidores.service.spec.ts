@@ -59,7 +59,7 @@ describe('ServidoresService', () => {
     segundoApellido: null,
     rfc: 'LOPA010101',
     homoclave: 'AB1',
-    curp: 'LOPA010101MMCPNA09',
+    curp: 'LOXA010101MMCPXN09',
     cargo: 'ANALISTA',
     nivelCargo: '25-1',
     cveIssemym: null,
@@ -369,6 +369,17 @@ describe('ServidoresService', () => {
       expect(resultado.id).toBe(50);
     });
 
+    it('rechaza una CURP que no cuadra con el nombre y no crea nada', async () => {
+      await expect(
+        service.crear({ ...dto, curp: 'LOXJ010101MMCPXN09' }, 1),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'La CURP empieza con LOXJ pero por el nombre debería ser LOXA',
+        ),
+      );
+      expect(servidorModel.create).not.toHaveBeenCalled();
+    });
+
     it('responde 409 si la CURP ya existe y no crea nada', async () => {
       servidorModel.findOne.mockResolvedValue({ curp: dto.curp, rfc: 'OTRO' });
 
@@ -481,7 +492,7 @@ describe('ServidoresService', () => {
       segundoApellido: null,
       rfc: 'LOPA010101',
       homoclave: 'AB1',
-      curp: 'LOPA010101MMCPNA09',
+      curp: 'LOXA010101MMCPXN09',
       cargo: 'JEFA',
       nivelCargo: '25-1',
       cveIssemym: null,
@@ -524,6 +535,32 @@ describe('ServidoresService', () => {
 
       expect(servidor.update).not.toHaveBeenCalled();
       expect(bitacora.registrar).not.toHaveBeenCalled();
+    });
+
+    it('no valida la CURP contra el nombre si no cambió nada de eso (registro viejo)', async () => {
+      const servidor = servidorActual({
+        curp: 'XXXX010101MMCPXN09',
+        cargo: 'ANALISTA',
+      });
+      servidorModel.findByPk.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.actualizar(
+          1,
+          { ...dto, curp: 'XXXX010101MMCPXN09', segundoApellido: '' },
+          2,
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it('rechaza si cambia el nombre y la CURP ya no cuadra', async () => {
+      servidorModel.findByPk.mockResolvedValue(servidorActual());
+      userModel.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.actualizar(1, { ...dtoActualizar, nombre: 'LUIS' }, 2),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('guarda y registra en la bitácora el motivo y los cambios (antes y después)', async () => {

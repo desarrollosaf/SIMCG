@@ -246,7 +246,7 @@ export class ServidorMovimientos {
       headerName: 'Declaración (PDF)',
       headerClass: 'ag-center-aligned-header',
       cellClass: 'celda-centrada',
-      minWidth: 195,
+      minWidth: 230,
       flex: 1.3,
       sortable: false,
       cellRenderer: CeldaPdf,

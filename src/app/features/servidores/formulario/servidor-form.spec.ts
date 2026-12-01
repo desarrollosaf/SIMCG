@@ -145,7 +145,7 @@ describe('ServidorForm', () => {
       fechaInicio: '2026-01-01',
       rfc: 'ABCD010101',
       homoclave: 'XX1',
-      curp: 'ABCD010101HDFXYZ01',
+      curp: 'PEXL010101HDFRXS01',
       nombre: 'LUIS',
       primerApellido: 'PEREZ',
       cargo: 'ANALISTA',
@@ -167,6 +167,21 @@ describe('ServidorForm', () => {
     });
     // Tras guardar ya no pregunta por cambios.
     expect(c.form.dirty).toBe(false);
+  });
+
+  it('bloquea la CURP que no cuadra con el nombre y muestra el mensaje', () => {
+    const c: any = crear().componentInstance;
+    c.form.patchValue({
+      curp: 'PEXA010101HDFRXS01',
+      nombre: 'LUIS',
+      primerApellido: 'PEREZ',
+    });
+    expect(c.form.controls.curp.errors?.['curpNombre']).toBe(
+      'La CURP empieza con PEXA pero por el nombre debería ser PEXL',
+    );
+    expect(c.form.valid).toBe(false);
+    c.form.patchValue({ curp: 'PEXL010101HDFRXS01' });
+    expect(c.form.controls.curp.errors).toBeNull();
   });
 
   it('edición: muestra tipo y fechas del movimiento inicial en solo lectura', () => {

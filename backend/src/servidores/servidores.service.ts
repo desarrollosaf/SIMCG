@@ -26,6 +26,7 @@ import { ActualizarServidorDto } from './dto/actualizar-servidor.dto';
 import { CrearServidorDto } from './dto/crear-servidor.dto';
 import { DatosServidorDto } from './dto/datos-servidor.dto';
 import { ListarServidoresDto } from './dto/listar-servidores.dto';
+import { validarCurpContraDatos } from '../common/curp-nombre';
 import { BitacoraService } from './bitacora.service';
 import { Cambio, Valores, calcularCambios } from './servidores.cambios';
 import { permiteVersionLarga } from './movimientos.reglas';
@@ -268,6 +269,7 @@ export class ServidoresService {
    * falla el commit, se borra la declaración ya creada (compensación).
    */
   async crear(dto: CrearServidorDto, actorId: number) {
+    this.validarCurpConNombre(dto);
     await this.validarAlta(dto);
 
     const transaction = await this.sequelize.transaction();
@@ -317,6 +319,17 @@ export class ServidoresService {
    * movimiento). Las reutiliza la carga masiva para aplicar exactamente las
    * mismas reglas que el alta individual.
    */
+  // La CURP debe cuadrar con el nombre y los apellidos (Instructivo RENAPO).
+  validarCurpConNombre(
+    dto: Pick<
+      DatosServidorDto,
+      'curp' | 'nombre' | 'primerApellido' | 'segundoApellido'
+    >,
+  ): void {
+    const r = validarCurpContraDatos(dto);
+    if (!r.ok) throw new BadRequestException(r.diferencias.join('. '));
+  }
+
   async validarAlta(dto: CrearServidorDto): Promise<void> {
     await this.validarAdscripcion(dto);
     await this.validarHonorarios(dto.honorarios);
@@ -325,6 +338,13 @@ export class ServidoresService {
 
   async actualizar(id: number, dto: ActualizarServidorDto, actorId: number) {
     const servidor = await this.buscarServidor(id);
+    // Solo si cambió algo que influye en la CURP, para no bloquear registros viejos.
+    const cambioIdentidad =
+      (servidor.curp ?? '').toUpperCase() !== dto.curp.toUpperCase() ||
+      servidor.nombre !== dto.nombre ||
+      servidor.primerApellido !== dto.primerApellido ||
+      (servidor.segundoApellido || null) !== (dto.segundoApellido || null);
+    if (cambioIdentidad) this.validarCurpConNombre(dto);
     await this.validarAdscripcion(dto);
     await this.validarHonorarios(dto.honorarios);
     await this.validarDuplicados(dto, id);
@@ -647,7 +667,7 @@ export class ServidoresService {
     }
   }
 
-  private async validarTipoMovimiento(tipoId: number) {
+  async validarTipoMovimiento(tipoId: number) {
     const tipo =
       tipoId === TIPO_MOV_INTERESES
         ? null

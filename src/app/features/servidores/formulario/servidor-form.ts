@@ -1,5 +1,11 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   CatalogosService,
@@ -17,6 +23,7 @@ import {
 } from '../../../core/services/servidores.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmacionService } from '../../../shared/confirmacion/confirmacion.service';
+import { validarCurpContraDatos } from '../../../shared/utils/curp-nombre';
 import { Icono } from '../../../shared/icono/icono';
 import { Modal } from '../../../shared/modal/modal';
 import { CambioCampo, calcularCambios } from './cambios-servidor';
@@ -102,7 +109,7 @@ export class ServidorForm implements ConCambiosPendientes {
       fechaInicio: [''],
       rfc: ['', [Validators.required, Validators.pattern(RFC)]],
       homoclave: ['', [Validators.required, Validators.pattern(HOMOCLAVE)]],
-      curp: ['', [Validators.required, Validators.pattern(CURP)]],
+      curp: ['', [Validators.required, Validators.pattern(CURP), (c) => this.curpCuadra(c)]],
       nombre: ['', [Validators.required, Validators.maxLength(191)]],
       primerApellido: ['', [Validators.required, Validators.maxLength(191)]],
       segundoApellido: ['', [Validators.maxLength(191)]],
@@ -116,6 +123,13 @@ export class ServidorForm implements ConCambiosPendientes {
       // Solo en la edición: correo del usuario en Declaranet.
       email: ['', [Validators.email]],
     });
+
+    // La CURP depende del nombre y los apellidos: se revalida al cambiarlos.
+    for (const campo of ['nombre', 'primerApellido', 'segundoApellido'] as const) {
+      this.form.controls[campo].valueChanges.subscribe(() =>
+        this.form.controls.curp.updateValueAndValidity({ emitEvent: false }),
+      );
+    }
 
     // Cascada dependencia -> dirección -> departamento. Al cargar un servidor se
     // parchea sin emitir eventos para no borrar la selección guardada.
@@ -152,6 +166,36 @@ export class ServidorForm implements ConCambiosPendientes {
     const valor = campo.value.toUpperCase();
     this.form.controls[control].setValue(valor, { emitEvent: false });
     campo.value = valor;
+  }
+
+  /**
+   * La CURP debe cuadrar con nombre y apellidos. En la edición solo se exige si
+   * cambió la CURP, el nombre o los apellidos (igual que el backend).
+   */
+  private curpCuadra(c: AbstractControl): ValidationErrors | null {
+    const g = c.parent;
+    if (!g || !CURP.test(String(c.value ?? ''))) return null;
+    const nombre = String(g.get('nombre')?.value ?? '').trim();
+    const primerApellido = String(g.get('primerApellido')?.value ?? '').trim();
+    const segundoApellido = String(g.get('segundoApellido')?.value ?? '').trim();
+    if (!nombre || !primerApellido) return null;
+    const d = this.detalle();
+    if (
+      d &&
+      (d.curp ?? '').toUpperCase() === String(c.value).toUpperCase() &&
+      d.nombre === nombre &&
+      d.primerApellido === primerApellido &&
+      (d.segundoApellido ?? '') === segundoApellido
+    ) {
+      return null;
+    }
+    const r = validarCurpContraDatos({
+      curp: String(c.value),
+      nombre,
+      primerApellido,
+      segundoApellido,
+    });
+    return r.ok ? null : { curpNombre: r.diferencias.join('. ') };
   }
 
   invalido(control: keyof ServidorForm['form']['controls']): boolean {

@@ -141,7 +141,11 @@
             (input)="mayusculas('curp', $event)"
           />
           @if (invalido('curp')) {
-            <small class="error">Captura una CURP válida de 18 caracteres.</small>
+            @if (form.controls.curp.errors?.['curpNombre']; as mensaje) {
+              <small class="error">{{ mensaje }}</small>
+            } @else {
+              <small class="error">Captura una CURP válida de 18 caracteres.</small>
+            }
           }
         </div>
 
