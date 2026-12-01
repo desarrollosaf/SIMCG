@@ -1,12 +1,13 @@
 import { Component, computed, signal, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import Swal from 'sweetalert2';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef } from 'ag-grid-community';
 import { ROLES_SIMCG } from '../../../core/access/acceso-por-rol';
 import { AuthService } from '../../../core/services/auth.service';
 import { UsuarioAcceso, UsuariosService } from '../../../core/services/usuarios.service';
+import { firstValueFrom } from 'rxjs';
+import { ConfirmacionService } from '../../../shared/confirmacion/confirmacion.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
   AG_GRID_COLUMNA_BASE,
@@ -33,6 +34,7 @@ export class Usuarios {
   private readonly usuariosService = inject(UsuariosService);
   private readonly authService = inject(AuthService);
   private readonly toastService = inject(ToastService);
+  private readonly confirmacion = inject(ConfirmacionService);
 
   protected readonly roles = ROLES_SIMCG;
   protected readonly usuarios = signal<UsuarioAcceso[]>([]);
@@ -83,7 +85,7 @@ export class Usuarios {
       cellRendererParams: {
         label: 'Baja',
         onClick: (data: UsuarioAcceso) => this.baja(data),
-        visible: (data: UsuarioAcceso) => data.id !== this.authService.currentUser()?.id,
+        visible: (data: UsuarioAcceso) => !this.esUsuarioActual(data),
       },
     },
   ];
@@ -145,24 +147,25 @@ export class Usuarios {
   }
 
   /** Tras dar acceso se ofrece bajar la ficha (ficha.pdf), como hacía el sistema viejo. */
-  ofrecerFicha(usuario: UsuarioAcceso): void {
-    Swal.fire({
-      title: 'Acceso otorgado',
-      text: `¿Quieres descargar la ficha de registro de ${usuario.nombre}?`,
-      icon: 'success',
-      showCancelButton: true,
-      reverseButtons: true,
-      confirmButtonText: 'Descargar ficha',
-      cancelButtonText: 'Ahora no',
-      confirmButtonColor: 'var(--brand-primary)',
-      cancelButtonColor: 'var(--brand-muted)',
-    }).then((resultado) => {
-      if (!resultado.isConfirmed) return;
+  /** Si aún no se conoce al usuario en sesión no se oculta nada: el backend rechaza la auto-baja. */
+  private esUsuarioActual(usuario: UsuarioAcceso): boolean {
+    const actual = this.authService.currentUser();
+    return actual != null && Number(actual.id) === Number(usuario.id);
+  }
 
-      this.usuariosService.ficha(usuario.id).subscribe({
-        next: (blob) => descargarBlob(blob, 'ficha.pdf'),
-        error: (err: HttpErrorResponse) => this.errorFicha(err),
-      });
+  async ofrecerFicha(usuario: UsuarioAcceso): Promise<void> {
+    const aceptado = await this.confirmacion.confirmar({
+      tipo: 'exito',
+      titulo: 'Acceso otorgado',
+      mensaje: `¿Quieres descargar la ficha de registro de ${usuario.nombre}?`,
+      textoConfirmar: 'Descargar ficha',
+      textoCancelar: 'Ahora no',
+    });
+    if (!aceptado) return;
+
+    this.usuariosService.ficha(usuario.id).subscribe({
+      next: (blob) => descargarBlob(blob, 'ficha.pdf'),
+      error: (err: HttpErrorResponse) => this.errorFicha(err),
     });
   }
 
@@ -170,29 +173,23 @@ export class Usuarios {
     this.toastService.error(this.mensaje(err) ?? 'No se pudo generar la ficha.');
   }
 
-  baja(usuario: UsuarioAcceso): void {
-    Swal.fire({
-      title: '¿Dar de baja este usuario?',
-      text: `${usuario.nombre} perderá el acceso al sistema.`,
-      icon: 'warning',
-      showCancelButton: true,
-      reverseButtons: true,
-      confirmButtonText: 'Sí, dar de baja',
-      cancelButtonText: 'Cancelar',
-      confirmButtonColor: 'var(--brand-danger)',
-      cancelButtonColor: 'var(--brand-muted)',
-    }).then((resultado) => {
-      if (!resultado.isConfirmed) return;
-
-      this.usuariosService.baja(usuario.id).subscribe({
-        next: () => {
-          this.toastService.success('Usuario dado de baja.');
-          this.cargar();
-        },
-        error: (err: HttpErrorResponse) =>
-          this.toastService.error(this.mensaje(err) ?? 'No se pudo dar de baja al usuario.'),
+  async baja(usuario: UsuarioAcceso): Promise<void> {
+    try {
+      const confirmado = await this.confirmacion.confirmar({
+        tipo: 'peligro',
+        titulo: '¿Dar de baja este usuario?',
+        mensaje: `${usuario.nombre} perderá el acceso al sistema.`,
+        textoConfirmar: 'Sí, dar de baja',
+        alConfirmar: () => firstValueFrom(this.usuariosService.baja(usuario.id)),
       });
-    });
+      if (!confirmado) return;
+      this.toastService.success('Usuario dado de baja.');
+      this.cargar();
+    } catch (error) {
+      this.toastService.error(
+        this.mensaje(error as HttpErrorResponse) ?? 'No se pudo dar de baja al usuario.',
+      );
+    }
   }
 
   private mensaje(err: HttpErrorResponse): string | null {

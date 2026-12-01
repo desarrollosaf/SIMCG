@@ -385,47 +385,6 @@ kbd {
   --bs-dropdown-link-hover-color: var(--accent-text);
 }
 
-/* ---------- SweetAlert2 según tema ---------- */
-.swal2-popup {
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--border);
-}
-
-.swal2-title,
-.swal2-html-container {
-  color: var(--ink);
-}
-
-.swal2-html-container {
-  color: var(--muted);
-}
-
-.swal2-container.swal2-backdrop-show,
-.swal2-container.swal2-noanimation {
-  background: var(--overlay);
-}
-
-.swal2-input,
-.swal2-textarea,
-.swal2-select {
-  background: var(--surface-2);
-  color: var(--ink);
-  border-color: var(--border);
-}
-
-.swal2-footer {
-  border-color: var(--border);
-  color: var(--muted);
-}
-
-/* El fondo blanco del icono de SweetAlert2 debe seguir a la superficie. */
-.swal2-icon .swal2-success-fix,
-.swal2-icon .swal2-success-circular-line-left,
-.swal2-icon .swal2-success-circular-line-right {
-  background: var(--surface) !important;
-}
-
 // Filas con alto automático: todo el contenido de la celda va centrado vertical.
 .ag-theme-quartz .ag-cell,
 .ag-cell {
