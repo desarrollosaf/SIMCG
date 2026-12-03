@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
 
@@ -11,17 +11,15 @@ export class HealthController {
     @InjectConnection('declaranet') private readonly declaranet: Sequelize,
   ) {}
 
+  // Público: solo dice si todo está bien, sin detallar qué base falla.
   @Get()
   async check() {
     const [principal, declaranet] = await Promise.all([
       this.probar(this.principal),
       this.probar(this.declaranet),
     ]);
-    return {
-      status: principal === 'ok' && declaranet === 'ok' ? 'ok' : 'error',
-      principal,
-      declaranet,
-    };
+    if (principal === 'ok' && declaranet === 'ok') return { status: 'ok' };
+    throw new ServiceUnavailableException({ status: 'error' });
   }
 
   private async probar(conexion: Sequelize): Promise<Estado> {

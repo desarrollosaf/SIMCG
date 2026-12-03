@@ -9,12 +9,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { respuestaPdf } from '../documentos/respuestas';
-import { ROLES_SIMCG } from '../roles/roles.constants';
+import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
 import { DeclaracionPdfService, NOMBRE_PDF } from './declaracion-pdf.service';
 
-// Como el middleware roleConsulta del sistema anterior: Consulta, Administrador,
-// Estadistica y Estadistica2 (el rol Registro no abre estos PDF).
-const ROLES_PDF = ROLES_SIMCG.filter((rol) => rol !== 'Registro');
+// Igual que el sistema anterior y el frontend: solo Administrador y Consulta.
+const ROLES_PDF = [ROL_ADMINISTRADOR, 'Consulta'];
 
 @Controller('servidores/:servidorId/declaraciones/:declaracionId')
 @UseGuards(JwtAuthGuard, RolesGuard)

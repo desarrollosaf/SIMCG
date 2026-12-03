@@ -1,0 +1,16 @@
+node_modules
+dist
+.angular
+coverage
+.git
+.vscode
+.claude
+docs
+respaldos
+backend
+docker
+*.md
+*.sql
+*.log
+.env
+.env.*

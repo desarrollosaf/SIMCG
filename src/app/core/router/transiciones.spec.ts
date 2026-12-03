@@ -15,14 +15,18 @@ const ruta = (...segmentos: string[][]): ActivatedRouteSnapshot => {
 };
 
 describe('transiciones de página', () => {
-  it('omite la transición si solo cambia un modal hijo del mismo módulo', () => {
-    expect(debeOmitirTransicion(['servidores'], ['servidores', '12', 'movimientos'])).toBe(true);
-    expect(debeOmitirTransicion(['servidores', '12', 'movimientos'], ['servidores'])).toBe(true);
-    expect(debeOmitirTransicion(['servidores'], ['servidores'])).toBe(true);
+  it('omite la transición si solo cambia un modal hijo de la misma pantalla', () => {
+    const lista = ['padron', 'servidores'];
+    expect(debeOmitirTransicion(lista, [...lista, '12', 'movimientos'])).toBe(true);
+    expect(debeOmitirTransicion([...lista, '12', 'movimientos'], lista)).toBe(true);
+    expect(debeOmitirTransicion(lista, lista)).toBe(true);
   });
 
-  it('anima cuando cambia el primer segmento', () => {
-    expect(debeOmitirTransicion(['home'], ['servidores'])).toBe(false);
+  it('anima cuando cambia de pantalla, aunque sea del mismo grupo', () => {
+    expect(debeOmitirTransicion(['home'], ['padron', 'servidores'])).toBe(false);
+    expect(debeOmitirTransicion(['padron', 'servidores'], ['padron', 'carga-registros'])).toBe(
+      false,
+    );
     expect(debeOmitirTransicion([], ['home'])).toBe(false);
   });
 
@@ -35,8 +39,8 @@ describe('transiciones de página', () => {
     const transition = { skipTransition: vi.fn() };
     alCrearTransicion({
       transition,
-      from: ruta(['servidores']),
-      to: ruta(['servidores'], ['nuevo']),
+      from: ruta(['padron', 'servidores']),
+      to: ruta(['padron', 'servidores'], ['nuevo']),
     } as any);
     expect(transition.skipTransition).toHaveBeenCalledTimes(1);
 

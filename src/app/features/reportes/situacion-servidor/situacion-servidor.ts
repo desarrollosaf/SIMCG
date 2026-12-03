@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, SortChangedEvent } from 'ag-grid-community';
@@ -16,12 +16,21 @@ import { inicialesDe } from '../../../shared/ag-grid/avatar-iniciales';
 import { BotonIconoCelda } from '../../../shared/ag-grid/boton-icono-celda';
 import { CeldaDosNiveles } from '../../../shared/ag-grid/celda-dos-niveles';
 import { ListaTarjetas } from '../../../shared/ag-grid/lista-tarjetas';
+import { Ayuda } from '../../../shared/ayuda/ayuda';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
 import { Icono } from '../../../shared/icono/icono';
 import { Paginador } from '../../../shared/paginador/paginador';
-import { PdfIndividualModal, nombreServidor } from '../modales/pdf-individual-modal';
-import { TAMANOS_PAGINA_REPORTE } from '../reportes-presentacion';
+import {
+  ENCABEZADO_ADSCRIPCION,
+  adscripcionTexto,
+  direccionDepartamento,
+} from '../../../shared/utils/adscripcion';
+import {
+  PdfIndividualModal,
+  nombreServidor,
+} from '../../../shared/reportes/modales/pdf-individual-modal';
+import { TAMANOS_PAGINA_REPORTE } from '../../../shared/reportes/reportes-presentacion';
 
 const CONSULTA_MOVIL = '(max-width: 767.98px)';
 
@@ -38,7 +47,7 @@ const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g,
 
 const pajares = new WeakMap<ServidorSituacion, string>();
 
-/** Búsqueda por palabras en nombre, CURP, dependencia y dirección (como el buscador del viejo). */
+/** Búsqueda por palabras en nombre, CURP, dependencia, dirección y departamento (como el buscador del viejo). */
 export function filtrarServidores(filas: ServidorSituacion[], texto: string): ServidorSituacion[] {
   const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return filas;
@@ -46,7 +55,9 @@ export function filtrarServidores(filas: ServidorSituacion[], texto: string): Se
     let pajar = pajares.get(s);
     if (pajar === undefined) {
       pajar = sinAcentos(
-        [nombreServidor(s), s.curp, s.dependencia, s.direccion].filter(Boolean).join(' '),
+        [nombreServidor(s), s.curp, s.dependencia, s.direccion, s.departamento]
+          .filter(Boolean)
+          .join(' '),
       );
       pajares.set(s, pajar);
     }
@@ -75,11 +86,15 @@ const SIN_ORDEN_LOCAL = () => 0;
  * Consulta individual por servidor público: lista de servidores y, por cada uno, el PDF con sus
  * declaraciones. La lista llega completa y búsqueda, orden y paginación se hacen en el navegador.
  */
+/** Milisegundos que se espera tras la última tecla antes de filtrar. */
+const ESPERA_BUSQUEDA_MS = 300;
+
 @Component({
   selector: 'app-reportes-situacion-servidor',
   standalone: true,
   imports: [
     AgGridAngular,
+    Ayuda,
     BarraAcciones,
     EstadoError,
     EstadoVacio,
@@ -131,7 +146,7 @@ export class ReportesSituacionServidor {
   protected readonly tituloTarjeta = (s: ServidorSituacion) => nombreServidor(s);
   protected readonly subtituloTarjeta = (s: ServidorSituacion) => s.curp;
   protected readonly detalleTarjeta = (s: ServidorSituacion) =>
-    [s.dependencia, s.direccion ?? SIN_REGISTRO].filter(Boolean).join(' · ');
+    [s.dependencia, s.direccion ?? SIN_REGISTRO, s.departamento].filter(Boolean).join(' · ');
   protected readonly inicialesTarjeta = (s: ServidorSituacion) =>
     inicialesDe(s.nombre, s.primerApellido);
 
@@ -159,13 +174,18 @@ export class ReportesSituacionServidor {
     },
     {
       colId: 'dependencia',
-      headerName: 'Dependencia / dirección',
+      headerName: ENCABEZADO_ADSCRIPCION,
       minWidth: 220,
       flex: 2.4,
       cellRenderer: CeldaDosNiveles,
+      autoHeight: true,
       cellRendererParams: {
+        completo: true,
         principal: (s: ServidorSituacion) => s.dependencia,
-        secundario: (s: ServidorSituacion) => s.direccion ?? SIN_REGISTRO,
+        secundario: (s: ServidorSituacion) =>
+          direccionDepartamento(s.direccion ?? SIN_REGISTRO, s.departamento),
+        ayuda: (s: ServidorSituacion) =>
+          adscripcionTexto(s.dependencia, s.direccion, s.departamento),
       },
     },
     {
@@ -183,6 +203,11 @@ export class ReportesSituacionServidor {
       },
     },
   ];
+
+  private temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined;
+  private readonly limpiarTemporizador = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.temporizadorBusqueda),
+  );
 
   constructor() {
     this.cargar();
@@ -215,9 +240,15 @@ export class ReportesSituacionServidor {
     this.pagina.set(0);
   }
 
+  // Espera a que termine de escribir antes de filtrar (como la lista de servidores públicos).
   protected alEscribir(evento: Event): void {
-    this.textoBusqueda.set((evento.target as HTMLInputElement).value);
-    this.pagina.set(0);
+    const texto = (evento.target as HTMLInputElement).value;
+    clearTimeout(this.temporizadorBusqueda);
+    this.temporizadorBusqueda = setTimeout(() => {
+      this.temporizadorBusqueda = undefined;
+      this.textoBusqueda.set(texto);
+      this.pagina.set(0);
+    }, ESPERA_BUSQUEDA_MS);
   }
 
   protected cambiarLimite(limite: number): void {

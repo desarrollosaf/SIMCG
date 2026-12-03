@@ -1,4 +1,4 @@
-import { Estadisticas } from '../../core/services/reportes.service';
+import { Estadisticas } from '../../core/services/estadisticas.service';
 import { ConstructorOpciones } from '../../shared/grafica/grafica';
 import { Paleta } from '../../shared/grafica/paleta';
 import { TablaDatos } from '../../shared/utils/exportar-tabla';
@@ -75,10 +75,10 @@ interface DefinicionBarras {
 }
 
 /**
- * Barras horizontales agrupadas, como las de Highcharts del sistema viejo.
+ * Barras verticales agrupadas (columnas), a pedido del usuario.
  * En pantalla el título va en el HTML de la tarjeta; al exportar entra en la imagen.
  */
-function barrasHorizontales(def: DefinicionBarras, paleta: Paleta, exportando: boolean) {
+function barrasVerticales(def: DefinicionBarras, paleta: Paleta, exportando: boolean) {
   return {
     backgroundColor: paleta.fondo,
     textStyle: { color: paleta.texto },
@@ -98,37 +98,37 @@ function barrasHorizontales(def: DefinicionBarras, paleta: Paleta, exportando: b
       itemHeight: 10,
     },
     grid: {
-      top: exportando ? 70 : 16,
+      top: exportando ? 78 : 28,
       left: 16,
-      right: 48,
-      bottom: 64,
+      right: 16,
+      bottom: 40,
       containLabel: true,
     },
     xAxis: {
+      type: 'category',
+      data: def.categorias,
+      axisLabel: { color: paleta.texto, interval: 0, width: 110, overflow: 'break' },
+      axisLine: { lineStyle: { color: paleta.borde } },
+      axisTick: { show: false },
+    },
+    yAxis: {
       type: 'value',
       min: 0,
       minInterval: 1,
       name: def.ejeValores,
       nameLocation: 'middle',
-      nameGap: 30,
+      nameGap: 40,
       nameTextStyle: { color: paleta.suave },
       axisLabel: { color: paleta.suave },
       splitLine: { lineStyle: { color: paleta.borde } },
-    },
-    yAxis: {
-      type: 'category',
-      inverse: true,
-      data: def.categorias,
-      axisLabel: { color: paleta.texto },
-      axisLine: { lineStyle: { color: paleta.borde } },
-      axisTick: { show: false },
     },
     series: def.series.map((serie, i) => ({
       name: serie.nombre,
       type: 'bar',
       data: serie.datos,
-      itemStyle: { color: paleta.series[i], borderRadius: [0, 4, 4, 0] },
-      label: { show: true, position: 'right', color: paleta.texto },
+      barMaxWidth: 48,
+      itemStyle: { color: paleta.series[i], borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: 'top', color: paleta.texto },
     })),
   };
 }
@@ -136,7 +136,7 @@ function barrasHorizontales(def: DefinicionBarras, paleta: Paleta, exportando: b
 export function opcionesMovimientos(d: Estadisticas): ConstructorOpciones {
   const { categorias, presentaron, noPresentaron } = datosMovimientos(d);
   return (paleta, exportando) =>
-    barrasHorizontales(
+    barrasVerticales(
       {
         titulo: TITULO_MOVIMIENTOS,
         subtitulo: subtituloMovimientos(d),
@@ -154,7 +154,7 @@ export function opcionesMovimientos(d: Estadisticas): ConstructorOpciones {
 
 export function opcionesOficios(d: Estadisticas): ConstructorOpciones {
   return (paleta, exportando) =>
-    barrasHorizontales(
+    barrasVerticales(
       {
         titulo: TITULO_OFICIOS,
         subtitulo: SUBTITULO_OFICIOS,

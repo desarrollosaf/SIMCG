@@ -1,0 +1,44 @@
+<app-modal
+  tamano="md"
+  titulo="PDF Individual"
+  [subtitulo]="nombre()"
+  [bloqueado]="guardando()"
+  (cerrar)="cerrar.emit()"
+>
+  <form id="form-pdf-individual" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <div class="campo">
+      <label for="pi-soporte">Documentación soporte: *</label>
+      <textarea
+        id="pi-soporte"
+        rows="3"
+        cdkFocusInitial
+        formControlName="observaciones"
+        maxlength="5000"
+        placeholder="Observaciones que aparecerán en el documento"
+        [attr.aria-invalid]="invalido()"
+      ></textarea>
+      @if (invalido()) {
+        <span class="error">{{
+          form.controls.observaciones.errors?.['sinEtiquetas'] ??
+            'Captura la documentación soporte.'
+        }}</span>
+      }
+    </div>
+  </form>
+
+  <div modal-pie>
+    <button
+      type="submit"
+      form="form-pdf-individual"
+      class="btn btn--primary"
+      [disabled]="guardando()"
+    >
+      @if (guardando()) {
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Generando…</span>
+      } @else {
+        <span>Guardar</span>
+      }
+    </button>
+  </div>
+</app-modal>

@@ -6,8 +6,10 @@ import {
 } from '../../../core/services/catalogos.service';
 import { ReportesService } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { Ayuda } from '../../../shared/ayuda/ayuda';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { Icono } from '../../../shared/icono/icono';
+import { RangoFechas } from '../../../shared/rango-fechas/rango-fechas';
 import { descargarBlob, nombreDeContentDisposition } from '../../../shared/utils/descarga';
 
 /** Valor del selector que pide todas las dependencias (no depende del tamaño del catálogo). */
@@ -17,7 +19,7 @@ export const TODAS = 'TODAS';
 @Component({
   selector: 'app-reportes-general',
   standalone: true,
-  imports: [BarraAcciones, Icono],
+  imports: [Ayuda, BarraAcciones, Icono, RangoFechas],
   templateUrl: './general.html',
   styleUrl: './general.scss',
 })
@@ -57,10 +59,7 @@ export class ReportesGeneral {
     });
   }
 
-  protected alCambiar(
-    campo: 'dependencia' | 'fechaInicio' | 'fechaFin' | 'tipoMovimiento' | 'enviados',
-    evento: Event,
-  ): void {
+  protected alCambiar(campo: 'dependencia' | 'tipoMovimiento' | 'enviados', evento: Event): void {
     this[campo].set((evento.target as HTMLInputElement | HTMLSelectElement).value);
   }
 
@@ -68,10 +67,6 @@ export class ReportesGeneral {
     if (this.exportando()) return;
     if (!this.completo()) {
       this.toast.error('Favor de llenar todos los campos');
-      return;
-    }
-    if (this.fechaFin() < this.fechaInicio()) {
-      this.toast.error('La fecha de término no puede ser anterior a la de inicio');
       return;
     }
     this.exportando.set(true);

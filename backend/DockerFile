@@ -40,12 +40,17 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # nest build copia src/assets y src/plantillas dentro de dist (ver nest-cli.json)
 COPY --from=build /app/dist ./dist
+# Sin source maps en produccion, por si alguno se colara en el build.
+RUN find dist -name '*.map' -delete
 
 # sequelize-cli no lee dist/: .sequelizerc y las migraciones viajan tal cual.
 COPY .sequelizerc ./.sequelizerc
 COPY src/database ./src/database
 
-RUN mkdir -p /app/uploads
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
+
+# Sin privilegios de root (la imagen node trae el usuario "node").
+USER node
 
 EXPOSE 3065
 

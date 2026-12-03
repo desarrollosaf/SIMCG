@@ -1,3 +1,4 @@
+import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -9,6 +10,9 @@ import { User } from '../database/models/user.model';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
+  const registroAuditoria = {
+    registrar: jest.fn().mockResolvedValue(undefined),
+  };
   let service: AuthService;
   let hashLaravel: string;
 
@@ -20,7 +24,7 @@ describe('AuthService', () => {
   };
   const config = {
     get: jest.fn((clave: string) =>
-      clave === 'auth.jwtSecret' ? 'secreto' : 28800,
+      clave === 'auth.jwtSecret' ? 'secreto' : undefined,
     ),
   };
 
@@ -53,6 +57,7 @@ describe('AuthService', () => {
         { provide: getModelToken(ModelHasRole), useValue: modelHasRoleModel },
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: config },
+        { provide: RegistroAuditoriaService, useValue: registroAuditoria },
       ],
     }).compile();
     service = modulo.get(AuthService);
@@ -75,9 +80,27 @@ describe('AuthService', () => {
     });
     expect(jwtService.signAsync).toHaveBeenCalledWith(
       { sub: 7, email: 'ana@correo.com', roles: ['Administrador'] },
-      expect.objectContaining({ secret: 'secreto', expiresIn: 28800 }),
+      expect.objectContaining({
+        secret: 'secreto',
+        expiresIn: expect.any(Number) as unknown,
+      }),
     );
+    // Caduca como máximo dentro de una semana (cierre semanal).
+    const [, opciones] = jwtService.signAsync.mock.calls[0] as [
+      unknown,
+      { expiresIn: number },
+    ];
+    const { expiresIn } = opciones;
+    expect(expiresIn).toBeGreaterThan(0);
+    expect(expiresIn).toBeLessThanOrEqual(7 * 24 * 3600);
     expect(JSON.stringify(resultado)).not.toContain('password');
+    expect(registroAuditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        evento: 'login',
+        auditableId: 7,
+        usuarioId: 7,
+      }),
+    );
   });
 
   it('rechaza una contraseña incorrecta con el mensaje genérico', async () => {
@@ -85,6 +108,13 @@ describe('AuthService', () => {
 
     await expect(service.login('ana@correo.com', 'mala')).rejects.toThrow(
       new UnauthorizedException('Credenciales inválidas'),
+    );
+    expect(registroAuditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        evento: 'login_failed',
+        usuarioId: 7,
+        nuevos: { motivo: 'contraseña' },
+      }),
     );
   });
 
@@ -94,6 +124,8 @@ describe('AuthService', () => {
     await expect(service.login('nadie@correo.com', 'x')).rejects.toThrow(
       new UnauthorizedException('Credenciales inválidas'),
     );
+    // Un correo que no existe no es de ningún usuario: no se registra.
+    expect(registroAuditoria.registrar).not.toHaveBeenCalled();
   });
 
   it('rechaza al usuario sin rol', async () => {
@@ -114,17 +146,6 @@ describe('AuthService', () => {
 
     await expect(service.login('ana@correo.com', 'secreto123')).rejects.toThrow(
       new UnauthorizedException('Credenciales inválidas'),
-    );
-  });
-
-  it('perfil devuelve el usuario actual y rechaza si la sesión ya no es vigente', async () => {
-    userModel.findOne.mockResolvedValue(usuarioBase());
-    sequelize.query.mockResolvedValue([{ nombre: 'Administrador' }]);
-    await expect(service.perfil(7)).resolves.toMatchObject({ id: 7 });
-
-    sequelize.query.mockResolvedValue([]);
-    await expect(service.perfil(7)).rejects.toBeInstanceOf(
-      UnauthorizedException,
     );
   });
 

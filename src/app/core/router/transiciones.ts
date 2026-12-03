@@ -12,11 +12,17 @@ export function segmentosDe(snapshot: ActivatedRouteSnapshot): string[] {
 }
 
 /**
- * La transición de página solo aplica cuando cambia el primer segmento de la URL (de módulo).
- * Abrir o cerrar un modal hijo del mismo módulo, o cambiar solo query params, no la anima.
+ * Una pantalla se identifica por grupo y hoja (p. ej. padron/servidores); los segmentos
+ * siguientes son modales hijos (padron/servidores/12/editar).
+ */
+const pantallaDe = (segmentos: string[]) => segmentos.slice(0, 2).join('/');
+
+/**
+ * La transición de página solo aplica cuando cambia de pantalla. Abrir o cerrar un modal
+ * hijo de la misma pantalla, o cambiar solo query params, no la anima.
  */
 export function debeOmitirTransicion(desde: string[], hacia: string[]): boolean {
-  return (desde[0] ?? '') === (hacia[0] ?? '');
+  return pantallaDe(desde) === pantallaDe(hacia);
 }
 
 /** Para `withViewTransitions({ onViewTransitionCreated })`. */

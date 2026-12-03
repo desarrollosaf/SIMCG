@@ -9,7 +9,7 @@ services:
         BASE_HREF: ${BASE_HREF:-/}
     container_name: simcg-frontend
     ports:
-      - "8094:80"
+      - "8094:8080"
     restart: always
     depends_on:
       - backend

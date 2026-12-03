@@ -204,7 +204,7 @@ export class BuscadorGlobal {
             id: `bg-srv-${f.id}`,
             titulo: resaltar(f.nombre, res.q),
             detalle: resaltar(f.curp ?? '', res.q),
-            destino: `/servidores/${f.id}/movimientos`,
+            destino: `/padron/servidores/${f.id}/movimientos`,
           })),
         );
         if (this.seleccion() >= this.resultados().length) this.seleccion.set(0);

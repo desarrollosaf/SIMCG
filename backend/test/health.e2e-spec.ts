@@ -36,23 +36,16 @@ describe('Health (e2e)', () => {
     const res = await request(app.getHttpServer()).get('/api/health');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      status: 'ok',
-      principal: 'ok',
-      declaranet: 'ok',
-    });
+    expect(res.body).toEqual({ status: 'ok' });
   });
 
-  it('GET /api/health marca error si una conexión falla', async () => {
+  it('GET /api/health responde 503 sin detallar qué base falla', async () => {
     principal.authenticate.mockResolvedValue(undefined);
     declaranet.authenticate.mockRejectedValue(new Error('sin conexión'));
 
     const res = await request(app.getHttpServer()).get('/api/health');
 
-    expect(res.body).toEqual({
-      status: 'error',
-      principal: 'ok',
-      declaranet: 'error',
-    });
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ status: 'error' });
   });
 });

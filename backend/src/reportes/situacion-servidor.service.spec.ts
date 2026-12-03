@@ -150,8 +150,10 @@ describe('SituacionServidorService', () => {
           segundoApellido: null,
           curp: 'X',
           tipoDireccionId: 4,
+          tipoDepartamentoId: 9,
           dependencia: { nombre: 'Dep' },
           direccion: { nombre: 'Dir' },
+          departamento: { nombre: 'Depto' },
         },
         {
           id: 8,
@@ -160,8 +162,10 @@ describe('SituacionServidorService', () => {
           segundoApellido: 'Luna',
           curp: null,
           tipoDireccionId: null,
+          tipoDepartamentoId: null,
           dependencia: null,
           direccion: null,
+          departamento: null,
         },
       ]);
       expect(await servicio.servidores()).toEqual([
@@ -173,6 +177,7 @@ describe('SituacionServidorService', () => {
           curp: 'X',
           dependencia: 'Dep',
           direccion: 'Dir',
+          departamento: 'Depto',
         },
         {
           id: 8,
@@ -182,6 +187,7 @@ describe('SituacionServidorService', () => {
           curp: null,
           dependencia: '',
           direccion: null,
+          departamento: null,
         },
       ]);
     });

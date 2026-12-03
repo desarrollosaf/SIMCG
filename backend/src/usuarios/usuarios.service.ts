@@ -8,6 +8,7 @@ import { Sequelize } from 'sequelize-typescript';
 import { QueryTypes, Transaction } from 'sequelize';
 import { User } from '../database/models/user.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { TipoDepartamento } from '../database/models/tipo-departamento.model';
 import { TipoDependencia } from '../database/models/tipo-dependencia.model';
 import {
   MODEL_TYPE_USER,
@@ -16,6 +17,8 @@ import {
 import { Rol } from '../database/models/rol.model';
 import { Folio } from '../database/models/folio.model';
 import { TipoDireccion } from '../database/models/tipo-direccion.model';
+import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
+import { TIPO_USUARIO } from '../auditoria/tipos';
 import { PdfService } from '../documentos/pdf.service';
 import {
   PlantillasService,
@@ -42,6 +45,7 @@ export class UsuariosService {
     @InjectModel(Folio) private readonly folioModel: typeof Folio,
     private readonly pdf: PdfService,
     private readonly plantillas: PlantillasService,
+    private readonly registroAuditoria: RegistroAuditoriaService,
   ) {}
 
   async listar() {
@@ -68,55 +72,137 @@ export class UsuariosService {
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
 
-  async darAcceso(dto: AccesoDto, actorId: number) {
-    const userId = await this.sequelize.transaction(async (transaction) => {
-      const servidor = await this.servidorModel.findOne({
-        where: { rfc: dto.rfc, curp: dto.curp, homoclave: dto.homoclave },
-        transaction,
-      });
-      if (!servidor) {
-        throw new NotFoundException('No existe registro del servidor público');
-      }
-
-      const user = await this.userModel.findOne({
-        where: { servidorPublicoId: servidor.id },
-        order: [['id', 'ASC']],
-        transaction,
-      });
-      if (!user) {
-        throw new NotFoundException(
-          'El servidor público no tiene usuario en Declaranet',
-        );
-      }
-
-      if (user.id === actorId) {
-        throw new BadRequestException('No puedes cambiar tu propio rol');
-      }
-
-      const rol = await this.rolModel.findOne({
-        where: { name: dto.rol, guardName: 'web' },
-        transaction,
-      });
-      if (!rol) {
-        throw new BadRequestException('El rol no es válido');
-      }
-
-      await user.update({ verificacion: true }, { transaction });
-      // Un solo rol por usuario: se reemplazan los que tuviera.
-      await this.modelHasRoleModel.destroy({
-        where: { modelType: MODEL_TYPE_USER, modelId: user.id },
-        transaction,
-      });
-      await this.modelHasRoleModel.create(
-        { roleId: rol.id, modelType: MODEL_TYPE_USER, modelId: user.id },
-        { transaction },
-      );
-
-      // Un usuario conserva su folio de ficha aunque se le cambie el rol.
-      await this.folioDelUsuario(user.id, transaction);
-
-      return user.id;
+  /**
+   * Revisa a quién se le va a dar acceso: existencia del servidor público (incluso
+   * dado de baja), cuenta en Declaranet y acceso actual a SIMCG. Solo lee.
+   */
+  async candidato(curp: string, actorId: number) {
+    const servidor = await this.servidorModel.findOne({
+      where: { curp },
+      paranoid: false,
+      include: [
+        { model: TipoDependencia, paranoid: false },
+        { model: TipoDireccion, paranoid: false },
+      ],
     });
+    if (!servidor) return { curp, estado: 'NO_EXISTE' as const };
+
+    const datos = {
+      curp,
+      servidor: {
+        id: servidor.id,
+        nombreCompleto: [
+          servidor.nombre,
+          servidor.primerApellido,
+          servidor.segundoApellido,
+        ]
+          .filter(Boolean)
+          .join(' '),
+        rfc:
+          [servidor.rfc, servidor.homoclave].filter(Boolean).join('') || null,
+        dependencia: servidor.dependencia?.nombre ?? null,
+        direccion: servidor.direccion?.nombre ?? null,
+        cargo: servidor.cargo ?? null,
+      },
+    };
+    if (servidor.deletedAt)
+      return { ...datos, estado: 'DADO_DE_BAJA' as const };
+
+    const user = await this.userModel.findOne({
+      where: { servidorPublicoId: servidor.id },
+      order: [['id', 'ASC']],
+    });
+    if (!user) return { ...datos, estado: 'SIN_CUENTA' as const };
+
+    const asignacion = await this.modelHasRoleModel.findOne({
+      where: { modelType: MODEL_TYPE_USER, modelId: user.id },
+      include: [{ model: Rol, where: { name: [...ROLES_SIMCG] } }],
+    });
+    const rol = user.verificacion && asignacion ? asignacion.rol.name : null;
+    return {
+      ...datos,
+      estado: rol ? 'CON_ACCESO' : 'SIN_ACCESO',
+      usuarioId: user.id,
+      correo: user.email,
+      rol,
+      esPropio: user.id === actorId,
+    };
+  }
+
+  async darAcceso(dto: AccesoDto, actorId: number) {
+    const { userId, rolAnterior } = await this.sequelize.transaction(
+      async (transaction) => {
+        const servidor = await this.servidorModel.findOne({
+          where: { curp: dto.curp },
+          transaction,
+        });
+        if (!servidor) {
+          throw new NotFoundException(
+            'No existe registro del servidor público',
+          );
+        }
+
+        const user = await this.userModel.findOne({
+          where: { servidorPublicoId: servidor.id },
+          order: [['id', 'ASC']],
+          transaction,
+        });
+        if (!user) {
+          throw new NotFoundException(
+            'El servidor público no tiene usuario en Declaranet',
+          );
+        }
+
+        if (user.id === actorId) {
+          throw new BadRequestException('No puedes cambiar tu propio rol');
+        }
+
+        const rol = await this.rolModel.findOne({
+          where: { name: dto.rol, guardName: 'web' },
+          transaction,
+        });
+        if (!rol) {
+          throw new BadRequestException('El rol no es válido');
+        }
+
+        const rolAnterior = user.verificacion
+          ? await this.rolActual(user.id, transaction)
+          : null;
+        await user.update({ verificacion: true }, { transaction });
+        // Un solo rol por usuario: se reemplazan los que tuviera.
+        await this.modelHasRoleModel.destroy({
+          where: { modelType: MODEL_TYPE_USER, modelId: user.id },
+          transaction,
+        });
+        await this.modelHasRoleModel.create(
+          { roleId: rol.id, modelType: MODEL_TYPE_USER, modelId: user.id },
+          { transaction },
+        );
+
+        // Un usuario conserva su folio de ficha aunque se le cambie el rol.
+        await this.folioDelUsuario(user.id, transaction);
+
+        return { userId: user.id, rolAnterior };
+      },
+    );
+
+    if (!rolAnterior) {
+      await this.registrarAcceso(
+        'access_granted',
+        userId,
+        actorId,
+        undefined,
+        dto.rol,
+      );
+    } else if (rolAnterior !== dto.rol) {
+      await this.registrarAcceso(
+        'role_changed',
+        userId,
+        actorId,
+        rolAnterior,
+        dto.rol,
+      );
+    }
 
     const user = await this.userModel.findByPk(userId, {
       include: [this.incluirServidor()],
@@ -184,19 +270,57 @@ export class UsuariosService {
       throw new BadRequestException('No puedes darte de baja a ti mismo');
     }
 
+    let rolAnterior: string | null = null;
     await this.sequelize.transaction(async (transaction) => {
       const user = await this.userModel.findByPk(id, { transaction });
       if (!user) {
         throw new NotFoundException('Usuario no encontrado');
       }
+      rolAnterior = await this.rolActual(id, transaction);
       await user.update({ verificacion: false }, { transaction });
       await this.modelHasRoleModel.destroy({
         where: { modelType: MODEL_TYPE_USER, modelId: id },
         transaction,
       });
     });
+    await this.registrarAcceso(
+      'access_revoked',
+      id,
+      actorId,
+      rolAnterior ?? undefined,
+    );
 
     return { mensaje: 'Usuario dado de baja' };
+  }
+
+  /** Nombre del rol que tiene hoy el usuario (null si no tiene). */
+  private async rolActual(
+    userId: number,
+    transaction: Transaction,
+  ): Promise<string | null> {
+    const asignaciones = await this.modelHasRoleModel.findAll({
+      where: { modelType: MODEL_TYPE_USER, modelId: userId },
+      include: [{ model: Rol }],
+      transaction,
+    });
+    return asignaciones[0]?.rol?.name ?? null;
+  }
+
+  private registrarAcceso(
+    evento: 'access_granted' | 'access_revoked' | 'role_changed',
+    usuarioAfectadoId: number,
+    actorId: number,
+    rolAnterior?: string,
+    rolNuevo?: string,
+  ): Promise<void> {
+    return this.registroAuditoria.registrar({
+      evento,
+      tipo: TIPO_USUARIO,
+      auditableId: usuarioAfectadoId,
+      usuarioId: actorId,
+      anteriores: rolAnterior ? { rol: rolAnterior } : undefined,
+      nuevos: rolNuevo ? { rol: rolNuevo } : undefined,
+    });
   }
 
   // Folio de la ficha (tipo 1): el primero del usuario; si no hay, se crea.
@@ -248,7 +372,11 @@ export class UsuariosService {
     return {
       model: ServidorPublico,
       paranoid: false,
-      include: [{ model: TipoDependencia, paranoid: false }],
+      include: [
+        { model: TipoDependencia, paranoid: false },
+        { model: TipoDireccion, paranoid: false },
+        { model: TipoDepartamento, paranoid: false },
+      ],
     };
   }
 
@@ -263,6 +391,8 @@ export class UsuariosService {
         : user.name,
       curp: s?.curp ?? null,
       dependencia: s?.dependencia?.nombre ?? null,
+      direccion: s?.direccion?.nombre ?? null,
+      departamento: s?.departamento?.nombre ?? null,
       email: user.email,
       roles,
       verificacion: !!user.verificacion,

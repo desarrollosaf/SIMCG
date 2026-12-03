@@ -102,6 +102,29 @@
   line-height: 1.55;
 }
 
+// Tabla dentro del contenido proyectado (pertenece a la pantalla que usa la ayuda).
+.ayuda__cuerpo ::ng-deep .ayuda__tabla {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+
+  th,
+  td {
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--border);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    background: var(--surface-2);
+    color: var(--brand-muted);
+    font-weight: 600;
+    text-align: center;
+  }
+}
+
 @keyframes ayuda-entrada {
   from {
     transform: translateX(24px);

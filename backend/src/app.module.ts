@@ -6,15 +6,20 @@ import authConfig from './config/auth.config';
 import archivosConfig from './config/archivos.config';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
-import { RolesModule } from './roles/roles.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { CatalogosModule } from './catalogos/catalogos.module';
 import { ServidoresModule } from './servidores/servidores.module';
-import { CargasModule } from './cargas/cargas.module';
-import { LibrosModule } from './libros/libros.module';
+import { CargaRegistrosModule } from './carga-registros/carga-registros.module';
+import { LibrosCierreModule } from './libros-cierre/libros-cierre.module';
 import { ReportesModule } from './reportes/reportes.module';
+import { DeclaracionesModule } from './declaraciones/declaraciones.module';
+import { DeteccionModule } from './deteccion/deteccion.module';
+import { EstadisticasModule } from './estadisticas/estadisticas.module';
 import { DeclaracionesPdfModule } from './declaraciones-pdf/declaraciones-pdf.module';
 import { DocumentosModule } from './documentos/documentos.module';
+import { AuditoriaModule } from './auditoria/auditoria.module';
+import { MovimientosUsuariosModule } from './movimientos-usuarios/movimientos-usuarios.module';
+import { NotificacionesModule } from './notificaciones/notificaciones.module';
 
 interface MysqlConnectionConfig {
   host: string;
@@ -63,14 +68,19 @@ interface MysqlConnectionConfig {
     DocumentosModule,
     HealthModule,
     AuthModule,
-    RolesModule,
     UsuariosModule,
     CatalogosModule,
     ServidoresModule,
-    CargasModule,
-    LibrosModule,
+    CargaRegistrosModule,
+    LibrosCierreModule,
     ReportesModule,
+    DeclaracionesModule,
+    DeteccionModule,
+    EstadisticasModule,
     DeclaracionesPdfModule,
+    AuditoriaModule,
+    MovimientosUsuariosModule,
+    NotificacionesModule,
   ],
 })
 export class AppModule {}

@@ -3,7 +3,21 @@
     <app-barra-acciones
       titulo="Reporte No Obligados"
       subtitulo="Exporta declaraciones marcadas como no obligadas por dependencia y rango de fechas"
-    />
+    >
+      <app-ayuda barra-acciones titulo="Ayuda: no obligados">
+        <p>
+          Genera en Excel la lista de servidores públicos marcados como no obligados a presentar
+          declaración, por dependencia y periodo.
+        </p>
+        <ol>
+          <li>Selecciona la dependencia (o «Todas las dependencias»).</li>
+          <li>Elige el periodo en el calendario y pulsa «Aplicar» en él.</li>
+          <li>Selecciona el tipo de movimiento.</li>
+          <li>Pulsa «Generar Excel» para descargar el reporte.</li>
+        </ol>
+        <p>Todos los campos con * son obligatorios.</p>
+      </app-ayuda>
+    </app-barra-acciones>
 
     <form class="filtros" (submit)="$event.preventDefault(); generar()" novalidate>
       <div class="campo campo--ancho">
@@ -21,26 +35,7 @@
           }
         </select>
       </div>
-      <div class="campo">
-        <label for="no-obligados-inicio">Fecha de inicio *</label>
-        <input
-          id="no-obligados-inicio"
-          type="date"
-          required
-          [value]="fechaInicio()"
-          (input)="alCambiar('fechaInicio', $event)"
-        />
-      </div>
-      <div class="campo">
-        <label for="no-obligados-fin">Fecha de término *</label>
-        <input
-          id="no-obligados-fin"
-          type="date"
-          required
-          [value]="fechaFin()"
-          (input)="alCambiar('fechaFin', $event)"
-        />
-      </div>
+      <app-rango-fechas [(inicio)]="fechaInicio" [(fin)]="fechaFin" />
       <div class="campo">
         <label for="no-obligados-movimiento">Tipo de movimiento *</label>
         <select
@@ -62,10 +57,5 @@
         </button>
       </div>
     </form>
-
-    <p class="ayuda">
-      Selecciona una dependencia (o todas), un rango de fechas y el tipo de movimiento para generar
-      el reporte de servidores no obligados en Excel.
-    </p>
   </div>
 </section>

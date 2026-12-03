@@ -1,0 +1,128 @@
+@use '../../../shared/ag-grid/tabla-skeleton';
+@use '../../../shared/ag-grid/tabla-header';
+
+:host {
+  display: block;
+}
+
+.libros-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: var(--shadow-soft);
+}
+
+.hint,
+.tenue {
+  margin: 0;
+  color: var(--brand-muted);
+  font-size: 0.88rem;
+}
+
+.campo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--brand-muted);
+
+  select {
+    height: 42px;
+    padding: 0 0.8rem;
+    border: 1.5px solid var(--brand-border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--brand-ink);
+  }
+}
+
+.pestanas {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+
+  &__tab {
+    padding: 0.6rem 1.1rem;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--brand-muted);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--accent-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-primary);
+      outline-offset: -2px;
+      border-radius: 8px;
+    }
+
+    &--activa {
+      border-bottom-color: var(--brand-primary);
+      color: var(--accent-text);
+    }
+  }
+}
+
+.resumen-linea {
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+.busqueda {
+  margin-bottom: 1.25rem;
+}
+
+.grid {
+  display: block;
+  transition: opacity 0.15s;
+
+  &--cargando {
+    opacity: 0.55;
+  }
+}
+
+.pie-paginador {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.tabla-header__busqueda app-icono {
+  position: absolute;
+  left: 0.85rem;
+  font-size: 17px;
+  color: var(--brand-muted);
+  pointer-events: none;
+}
+
+.cuerpo {
+  position: relative;
+}
+
+.nota {
+  margin-top: 1rem;
+}
+
+.pie-acta {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.campo--anio {
+  margin-bottom: 1rem;
+}

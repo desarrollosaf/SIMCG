@@ -1,0 +1,18 @@
+@use '../reportes';
+
+.rejilla--cuatro {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 767.98px) {
+  .rejilla--cuatro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// En el modal el calendario va dentro del flujo: el campo toma el ancho de los dos
+// calendarios lado a lado (440px) para que no se apilen y el modal no crezca de alto.
+app-rango-fechas {
+  width: 440px;
+  max-width: 100%;
+}

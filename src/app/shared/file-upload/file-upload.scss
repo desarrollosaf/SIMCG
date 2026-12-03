@@ -93,9 +93,8 @@
   }
 
   &__nombre {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--brand-ink);

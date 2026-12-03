@@ -7,6 +7,18 @@
       @if (yaCargo()) {
         <span barra-acciones class="chip-total">{{ filas().length }} registros</span>
       }
+      <app-ayuda barra-acciones titulo="Ayuda: consulta por servidor público">
+        <p>Consulta individual de un servidor público para generar el PDF con sus declaraciones.</p>
+        <ol>
+          <li>
+            Busca al servidor público por nombre, CURP, dependencia, dirección o departamento.
+          </li>
+          <li>En su renglón pulsa el botón «Generar PDF».</li>
+          <li>En el modal captura la documentación soporte; es obligatoria.</li>
+          <li>Pulsa «Guardar»; el PDF se genera y se abre.</li>
+        </ol>
+        <p>La documentación soporte queda registrada en el PDF individual.</p>
+      </app-ayuda>
     </app-barra-acciones>
 
     <div class="cuerpo">
@@ -30,6 +42,7 @@
           <app-icono nombre="buscar" />
           <input
             type="text"
+            maxlength="100"
             placeholder="Buscar en los resultados"
             aria-label="Buscar en los resultados"
             autocomplete="off"

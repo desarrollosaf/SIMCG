@@ -17,11 +17,11 @@ import {
 import {
   copiarArbolDeclaracion,
   deshacerCopia,
-} from '../cargas/copiar-declaracion';
+} from '../carga-registros/copiar-declaracion';
 import { BitacoraService } from './bitacora.service';
 import { MovimientosService } from './movimientos.service';
 
-jest.mock('../cargas/copiar-declaracion');
+jest.mock('../carga-registros/copiar-declaracion');
 
 describe('MovimientosService', () => {
   let service: MovimientosService;
@@ -224,33 +224,49 @@ describe('MovimientosService', () => {
       declaracionModel.findByPk.mockResolvedValue(null);
 
       await expect(
-        service.cambiarObligado(1, true, undefined, 1),
+        service.cambiarObligado(9, 1, true, undefined, 1),
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('exige motivo cuando no es obligado', async () => {
-      declaracionModel.findByPk.mockResolvedValue({ update: jest.fn() });
+    it('responde 404 si el movimiento es de otro servidor público', async () => {
+      const declaracion = { servidorPublicoId: 10, update: jest.fn() };
+      declaracionModel.findByPk.mockResolvedValue(declaracion);
 
       await expect(
-        service.cambiarObligado(1, false, undefined, 1),
+        service.cambiarObligado(9, 1, true, undefined, 1),
+      ).rejects.toThrow(NotFoundException);
+      expect(declaracion.update).not.toHaveBeenCalled();
+    });
+
+    it('exige motivo cuando no es obligado', async () => {
+      declaracionModel.findByPk.mockResolvedValue({
+        servidorPublicoId: 9,
+        update: jest.fn(),
+      });
+
+      await expect(
+        service.cambiarObligado(9, 1, false, undefined, 1),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('rechaza un motivo que no existe', async () => {
-      declaracionModel.findByPk.mockResolvedValue({ update: jest.fn() });
+      declaracionModel.findByPk.mockResolvedValue({
+        servidorPublicoId: 9,
+        update: jest.fn(),
+      });
       motivoModel.findByPk.mockResolvedValue(null);
 
       await expect(
-        service.cambiarObligado(1, false, 99, 1),
+        service.cambiarObligado(9, 1, false, 99, 1),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('guarda no obligado con su motivo', async () => {
-      const declaracion = { update: jest.fn() };
+      const declaracion = { servidorPublicoId: 9, update: jest.fn() };
       declaracionModel.findByPk.mockResolvedValue(declaracion);
       motivoModel.findByPk.mockResolvedValue({ id: 2 });
 
-      await service.cambiarObligado(1, false, 2, 1);
+      await service.cambiarObligado(9, 1, false, 2, 1);
 
       expect(declaracion.update).toHaveBeenCalledWith({
         obligado: false,
@@ -265,20 +281,23 @@ describe('MovimientosService', () => {
     });
 
     it('responde con el mensaje de guardado', async () => {
-      declaracionModel.findByPk.mockResolvedValue({ update: jest.fn() });
+      declaracionModel.findByPk.mockResolvedValue({
+        servidorPublicoId: 9,
+        update: jest.fn(),
+      });
 
       await expect(
-        service.cambiarObligado(1, true, undefined, 1),
+        service.cambiarObligado(9, 1, true, undefined, 1),
       ).resolves.toEqual({
         mensaje: 'Declaración guardada correctamente',
       });
     });
 
     it('al volver a obligado limpia el motivo', async () => {
-      const declaracion = { update: jest.fn() };
+      const declaracion = { servidorPublicoId: 9, update: jest.fn() };
       declaracionModel.findByPk.mockResolvedValue(declaracion);
 
-      await service.cambiarObligado(1, true, 2, 1);
+      await service.cambiarObligado(9, 1, true, 2, 1);
 
       expect(declaracion.update).toHaveBeenCalledWith({
         obligado: true,
@@ -357,7 +376,7 @@ describe('MovimientosService', () => {
       const declaracion = pendiente();
       declaracionModel.findByPk.mockResolvedValue(declaracion);
 
-      await service.eliminar(1, 7);
+      await service.eliminar(9, 1, 7);
 
       expect(declaracion.destroy).toHaveBeenCalled();
       expect(bitacora.registrar).toHaveBeenCalledWith(
@@ -379,7 +398,7 @@ describe('MovimientosService', () => {
       const declaracion = pendiente({ fechaEnvio: '2025-02-01' });
       declaracionModel.findByPk.mockResolvedValue(declaracion);
 
-      await expect(service.eliminar(1, 1)).rejects.toBeInstanceOf(
+      await expect(service.eliminar(9, 1, 1)).rejects.toBeInstanceOf(
         BadRequestException,
       );
       expect(declaracion.destroy).not.toHaveBeenCalled();
@@ -389,8 +408,18 @@ describe('MovimientosService', () => {
       const declaracion = pendiente({ tipoMovimientoId: TIPO_MOV_INTERESES });
       declaracionModel.findByPk.mockResolvedValue(declaracion);
 
-      await expect(service.eliminar(1, 1)).rejects.toBeInstanceOf(
+      await expect(service.eliminar(9, 1, 1)).rejects.toBeInstanceOf(
         BadRequestException,
+      );
+      expect(declaracion.destroy).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 si el movimiento es de otro servidor público', async () => {
+      const declaracion = pendiente({ servidorPublicoId: 10 });
+      declaracionModel.findByPk.mockResolvedValue(declaracion);
+
+      await expect(service.eliminar(9, 1, 1)).rejects.toThrow(
+        NotFoundException,
       );
       expect(declaracion.destroy).not.toHaveBeenCalled();
     });
@@ -398,7 +427,9 @@ describe('MovimientosService', () => {
     it('responde 404 si no existe', async () => {
       declaracionModel.findByPk.mockResolvedValue(null);
 
-      await expect(service.eliminar(1, 1)).rejects.toThrow(NotFoundException);
+      await expect(service.eliminar(9, 1, 1)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

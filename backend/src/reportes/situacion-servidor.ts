@@ -37,6 +37,8 @@ export interface ServidorLista {
   dependencia: string;
   /** null = sin dirección registrada. */
   direccion: string | null;
+  /** null = sin departamento registrado. */
+  departamento: string | null;
 }
 
 const mayusculas = (valor: string | null | undefined): string =>

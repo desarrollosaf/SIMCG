@@ -1,0 +1,216 @@
+<section class="auditoria-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Movimientos de Usuarios"
+      subtitulo="Bitácora de actividad del sistema"
+    >
+      @if (yaCargo()) {
+        <span barra-acciones class="chip-total">{{ total() }} movimientos</span>
+      }
+
+      <div barra-busqueda class="tabla-header__busqueda">
+        <app-icono nombre="buscar" />
+        <input
+          type="text"
+          maxlength="100"
+          placeholder="Buscar usuario, folio o dato"
+          aria-label="Buscar en los movimientos"
+          autocomplete="off"
+          [value]="textoBusqueda()"
+          (input)="alEscribir($event)"
+        />
+        @if (textoBusqueda()) {
+          <button
+            type="button"
+            class="limpiar-busqueda"
+            aria-label="Limpiar búsqueda"
+            (click)="limpiarBusqueda()"
+          >
+            <app-icono nombre="cerrar" />
+          </button>
+        }
+      </div>
+
+      <app-filtros-popover barra-acciones [activos]="filtros()" (limpiar)="limpiarFiltros()">
+        <app-rango-fechas
+          etiqueta="Periodo"
+          [requerido]="false"
+          [inicio]="desde()"
+          [fin]="hasta()"
+          (rangoCambiado)="cambiarRango($event)"
+        />
+        <label class="filtro-campo">
+          <span>Servidor público afectado</span>
+          <input
+            type="text"
+            maxlength="100"
+            placeholder="Nombre o CURP"
+            aria-label="Filtrar por servidor público afectado"
+            autocomplete="off"
+            [value]="textoServidor()"
+            (input)="escribirServidor($event)"
+          />
+        </label>
+        <label class="filtro-campo">
+          <span>Tipo de acción</span>
+          <select aria-label="Filtrar por tipo de acción" (change)="cambiarAccion($event)">
+            <option value="" [selected]="accion() === ''">Todas</option>
+            @for (a of acciones; track a.valor) {
+              <option [value]="a.valor" [selected]="a.valor === accion()">{{ a.etiqueta }}</option>
+            }
+          </select>
+        </label>
+        <label class="filtro-campo">
+          <span>Usuario</span>
+          <select aria-label="Filtrar por usuario" (change)="cambiarUsuario($event)">
+            <option value="" [selected]="usuarioId() === null">Todos los usuarios</option>
+            @for (u of usuarios(); track u.id) {
+              <option [value]="u.id" [selected]="u.id === usuarioId()">{{ u.nombre }}</option>
+            }
+          </select>
+        </label>
+      </app-filtros-popover>
+
+      @if (esAdministrador()) {
+        <button
+          barra-acciones
+          type="button"
+          class="btn btn--outline"
+          aria-label="Administrar los lugares de conexión"
+          (click)="abrirLugares()"
+        >
+          <app-icono nombre="editar" />
+          Lugares
+        </button>
+      }
+
+      <button
+        barra-acciones
+        type="button"
+        class="btn btn--outline"
+        aria-label="Exportar los movimientos filtrados a Excel"
+        [disabled]="exportando() || !yaCargo() || total() === 0"
+        (click)="exportar()"
+      >
+        <app-icono nombre="descargar" />
+        {{ exportando() ? 'Generando…' : 'Excel' }}
+      </button>
+
+      <app-ayuda barra-acciones titulo="Ayuda: movimientos de usuarios">
+        <p>
+          Bitácora de lo que hace cada usuario en el sistema: quién lo hizo, qué hizo, sobre qué
+          servidor público y, en los cambios, qué dato pasó de un valor a otro. También registra
+          inicios de sesión, accesos y roles, actas, oficios y notificaciones, con la IP y el lugar
+          de conexión.
+        </p>
+        <ol>
+          <li>
+            Escribe en el buscador un usuario, un folio o un dato para filtrar los movimientos.
+          </li>
+          <li>
+            Abre «Filtros» para acotar por periodo, servidor público afectado (nombre o CURP), tipo
+            de acción o usuario; «Limpiar» quita los filtros.
+          </li>
+          <li>
+            Revisa la tabla y cambia de página o el número de renglones con el paginador de abajo.
+          </li>
+          <li>
+            Si eres Administrador, pulsa «Lugares» para dar de alta o editar las IP y rangos que la
+            bitácora reconoce como lugares de conexión.
+          </li>
+          <li>Pulsa «Excel» para descargar los movimientos.</li>
+        </ol>
+        <p>El Excel exporta exactamente lo que dejan la búsqueda y los filtros aplicados.</p>
+      </app-ayuda>
+    </app-barra-acciones>
+
+    <div class="cuerpo">
+      @if (conError()) {
+        <app-estado-error
+          titulo="No se pudo consultar la bitácora"
+          mensaje="Revisa tu conexión e intenta de nuevo."
+          (reintentar)="cargar()"
+        />
+      } @else if (!yaCargo()) {
+        <div class="tabla-skeleton" aria-busy="true" aria-label="Cargando movimientos">
+          <div class="tabla-skeleton__header"></div>
+          @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+            <div class="tabla-skeleton__row"></div>
+          }
+        </div>
+      } @else if (total() === 0) {
+        @if (hayFiltros()) {
+          <app-estado-vacio
+            icono="buscar"
+            titulo="Sin resultados"
+            mensaje="Ningún movimiento coincide con la búsqueda o los filtros."
+          >
+            <button type="button" class="btn btn--outline" (click)="limpiarFiltros()">
+              Limpiar filtros
+            </button>
+          </app-estado-vacio>
+        } @else {
+          <app-estado-vacio
+            titulo="Sin movimientos"
+            mensaje="Cuando los usuarios trabajen en el sistema sus movimientos aparecerán aquí."
+          />
+        }
+      } @else if (esMovil()) {
+        <ul
+          class="movimientos"
+          [class.grid--cargando]="cargando()"
+          aria-label="Movimientos de usuarios"
+        >
+          @for (f of filas(); track f.id) {
+            <li class="movimiento">
+              <div class="movimiento__cabecera">
+                <app-chip-estatus [texto]="estadoAccion(f).texto" [tono]="estadoAccion(f).tono" />
+                <span class="movimiento__fecha"
+                  >{{ fechaMovimiento(f) }} {{ horaMovimiento(f) }}</span
+                >
+              </div>
+              <app-movimiento-detalle [fila]="f" />
+              <p class="movimiento__lugar">{{ lugarConIp(f) }}</p>
+            </li>
+          }
+        </ul>
+      } @else {
+        <ag-grid-angular
+          class="grid"
+          [class.grid--cargando]="cargando()"
+          [theme]="gridTheme"
+          [defaultColDef]="columnaBase"
+          [localeText]="localeText"
+          [rowData]="filas()"
+          [columnDefs]="columnas"
+          [getRowId]="obtenerIdFila"
+          [rowHeight]="68"
+          [domLayout]="'autoHeight'"
+          [enableCellTextSelection]="true"
+          [ensureDomOrder]="true"
+          [suppressMovableColumns]="true"
+          [suppressDragLeaveHidesColumns]="true"
+          [suppressMultiSort]="true"
+          (gridReady)="alIniciarGrid($event)"
+        />
+      }
+    </div>
+
+    @if (yaCargo() && total() > 0 && !conError()) {
+      <app-paginador
+        class="pie-paginador"
+        [pagina]="pagina()"
+        [total]="total()"
+        [limite]="limite()"
+        [tamanos]="tamanosPagina"
+        [deshabilitado]="cargando()"
+        (paginaCambiada)="irAPagina($event)"
+        (limiteCambiado)="cambiarLimite($event)"
+      />
+    }
+  </div>
+
+  @if (lugaresAbierto()) {
+    <app-lugares-modal (cambio)="cargar()" (cerrar)="cerrarLugares()" />
+  }
+</section>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ encabezado }}</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background: #f4f5f7;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #262a33;
+    "
+  >
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="background: #f4f5f7; padding: 24px 0"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="600"
+            cellpadding="0"
+            cellspacing="0"
+            style="
+              max-width: 600px;
+              width: 100%;
+              background: #ffffff;
+              border-radius: 8px;
+              padding: 32px;
+            "
+          >
+            <tr>
+              <td style="font-size: 15px; line-height: 1.6">
+                <h2 style="text-align: left; margin: 0 0 24px; font-size: 18px">
+                  C. {{ nombre }}<br />
+                  P R E S E N T E
+                </h2>
+                <p style="text-align: justify; margin: 0 0 24px">
+                  {{{ mensajeHtml }}}
+                </p>
+                {{{ imagenHtml }}}
+                <p style="text-align: center; margin: 32px 0 0">
+                  A t e n t a m e n t e<br /><br />
+                  M. en D. Frinnet Argelia Delgado Pérez<br />
+                  Directora de Registro Patrimonial
+                </p>
+                {{{ botonHtml }}}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

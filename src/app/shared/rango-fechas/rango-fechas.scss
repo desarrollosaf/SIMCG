@@ -1,0 +1,176 @@
+:host {
+  display: block;
+  /* Ancho justo para «dd/mm/aaaa — dd/mm/aaaa»; no se estira. */
+  flex: 0 0 auto;
+  width: 16.5rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.etiqueta {
+  display: block;
+  margin-bottom: 0.4rem;
+  line-height: 1.3;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+  letter-spacing: 0.02em;
+}
+
+.contenedor {
+  position: relative;
+}
+
+button {
+  font: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 1px;
+  }
+}
+
+.campo-rango {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 34px;
+  padding: 0 0.9rem;
+  border: 1.5px solid var(--brand-border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 0.92rem;
+  color: var(--brand-ink);
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &[aria-expanded='true'] {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px var(--brand-primary-soft);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  svg {
+    flex: none;
+    color: var(--muted);
+  }
+
+  .texto {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .vacio {
+    color: var(--placeholder);
+  }
+
+  .flecha {
+    margin-left: auto;
+  }
+}
+
+.pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+  width: 440px;
+  max-width: calc(100vw - 16px);
+  padding: 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+
+.pop--en-linea {
+  position: static;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  max-width: 440px;
+  width: auto;
+  margin-top: 6px;
+  box-shadow: none;
+}
+
+/* Celulares: los dos calendarios se apilan y el panel va en el flujo, para que la
+   tarjeta crezca y «Aplicar» siempre se alcance con el scroll de la página. */
+@media (max-width: 480px) {
+  .pop {
+    position: static;
+    grid-template-columns: 1fr;
+    width: 240px;
+    margin-top: 6px;
+  }
+}
+
+.acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.estado {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.quitar {
+  position: absolute;
+  top: 50%;
+  right: 2rem;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--brand-primary-soft);
+    color: var(--accent-text);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pop {
+    animation: aparece 0.14s ease-out;
+  }
+
+  @keyframes aparece {
+    from {
+      opacity: 0.6;
+      transform: translateY(-4px);
+    }
+  }
+}

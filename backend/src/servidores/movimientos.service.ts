@@ -12,7 +12,7 @@ import {
   copiarArbolDeclaracion,
   deshacerCopia,
   FilasCreadas,
-} from '../cargas/copiar-declaracion';
+} from '../carga-registros/copiar-declaracion';
 import {
   Declaracion,
   ESTATUS_DECLARACION_INICIAL,
@@ -271,12 +271,13 @@ export class MovimientosService {
   }
 
   async cambiarObligado(
+    servidorId: number,
     id: number,
     obligado: boolean,
     motivoNoObligadoId: number | undefined,
     actorId: number,
   ) {
-    const declaracion = await this.buscarDeclaracion(id);
+    const declaracion = await this.buscarDeclaracion(servidorId, id);
 
     if (!obligado) {
       if (!motivoNoObligadoId) {
@@ -308,8 +309,8 @@ export class MovimientosService {
     return { mensaje: 'Declaración guardada correctamente' };
   }
 
-  async eliminar(id: number, actorId: number) {
-    const declaracion = await this.buscarDeclaracion(id);
+  async eliminar(servidorId: number, id: number, actorId: number) {
+    const declaracion = await this.buscarDeclaracion(servidorId, id);
     if (declaracion.tipoMovimientoId === TIPO_MOV_INTERESES) {
       throw new BadRequestException(
         'Las declaraciones de intereses no se pueden eliminar',
@@ -345,9 +346,10 @@ export class MovimientosService {
     return servidor;
   }
 
-  private async buscarDeclaracion(id: number) {
+  // La declaración debe existir y pertenecer al servidor público de la ruta.
+  private async buscarDeclaracion(servidorId: number, id: number) {
     const declaracion = await this.declaracionModel.findByPk(id);
-    if (!declaracion) {
+    if (!declaracion || declaracion.servidorPublicoId !== servidorId) {
       throw new NotFoundException('Movimiento no encontrado');
     }
     return declaracion;

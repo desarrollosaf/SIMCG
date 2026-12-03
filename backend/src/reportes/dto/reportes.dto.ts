@@ -140,6 +140,7 @@ export class EstadisticasDto {
 
 export class ReporteNoObligadosDto {
   @Recortar()
+  @MaxLength(10)
   @Matches(/^(TODAS|[1-9]\d*)$/, {
     message: 'Selecciona una dependencia válida o TODAS',
   })
@@ -189,6 +190,7 @@ const NoTodosConTodas = (opciones?: ValidationOptions) =>
 /** Consulta de «Situación de dependencias». */
 export class ReporteDependenciasDto {
   @Recortar()
+  @MaxLength(10)
   @Matches(/^(TODAS|[1-9]\d*)$/, {
     message: 'Selecciona una dependencia válida o TODAS',
   })

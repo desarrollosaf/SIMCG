@@ -55,6 +55,21 @@ describe('ReportesGeneral', () => {
     });
   });
 
+  it('muestra el botón Ayuda y al abrirlo explica la página', () => {
+    const fixture = TestBed.createComponent(ReportesGeneral);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const boton = el.querySelector('.ayuda__boton') as HTMLButtonElement;
+    expect(boton.textContent).toContain('Ayuda');
+    boton.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.ayuda__titulo')?.textContent).toContain('Ayuda: reporte general');
+    expect(el.querySelector('.ayuda__panel ol li')).not.toBeNull();
+    expect(el.querySelector('.ayuda__panel')?.textContent).toContain(
+      'Genera en Excel las declaraciones de una dependencia',
+    );
+  });
+
   it('carga los catálogos de dependencias y tipos de movimiento', () => {
     const c = crear();
     expect(c.dependencias()).toEqual([{ id: 4, nombre: 'Dep' }]);
@@ -81,16 +96,6 @@ describe('ReportesGeneral', () => {
     llenar(c, { enviados: '' });
     c.generar();
     expect(servicio.excelGeneral).not.toHaveBeenCalled();
-  });
-
-  it('no genera si la fecha de término es anterior a la de inicio', () => {
-    const c = crear();
-    llenar(c, { fechaFin: '2025-12-31' });
-    c.generar();
-    expect(servicio.excelGeneral).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith(
-      'La fecha de término no puede ser anterior a la de inicio',
-    );
   });
 
   it('genera el Excel con los filtros y lo descarga', () => {

@@ -12,6 +12,9 @@ import {
   ModelHasRole,
 } from '../database/models/model-has-role.model';
 import { Rol } from '../database/models/rol.model';
+import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
+import { TIPO_USUARIO } from '../auditoria/tipos';
+import { segundosHastaCierreSemanal } from './caducidad-sesion';
 
 const CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
 const SESION_NO_VALIDA = 'Sesión no válida';
@@ -28,6 +31,7 @@ export class AuthService {
     private readonly modelHasRoleModel: typeof ModelHasRole,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly registroAuditoria: RegistroAuditoriaService,
   ) {}
 
   async login(email: string, password: string) {
@@ -37,30 +41,47 @@ export class AuthService {
     const hash = user?.password.replace(/^\$2y\$/, '$2b$') ?? HASH_RELLENO;
     const passwordValida = await bcrypt.compare(password, hash);
     if (!user || !passwordValida) {
+      if (user)
+        await this.registrarSesion(user.id, 'login_failed', 'contraseña');
       throw new UnauthorizedException(CREDENCIALES_INVALIDAS);
     }
 
     const roles = await this.rolesDe(user.id);
     if (!user.verificacion || roles.length === 0) {
+      await this.registrarSesion(user.id, 'login_failed', 'sin acceso');
       throw new UnauthorizedException(CREDENCIALES_INVALIDAS);
     }
 
     const payload = { sub: user.id, email: user.email, roles };
     const token = await this.jwtService.signAsync(payload, {
       secret: this.configService.get<string>('auth.jwtSecret'),
-      expiresIn: this.configService.get<number>('auth.jwtExpiresInSeconds'),
+      // Caduca en el siguiente cierre semanal (viernes 22:00 por defecto).
+      expiresIn: segundosHastaCierreSemanal(new Date(), {
+        dia: this.configService.get<number>('auth.jwtCaducaDia') ?? 5,
+        hora: this.configService.get<number>('auth.jwtCaducaHora') ?? 22,
+        zona:
+          this.configService.get<string>('auth.jwtZonaHoraria') ??
+          'America/Mexico_City',
+      }),
     });
 
+    await this.registrarSesion(user.id, 'login');
     return { token, usuario: this.armarUsuario(user, roles) };
   }
 
-  async perfil(id: number) {
-    const roles = await this.sesionVigente(id);
-    const user = await this.cargarUsuario({ id });
-    if (!user) {
-      throw new UnauthorizedException(SESION_NO_VALIDA);
-    }
-    return this.armarUsuario(user, roles);
+  /** Inicio de sesión (o intento fallido de un usuario que existe) en la bitácora. */
+  private registrarSesion(
+    usuarioId: number,
+    evento: 'login' | 'login_failed',
+    motivo?: string,
+  ): Promise<void> {
+    return this.registroAuditoria.registrar({
+      evento,
+      tipo: TIPO_USUARIO,
+      auditableId: usuarioId,
+      usuarioId,
+      nuevos: motivo ? { motivo } : undefined,
+    });
   }
 
   // Una sola consulta: el usuario debe existir, estar verificado y tener rol.

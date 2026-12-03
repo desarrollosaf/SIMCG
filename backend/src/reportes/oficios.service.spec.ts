@@ -1,3 +1,4 @@
+import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
 import {
   Logger,
   NotFoundException,
@@ -101,6 +102,9 @@ const preventivo = (
 });
 
 describe('OficiosService', () => {
+  const registroAuditoria = {
+    registrar: jest.fn().mockResolvedValue(undefined),
+  };
   let servicio: OficiosService;
 
   const servidorModel = { findByPk: jest.fn() };
@@ -119,6 +123,7 @@ describe('OficiosService', () => {
         PlantillasService,
         { provide: PdfService, useValue: pdf },
         { provide: CorreoService, useValue: correo },
+        { provide: RegistroAuditoriaService, useValue: registroAuditoria },
         { provide: getModelToken(ServidorPublico), useValue: servidorModel },
         { provide: getModelToken(User), useValue: userModel },
         {
@@ -463,6 +468,14 @@ describe('OficiosService', () => {
         20,
       );
       expect(r.nombre).toBe('oficio-remision-0123.pdf');
+      expect(registroAuditoria.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          evento: 'oficio_generated',
+          auditableId: 55,
+          usuarioId: 20,
+          nuevos: { oficio: 'remision', folio: 'CPL/DSP/MCG/0123' },
+        }),
+      );
       expect(r.buffer.toString()).toBe('%PDF');
       const [html, opciones] = pdf.generar.mock.calls[0] as [string, unknown];
       expect(opciones).toEqual({

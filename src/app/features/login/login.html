@@ -130,6 +130,7 @@
             id="password"
             [type]="showPassword() ? 'text' : 'password'"
             formControlName="password"
+            maxlength="128"
             autocomplete="new-password"
             placeholder="••••••••"
             (input)="clearAuthError()"

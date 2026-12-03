@@ -6,8 +6,14 @@ export interface TablaDatos {
 
 const BOM = '﻿';
 
-function celdaCsv(valor: string | number): string {
+/** Antepone un apóstrofo a los textos que Excel interpretaría como fórmula (= + - @ tabulador o retorno). */
+function neutralizarFormula(valor: string | number): string {
   const texto = String(valor);
+  return typeof valor === 'string' && /^[=+\-@\t\r]/.test(texto) ? `'${texto}` : texto;
+}
+
+function celdaCsv(valor: string | number): string {
+  const texto = neutralizarFormula(valor);
   return /[",\r\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
 }
 
@@ -27,9 +33,14 @@ function escaparHtml(valor: string | number): string {
 
 /** Tabla HTML con extensión .xls (Excel la abre como hoja de cálculo), UTF-8. */
 export function xlsDeTabla(tabla: TablaDatos, hoja: string): string {
-  const encabezado = tabla.encabezados.map((e) => `<th>${escaparHtml(e)}</th>`).join('');
+  const encabezado = tabla.encabezados
+    .map((e) => `<th>${escaparHtml(neutralizarFormula(e))}</th>`)
+    .join('');
   const cuerpo = tabla.filas
-    .map((fila) => `<tr>${fila.map((c) => `<td>${escaparHtml(c)}</td>`).join('')}</tr>`)
+    .map(
+      (fila) =>
+        `<tr>${fila.map((c) => `<td>${escaparHtml(neutralizarFormula(c))}</td>`).join('')}</tr>`,
+    )
     .join('');
   return (
     '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">' +

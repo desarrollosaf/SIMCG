@@ -12,25 +12,30 @@ export const ROLES_SIMCG = [
 
 export type Seccion =
   | 'servidores'
-  | 'cargas'
-  | 'libros-actas'
+  | 'carga-registros'
+  | 'libros-cierre'
+  | 'deteccion'
   | 'reportes'
   | 'declaraciones'
-  | 'oficios'
+  | 'notificaciones'
   | 'estadisticas'
   | 'administracion';
 
 const SOLO_ADMIN: readonly string[] = [ROL_ADMINISTRADOR];
-const LECTURA: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta', 'Estadistica', 'Estadistica2'];
+// Como el menú del sistema viejo (layouts/mcg.blade.php, bloques @role).
+const DETECCION: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta', 'Estadistica', 'Estadistica2'];
+const REPORTES: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta'];
+const ESTADISTICAS: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta', 'Estadistica2'];
 
 export const ROLES_POR_SECCION: Record<Seccion, readonly string[]> = {
   servidores: ROLES_SIMCG,
-  cargas: [ROL_ADMINISTRADOR, 'Registro'],
-  reportes: LECTURA,
-  declaraciones: LECTURA,
-  estadisticas: LECTURA,
-  'libros-actas': SOLO_ADMIN,
-  oficios: SOLO_ADMIN,
+  'carga-registros': [ROL_ADMINISTRADOR, 'Registro'],
+  deteccion: DETECCION,
+  reportes: REPORTES,
+  declaraciones: SOLO_ADMIN,
+  estadisticas: ESTADISTICAS,
+  'libros-cierre': SOLO_ADMIN,
+  notificaciones: SOLO_ADMIN,
   administracion: SOLO_ADMIN,
 };
 
@@ -50,4 +55,11 @@ export function puedeEditarServidores(roles: readonly string[] | null | undefine
 
 export function puedeEliminarMovimientos(roles: readonly string[] | null | undefined): boolean {
   return !!roles?.some((rol) => ELIMINA_MOVIMIENTOS.includes(rol));
+}
+
+// Igual que el sistema viejo: solo estos roles ven los PDF de la declaración.
+const ROLES_PDF: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta'];
+
+export function puedeVerPdf(roles: readonly string[] | null | undefined): boolean {
+  return !!roles?.some((rol) => ROLES_PDF.includes(rol));
 }

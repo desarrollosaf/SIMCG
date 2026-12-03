@@ -48,9 +48,9 @@ describe('ServidoresService', () => {
   });
 
   it('cambia obligado con su motivo', () => {
-    servicio.cambiarObligado(9, false, 2).subscribe();
+    servicio.cambiarObligado(4, 9, false, 2).subscribe();
 
-    const req = http.expectOne('/api/movimientos/9/obligado');
+    const req = http.expectOne('/api/servidores/4/movimientos/9/obligado');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ obligado: false, motivoNoObligadoId: 2 });
     req.flush({ mensaje: 'ok' });

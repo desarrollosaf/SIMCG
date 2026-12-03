@@ -85,6 +85,7 @@ export class ServidoresService {
               { curp: like },
               { '$dependencia.nombre$': like },
               { '$direccion.nombre$': like },
+              { '$departamento.nombre$': like },
             ],
           };
         }),
@@ -117,6 +118,7 @@ export class ServidoresService {
       include: [
         { model: TipoDependencia, as: 'dependencia', paranoid: false },
         { model: TipoDireccion, as: 'direccion', paranoid: false },
+        { model: TipoDepartamento, as: 'departamento', paranoid: false },
       ],
       // 'baja' y 'todos' incluyen a los dados de baja (borrado lógico).
       paranoid: estatus === 'activos',
@@ -147,6 +149,7 @@ export class ServidoresService {
           curp: s.curp,
           dependencia: s.dependencia?.nombre ?? null,
           direccion: s.direccion?.nombre ?? null,
+          departamento: s.departamento?.nombre ?? null,
           estatus: estatusFila,
           obligado: ultimo ? ultimo.obligado : null,
           ultimoMovimiento: ultimo
@@ -595,6 +598,36 @@ export class ServidoresService {
       tipoDepartamentoId: dto.tipoDepartamentoId ?? null,
       honorarios: dto.honorarios,
       ...extra,
+    };
+  }
+
+  /**
+   * Revisa si ya hay un servidor público con esa CURP (incluidos los dados de
+   * baja) para avisar antes de capturar el resto del alta. Misma búsqueda que
+   * `validarDuplicados`.
+   */
+  async verificarCurp(curp: string) {
+    const servidor = await this.servidorModel.findOne({
+      where: { curp },
+      paranoid: false,
+    });
+    if (!servidor) return { existe: false as const };
+    const dependencia = await this.dependenciaModel.findByPk(
+      servidor.tipoDependenciaId,
+      { paranoid: false },
+    );
+    return {
+      existe: true as const,
+      id: servidor.id,
+      nombreCompleto: [
+        servidor.nombre,
+        servidor.primerApellido,
+        servidor.segundoApellido,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      dependencia: dependencia?.nombre ?? null,
+      baja: !!servidor.deletedAt,
     };
   }
 

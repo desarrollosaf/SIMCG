@@ -1,3 +1,4 @@
+import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/sequelize';
 import { Test } from '@nestjs/testing';
@@ -15,6 +16,9 @@ import { AccesoDto } from './dto/acceso.dto';
 import { UsuariosService } from './usuarios.service';
 
 describe('UsuariosService', () => {
+  const registroAuditoria = {
+    registrar: jest.fn().mockResolvedValue(undefined),
+  };
   let service: UsuariosService;
 
   const transaction = { id: 'tx' };
@@ -40,9 +44,7 @@ describe('UsuariosService', () => {
   const plantillas = { renderizar: jest.fn() };
 
   const dto: AccesoDto = {
-    rfc: 'AAAA010101',
     curp: 'AAAA010101HMCAAA01',
-    homoclave: 'AB1',
     rol: 'Consulta',
   };
 
@@ -57,6 +59,8 @@ describe('UsuariosService', () => {
       segundoApellido: null,
       curp: dto.curp,
       dependencia: { nombre: 'Contraloría' },
+      direccion: { nombre: 'Dirección Jurídica' },
+      departamento: { nombre: 'Departamento de Enlace' },
     },
   });
 
@@ -76,9 +80,123 @@ describe('UsuariosService', () => {
         { provide: getModelToken(Folio), useValue: folioModel },
         { provide: PdfService, useValue: pdf },
         { provide: PlantillasService, useValue: plantillas },
+        { provide: RegistroAuditoriaService, useValue: registroAuditoria },
       ],
     }).compile();
     service = modulo.get(UsuariosService);
+  });
+
+  describe('candidato', () => {
+    const servidor = {
+      id: 10,
+      nombre: 'ANA',
+      primerApellido: 'LOPEZ',
+      segundoApellido: 'DIAZ',
+      rfc: 'LODA010101',
+      homoclave: 'AB1',
+      cargo: 'Analista',
+      deletedAt: null,
+      dependencia: { nombre: 'Contraloría' },
+      direccion: { nombre: 'Dirección de Auditoría' },
+    };
+
+    it('busca por CURP incluyendo servidores dados de baja', async () => {
+      servidorModel.findOne.mockResolvedValue(null);
+
+      const r = await service.candidato(dto.curp, 1);
+
+      expect(r).toEqual({ curp: dto.curp, estado: 'NO_EXISTE' });
+      expect(servidorModel.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { curp: dto.curp },
+          paranoid: false,
+        }),
+      );
+    });
+
+    it('marca DADO_DE_BAJA si el servidor está borrado', async () => {
+      servidorModel.findOne.mockResolvedValue({
+        ...servidor,
+        deletedAt: new Date(),
+      });
+
+      const r = await service.candidato(dto.curp, 1);
+
+      expect(r.estado).toBe('DADO_DE_BAJA');
+      expect(userModel.findOne).not.toHaveBeenCalled();
+    });
+
+    it('marca SIN_CUENTA si no tiene usuario en Declaranet', async () => {
+      servidorModel.findOne.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue(null);
+
+      const r = await service.candidato(dto.curp, 1);
+
+      expect(r.estado).toBe('SIN_CUENTA');
+    });
+
+    it('marca SIN_ACCESO con sus datos si tiene cuenta pero ningún rol', async () => {
+      servidorModel.findOne.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue({
+        id: 55,
+        email: 'ana@correo.com',
+        verificacion: false,
+      });
+      modelHasRoleModel.findOne.mockResolvedValue(null);
+
+      const r = await service.candidato(dto.curp, 1);
+
+      expect(r).toMatchObject({
+        estado: 'SIN_ACCESO',
+        usuarioId: 55,
+        correo: 'ana@correo.com',
+        rol: null,
+        esPropio: false,
+        servidor: {
+          nombreCompleto: 'ANA LOPEZ DIAZ',
+          rfc: 'LODA010101AB1',
+          dependencia: 'Contraloría',
+          direccion: 'Dirección de Auditoría',
+          cargo: 'Analista',
+        },
+      });
+    });
+
+    it('marca CON_ACCESO con el rol vigente y detecta al propio administrador', async () => {
+      servidorModel.findOne.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue({
+        id: 1,
+        email: 'admin@correo.com',
+        verificacion: true,
+      });
+      modelHasRoleModel.findOne.mockResolvedValue({
+        rol: { name: 'Administrador' },
+      });
+
+      const r = await service.candidato(dto.curp, 1);
+
+      expect(r).toMatchObject({
+        estado: 'CON_ACCESO',
+        rol: 'Administrador',
+        esPropio: true,
+      });
+    });
+
+    it('no cuenta como acceso si el usuario no está verificado', async () => {
+      servidorModel.findOne.mockResolvedValue(servidor);
+      userModel.findOne.mockResolvedValue({
+        id: 55,
+        email: 'a@b.com',
+        verificacion: false,
+      });
+      modelHasRoleModel.findOne.mockResolvedValue({
+        rol: { name: 'Consulta' },
+      });
+
+      const r = await service.candidato(dto.curp, 1);
+
+      expect(r.estado).toBe('SIN_ACCESO');
+    });
   });
 
   describe('darAcceso', () => {
@@ -126,7 +244,7 @@ describe('UsuariosService', () => {
 
       expect(servidorModel.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { rfc: dto.rfc, curp: dto.curp, homoclave: dto.homoclave },
+          where: { curp: dto.curp },
         }),
       );
       expect(user.update).toHaveBeenCalledWith(
@@ -218,6 +336,9 @@ describe('UsuariosService', () => {
     it('pone verificacion en 0 y quita todos los roles sin borrar el registro', async () => {
       const user = { id: 8, update: jest.fn(), destroy: jest.fn() };
       userModel.findByPk = jest.fn().mockResolvedValue(user);
+      modelHasRoleModel.findAll.mockResolvedValue([
+        { rol: { name: 'Consulta' } },
+      ]);
 
       await service.baja(8, 1);
 
@@ -230,6 +351,58 @@ describe('UsuariosService', () => {
         transaction,
       });
       expect(user.destroy).not.toHaveBeenCalled();
+      expect(registroAuditoria.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          evento: 'access_revoked',
+          auditableId: 8,
+          usuarioId: 1,
+          anteriores: { rol: 'Consulta' },
+        }),
+      );
+    });
+  });
+
+  describe('bitácora de accesos', () => {
+    const preparar = (verificado: boolean, rolActual: string | null) => {
+      const user = { id: 55, verificacion: verificado, update: jest.fn() };
+      servidorModel.findOne.mockResolvedValue({ id: 10 });
+      userModel.findOne.mockResolvedValue(user);
+      rolModel.findOne.mockResolvedValue({ id: 3, name: 'Consulta' });
+      modelHasRoleModel.findAll.mockResolvedValue(
+        rolActual ? [{ rol: { name: rolActual } }] : [],
+      );
+      userModel.findByPk.mockResolvedValue(filaUsuario(55));
+    };
+
+    it('un usuario sin acceso queda registrado como acceso otorgado', async () => {
+      preparar(false, null);
+      await service.darAcceso(dto, 1);
+      expect(registroAuditoria.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          evento: 'access_granted',
+          auditableId: 55,
+          usuarioId: 1,
+          nuevos: { rol: dto.rol },
+        }),
+      );
+    });
+
+    it('un usuario con otro rol queda registrado como cambio de rol', async () => {
+      preparar(true, 'Registro');
+      await service.darAcceso({ ...dto, rol: 'Consulta' }, 1);
+      expect(registroAuditoria.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          evento: 'role_changed',
+          anteriores: { rol: 'Registro' },
+          nuevos: { rol: 'Consulta' },
+        }),
+      );
+    });
+
+    it('si el rol no cambia no se registra nada', async () => {
+      preparar(true, dto.rol);
+      await service.darAcceso(dto, 1);
+      expect(registroAuditoria.registrar).not.toHaveBeenCalled();
     });
   });
 
@@ -254,6 +427,8 @@ describe('UsuariosService', () => {
           nombre: 'ANA LOPEZ',
           curp: dto.curp,
           dependencia: 'Contraloría',
+          direccion: 'Dirección Jurídica',
+          departamento: 'Departamento de Enlace',
           email: 'u@correo.com',
           roles: ['Registro'],
           verificacion: true,

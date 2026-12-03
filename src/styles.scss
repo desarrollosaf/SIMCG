@@ -101,12 +101,13 @@
 /* ag-grid renders its own DOM outside Angular's style encapsulation,
    so these overrides are global. */
 ag-grid-angular .ag-header-cell-label {
-  justify-content: flex-start;
+  justify-content: center;
 }
 
 ag-grid-angular .ag-header-cell-label .ag-header-cell-text {
   text-overflow: clip;
   white-space: normal;
+  text-align: center;
   line-height: 1.25;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -417,7 +418,7 @@ body,
   }
 }
 
-// Celda de dos niveles: ocupa el ancho de la columna y recorta con «…» (texto completo en el title).
+// Celda de dos niveles: ocupa el ancho de la columna; el texto envuelve y la fila crece (nunca «…»).
 .ag-cell:has(app-celda-dos-niveles) {
   overflow: hidden;
 

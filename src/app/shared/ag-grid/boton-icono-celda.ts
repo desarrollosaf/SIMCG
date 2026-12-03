@@ -50,7 +50,8 @@ export interface BotonIconoCeldaParams<T = unknown> extends ICellRendererParams<
       color: var(--brand-ink);
       font-size: 0.78rem;
       font-weight: 600;
-      white-space: nowrap;
+      white-space: normal;
+      text-align: center;
       cursor: pointer;
       transition:
         border-color 0.15s,

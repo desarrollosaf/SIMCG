@@ -1,0 +1,118 @@
+<app-modal
+  tamano="lg"
+  titulo="Lugares de conexión"
+  subtitulo="Con este catálogo la bitácora indica desde dónde se conectó cada usuario"
+  [bloqueado]="guardando()"
+  (cerrar)="cerrar.emit()"
+>
+  <p class="nota">
+    Captura una IP exacta (187.190.1.10) o un rango CIDR (10.0.0.0/8). Si una IP no está aquí, se
+    muestra como «Red interna» cuando es de una red privada y como «Desconocido» en otro caso.
+  </p>
+
+  <form class="alta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <div class="campo">
+      <label for="lugar-nombre">Nombre del lugar</label>
+      <input
+        id="lugar-nombre"
+        type="text"
+        formControlName="nombre"
+        maxlength="100"
+        placeholder="Ej. Contraloría piso 2"
+        autocomplete="off"
+        [attr.aria-invalid]="invalido('nombre')"
+      />
+      @if (invalido('nombre')) {
+        <small class="error">{{
+          form.controls.nombre.errors?.['sinEtiquetas'] ?? 'Captura el nombre del lugar.'
+        }}</small>
+      }
+    </div>
+    <div class="campo">
+      <label for="lugar-ip">IP o rango</label>
+      <input
+        id="lugar-ip"
+        type="text"
+        formControlName="ipORango"
+        maxlength="45"
+        placeholder="Ej. 10.0.0.25 o 10.0.0.0/24"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.aria-invalid]="invalido('ipORango')"
+      />
+      @if (invalido('ipORango')) {
+        <small class="error">Captura una IPv4 (1.2.3.4) o un rango CIDR (10.0.0.0/8).</small>
+      }
+    </div>
+    <div class="alta__botones">
+      @if (editando()) {
+        <button
+          type="button"
+          class="btn btn--outline"
+          [disabled]="guardando()"
+          (click)="cancelarEdicion()"
+        >
+          Cancelar
+        </button>
+      }
+      <button type="submit" class="btn btn--primary" [disabled]="guardando()">
+        {{ editando() ? 'Guardar cambios' : 'Agregar lugar' }}
+      </button>
+    </div>
+  </form>
+
+  @if (conError()) {
+    <app-estado-error
+      titulo="No se pudo consultar el catálogo"
+      mensaje="Revisa tu conexión e intenta de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (cargando()) {
+    <p class="nota" aria-busy="true">Cargando lugares…</p>
+  } @else if (lugares().length === 0) {
+    <app-estado-vacio
+      titulo="Sin lugares"
+      mensaje="Agrega las IPs o rangos para que la bitácora reconozca de dónde se conectan."
+    />
+  } @else {
+    <table class="tabla-lugares">
+      <caption class="visually-hidden">
+        Lugares de conexión
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Lugar</th>
+          <th scope="col">IP o rango</th>
+          <th scope="col"><span class="visually-hidden">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (lugar of lugares(); track lugar.id) {
+          <tr>
+            <td class="nombre">{{ lugar.nombre }}</td>
+            <td class="ip">{{ lugar.ipORango }}</td>
+            <td class="acciones">
+              <button
+                type="button"
+                class="btn btn--outline"
+                [attr.aria-label]="'Editar ' + lugar.nombre + ' ' + lugar.ipORango"
+                (click)="editar(lugar)"
+              >
+                <app-icono nombre="editar" />
+                Editar
+              </button>
+              <button
+                type="button"
+                class="btn btn--outline"
+                [attr.aria-label]="'Eliminar ' + lugar.nombre + ' ' + lugar.ipORango"
+                (click)="eliminar(lugar)"
+              >
+                Eliminar
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</app-modal>

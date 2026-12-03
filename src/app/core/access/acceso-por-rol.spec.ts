@@ -27,11 +27,12 @@ describe('acciones de Servidores', () => {
 describe('puedeVer', () => {
   const todas: Seccion[] = [
     'servidores',
-    'cargas',
-    'libros-actas',
+    'carga-registros',
+    'libros-cierre',
+    'deteccion',
     'reportes',
     'declaraciones',
-    'oficios',
+    'notificaciones',
     'estadisticas',
     'administracion',
   ];
@@ -42,18 +43,30 @@ describe('puedeVer', () => {
     }
   });
 
-  it('Registro ve solo Servidores y Cargas', () => {
+  it('Registro ve solo Servidores y Carga de registros', () => {
     const visibles = todas.filter((s) => puedeVer(['Registro'], s));
-    expect(visibles).toEqual(['servidores', 'cargas']);
+    expect(visibles).toEqual(['servidores', 'carga-registros']);
   });
 
-  it.each(['Consulta', 'Estadistica', 'Estadistica2'])(
-    '%s ve Servidores, Reportes, Declaraciones y Estadísticas',
-    (rol) => {
-      const visibles = todas.filter((s) => puedeVer([rol], s));
-      expect(visibles).toEqual(['servidores', 'reportes', 'declaraciones', 'estadisticas']);
-    },
-  );
+  it('Consulta ve Servidores, Detección, Reportes y Estadísticas, no Declaraciones', () => {
+    const visibles = todas.filter((s) => puedeVer(['Consulta'], s));
+    expect(visibles).toEqual(['servidores', 'deteccion', 'reportes', 'estadisticas']);
+  });
+
+  it('Estadistica ve solo Servidores y Detección', () => {
+    const visibles = todas.filter((s) => puedeVer(['Estadistica'], s));
+    expect(visibles).toEqual(['servidores', 'deteccion']);
+  });
+
+  it('Estadistica2 ve Servidores, Detección y Estadísticas', () => {
+    const visibles = todas.filter((s) => puedeVer(['Estadistica2'], s));
+    expect(visibles).toEqual(['servidores', 'deteccion', 'estadisticas']);
+  });
+
+  it('Declaraciones es solo del Administrador', () => {
+    const roles = ROLES_SIMCG.filter((r) => puedeVer([r], 'declaraciones'));
+    expect(roles).toEqual(['Administrador']);
+  });
 
   it('sin roles o con un rol desconocido no ve nada', () => {
     for (const seccion of todas) {

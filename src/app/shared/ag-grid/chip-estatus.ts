@@ -16,7 +16,8 @@ import { TonoEstado } from './estado-celda';
       font-size: 0.75rem;
       font-weight: 700;
       line-height: 1.4;
-      white-space: nowrap;
+      white-space: normal;
+      text-align: center;
       background: var(--surface-2);
       color: var(--brand-muted);
     }

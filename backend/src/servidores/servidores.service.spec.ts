@@ -123,6 +123,7 @@ describe('ServidoresService', () => {
       deletedAt: null,
       dependencia: { nombre: 'DEP' },
       direccion: { nombre: 'DIR' },
+      departamento: { nombre: 'DEPTO' },
       ...extra,
     });
 
@@ -182,6 +183,37 @@ describe('ServidoresService', () => {
       expect(r.filas[1].estatus).toBe('no_obligado');
       expect(r.filas[2]).toEqual(
         expect.objectContaining({ estatus: 'baja', ultimoMovimiento: null }),
+      );
+    });
+
+    it('trae el departamento y busca también por dependencia, dirección y departamento', async () => {
+      servidorModel.findAndCountAll.mockResolvedValue({
+        count: 1,
+        rows: [fila(1)],
+      });
+
+      const r = await service.listar({ buscar: 'nomina' });
+
+      expect(r.filas[0]).toEqual(
+        expect.objectContaining({ departamento: 'DEPTO' }),
+      );
+      const { where } = (
+        servidorModel.findAndCountAll.mock.calls as unknown as [
+          {
+            where: Record<symbol, Record<symbol, Record<string, unknown>[]>[]>;
+          },
+        ][]
+      )[0][0];
+      const [{ [Op.and]: porPalabra }] = where[Op.and] as unknown as [
+        Record<symbol, Record<symbol, Record<string, unknown>[]>[]>,
+      ];
+      const campos = porPalabra[0][Op.or].flatMap((c) => Object.keys(c));
+      expect(campos).toEqual(
+        expect.arrayContaining([
+          '$dependencia.nombre$',
+          '$direccion.nombre$',
+          '$departamento.nombre$',
+        ]),
       );
     });
 
@@ -323,6 +355,38 @@ describe('ServidoresService', () => {
         unknown,
       ];
       expect(orden.val).toContain('`dependencia`.`nombre` DESC');
+    });
+  });
+
+  describe('verificarCurp', () => {
+    it('avisa que no existe', async () => {
+      servidorModel.findOne.mockResolvedValue(null);
+      await expect(service.verificarCurp(dto.curp)).resolves.toEqual({
+        existe: false,
+      });
+      expect(servidorModel.findOne).toHaveBeenCalledWith({
+        where: { curp: dto.curp },
+        paranoid: false,
+      });
+    });
+
+    it('devuelve id, nombre, dependencia y si está de baja', async () => {
+      servidorModel.findOne.mockResolvedValue({
+        id: 7,
+        nombre: 'ANA',
+        primerApellido: 'LOPEZ',
+        segundoApellido: null,
+        tipoDependenciaId: 3,
+        deletedAt: new Date(),
+      });
+      dependenciaModel.findByPk.mockResolvedValue({ nombre: 'TESORERIA' });
+      await expect(service.verificarCurp(dto.curp)).resolves.toEqual({
+        existe: true,
+        id: 7,
+        nombreCompleto: 'ANA LOPEZ',
+        dependencia: 'TESORERIA',
+        baja: true,
+      });
     });
   });
 

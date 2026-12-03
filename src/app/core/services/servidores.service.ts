@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TipoMovimiento } from './catalogos.service';
-import { leerErrorDeBlob } from './reportes.service';
+import { leerErrorDeBlob } from './leer-error-blob';
 
 export type EstatusServidor = 'obligado' | 'no_obligado' | 'baja' | 'sin_movimiento';
 
@@ -20,6 +20,7 @@ export interface ServidorFila {
   curp: string | null;
   dependencia: string | null;
   direccion: string | null;
+  departamento: string | null;
   estatus: EstatusServidor;
   /** Obligación según el último movimiento; null si no tiene movimientos. */
   obligado: boolean | null;
@@ -102,6 +103,16 @@ export interface Movimiento {
   estatusDeclaracion: string | null;
 }
 
+export type VerificacionCurp =
+  | { existe: false }
+  | {
+      existe: true;
+      id: number;
+      nombreCompleto: string;
+      dependencia: string | null;
+      baja: boolean;
+    };
+
 @Injectable({ providedIn: 'root' })
 export class ServidoresService {
   private readonly http = inject(HttpClient);
@@ -125,6 +136,11 @@ export class ServidoresService {
 
   detalle(id: number): Observable<ServidorDetalle> {
     return this.http.get<ServidorDetalle>(`${this.base}/${id}`);
+  }
+
+  /** Revisa si ya hay un servidor público con esa CURP (incluidos los dados de baja). */
+  verificarCurp(curp: string): Observable<VerificacionCurp> {
+    return this.http.get<VerificacionCurp>(`${this.base}/verificar-curp`, { params: { curp } });
   }
 
   crear(datos: CrearServidor): Observable<ServidorDetalle> {
@@ -154,12 +170,13 @@ export class ServidoresService {
   }
 
   cambiarObligado(
+    servidorId: number,
     movimientoId: number,
     obligado: boolean,
     motivoNoObligadoId?: number,
   ): Observable<{ mensaje: string }> {
     return this.http.patch<{ mensaje: string }>(
-      `${environment.apiUrl}/movimientos/${movimientoId}/obligado`,
+      `${this.base}/${servidorId}/movimientos/${movimientoId}/obligado`,
       { obligado, motivoNoObligadoId },
     );
   }
@@ -174,9 +191,9 @@ export class ServidoresService {
       .pipe(leerErrorDeBlob());
   }
 
-  eliminarMovimiento(movimientoId: number): Observable<{ mensaje: string }> {
+  eliminarMovimiento(servidorId: number, movimientoId: number): Observable<{ mensaje: string }> {
     return this.http.delete<{ mensaje: string }>(
-      `${environment.apiUrl}/movimientos/${movimientoId}`,
+      `${this.base}/${servidorId}/movimientos/${movimientoId}`,
     );
   }
 }

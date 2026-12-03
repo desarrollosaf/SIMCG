@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface Dependencia {
@@ -37,29 +37,52 @@ export class CatalogosService {
 
   private readonly base = `${environment.apiUrl}/catalogos`;
 
+  // Los catálogos no se editan desde el sistema: se piden una sola vez por sesión y por clave.
+  // Si la petición falla, shareReplay no guarda el error y la siguiente llamada reintenta.
+  private readonly cache = new Map<string, Observable<unknown>>();
+
+  private cacheado<T>(clave: string, peticion: () => Observable<T>): Observable<T> {
+    let obs = this.cache.get(clave) as Observable<T> | undefined;
+    if (!obs) {
+      obs = peticion().pipe(shareReplay(1));
+      this.cache.set(clave, obs);
+    }
+    return obs;
+  }
+
   dependencias(): Observable<Dependencia[]> {
-    return this.http.get<Dependencia[]>(`${this.base}/dependencias`);
+    return this.cacheado('dependencias', () =>
+      this.http.get<Dependencia[]>(`${this.base}/dependencias`),
+    );
   }
 
   direcciones(dependenciaId: number): Observable<Direccion[]> {
-    const params = new HttpParams().set('dependencia', dependenciaId);
-    return this.http.get<Direccion[]>(`${this.base}/direcciones`, { params });
+    return this.cacheado(`direcciones:${dependenciaId}`, () => {
+      const params = new HttpParams().set('dependencia', dependenciaId);
+      return this.http.get<Direccion[]>(`${this.base}/direcciones`, { params });
+    });
   }
 
   departamentos(direccionId: number): Observable<Departamento[]> {
-    const params = new HttpParams().set('direccion', direccionId);
-    return this.http.get<Departamento[]>(`${this.base}/departamentos`, { params });
+    return this.cacheado(`departamentos:${direccionId}`, () => {
+      const params = new HttpParams().set('direccion', direccionId);
+      return this.http.get<Departamento[]>(`${this.base}/departamentos`, { params });
+    });
   }
 
   tiposMovimiento(): Observable<TipoMovimiento[]> {
-    return this.http.get<TipoMovimiento[]>(`${this.base}/tipos-movimiento`);
+    return this.cacheado('tipos-movimiento', () =>
+      this.http.get<TipoMovimiento[]>(`${this.base}/tipos-movimiento`),
+    );
   }
 
   respuestas(): Observable<Respuesta[]> {
-    return this.http.get<Respuesta[]>(`${this.base}/respuestas`);
+    return this.cacheado('respuestas', () => this.http.get<Respuesta[]>(`${this.base}/respuestas`));
   }
 
   motivosNoObligado(): Observable<MotivoNoObligado[]> {
-    return this.http.get<MotivoNoObligado[]>(`${this.base}/motivos-no-obligado`);
+    return this.cacheado('motivos-no-obligado', () =>
+      this.http.get<MotivoNoObligado[]>(`${this.base}/motivos-no-obligado`),
+    );
   }
 }

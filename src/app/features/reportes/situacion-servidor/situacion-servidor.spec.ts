@@ -16,6 +16,7 @@ const servidor = (id: number, extra: Partial<ServidorSituacion> = {}): ServidorS
   curp: 'RUGA800101MMCXXX01',
   dependencia: 'Secretaría de Asuntos Parlamentarios',
   direccion: 'Dirección de Apoyo',
+  departamento: 'Departamento de Enlace',
   ...extra,
 });
 
@@ -37,6 +38,22 @@ describe('ReportesSituacionServidor', () => {
         { provide: ToastService, useValue: toast },
       ],
     });
+  });
+
+  it('muestra el botón Ayuda y al abrirlo explica la página', () => {
+    const fixture = TestBed.createComponent(ReportesSituacionServidor);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const boton = el.querySelector('.ayuda__boton') as HTMLButtonElement;
+    expect(boton.textContent).toContain('Ayuda');
+    boton.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.ayuda__titulo')?.textContent).toContain(
+      'Ayuda: consulta por servidor público',
+    );
+    expect(el.querySelector('.ayuda__panel')?.textContent).toContain(
+      'Busca al servidor público por nombre, CURP, dependencia, dirección o departamento',
+    );
   });
 
   it('carga la lista al abrir', () => {
@@ -72,7 +89,10 @@ describe('ReportesSituacionServidor', () => {
     expect(c.filasPagina().length).toBe(10);
     c.pagina.set(2);
     expect(c.filasPagina().length).toBe(5);
+    vi.useFakeTimers();
     c.alEscribir({ target: { value: 'n07 asuntos' } } as unknown as Event);
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
     expect(c.total()).toBe(1);
     expect(c.pagina()).toBe(0);
   });
@@ -95,8 +115,8 @@ describe('ReportesSituacionServidor', () => {
     const c = crear();
     const dep = c.columnas.find((x: { colId: string }) => x.colId === 'dependencia');
     const sec = dep.cellRendererParams.secundario;
-    expect(sec(servidor(1, { direccion: null }))).toBe('Sin registro');
-    expect(sec(servidor(1))).toBe(servidor(1).direccion);
+    expect(sec(servidor(1, { direccion: null, departamento: null }))).toBe('Sin registro');
+    expect(sec(servidor(1))).toBe('Dirección de Apoyo · Departamento de Enlace');
   });
 
   it('abrir el PDF de un servidor muestra el modal con ese servidor', () => {
@@ -121,6 +141,7 @@ describe('filtrarServidores / ordenarServidores', () => {
   it('busca sin importar acentos ni mayúsculas, también en dirección y dependencia', () => {
     expect(filtrarServidores(lista, 'angel nunez').map((s) => s.id)).toEqual([2]);
     expect(filtrarServidores(lista, 'DIRECCION apoyo').map((s) => s.id)).toEqual([1]);
+    expect(filtrarServidores(lista, 'ENLACE').map((s) => s.id)).toEqual([1, 2]);
     expect(filtrarServidores(lista, '  ')).toBe(lista);
   });
 

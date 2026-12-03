@@ -1,0 +1,114 @@
+@use '../../../shared/reportes/reportes';
+
+:host {
+  display: block;
+}
+
+.auditoria-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.tarjetas-lista {
+  transition: opacity 0.15s;
+
+  &.grid--cargando {
+    opacity: 0.55;
+  }
+}
+
+.filtro-campo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brand-muted);
+
+  select,
+  input[type='date'],
+  input[type='text'] {
+    width: 100%;
+    height: 34px;
+    padding: 0 0.7rem;
+    border: 1.5px solid var(--brand-border);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--brand-ink);
+    font-size: 0.84rem;
+    outline: none;
+
+    &:focus {
+      border-color: var(--brand-primary);
+      box-shadow: 0 0 0 3px var(--brand-primary-soft);
+    }
+  }
+}
+
+.tabla-header__busqueda app-icono {
+  position: absolute;
+  left: 0.85rem;
+  font-size: 17px;
+  color: var(--brand-muted);
+  pointer-events: none;
+}
+
+.limpiar-busqueda app-icono {
+  position: static;
+  font-size: 14px;
+  color: inherit;
+}
+
+@media (max-width: 767.98px) {
+  .card {
+    padding: 1rem 0.75rem 0.75rem;
+  }
+}
+
+app-rango-fechas {
+  flex: none;
+  max-width: none;
+}
+
+// Tarjetas móviles: cada movimiento completo, sin recortar texto.
+.movimientos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 0.15s;
+
+  &.grid--cargando {
+    opacity: 0.55;
+  }
+}
+
+.movimiento {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--brand-border);
+  border-radius: 12px;
+  background: var(--surface);
+
+  &__cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  &__fecha {
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  &__lugar {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,0 +1,107 @@
+<div class="cal" role="group" [attr.aria-label]="etiquetaCal()">
+  <div class="encab">
+    <strong>{{ titulo() }}</strong>
+    <span class="elegida">{{ cortoSeleccion() }}</span>
+  </div>
+
+  <div class="cab">
+    <button
+      type="button"
+      class="nav"
+      aria-label="Anterior"
+      [class.oculto]="vista() === 'anios'"
+      (click)="mover(-1)"
+    >
+      ‹
+    </button>
+    <span class="esp"></span>
+    @if (vista() === 'dias') {
+      <button
+        type="button"
+        class="titulo"
+        data-vista="meses"
+        aria-expanded="false"
+        (click)="alternarVista('meses')"
+      >
+        {{ nombreMes() }} ▾
+      </button>
+    }
+    <button
+      type="button"
+      class="titulo"
+      data-vista="anios"
+      [attr.aria-expanded]="vista() === 'anios'"
+      [class.activo]="vista() === 'anios'"
+      (click)="alternarVista('anios')"
+    >
+      {{ anio() }} ▾
+    </button>
+    <span class="esp"></span>
+    <button
+      type="button"
+      class="nav"
+      aria-label="Siguiente"
+      [class.oculto]="vista() === 'anios'"
+      (click)="mover(1)"
+    >
+      ›
+    </button>
+  </div>
+
+  @switch (vista()) {
+    @case ('anios') {
+      <div class="rejilla" data-cuerpo="anios">
+        @for (a of anios(); track a.anio) {
+          <button
+            type="button"
+            [class.sel]="a.seleccionado"
+            [disabled]="a.desactivado"
+            (click)="elegirAnio(a.anio)"
+          >
+            {{ a.anio }}
+          </button>
+        }
+      </div>
+    }
+    @case ('meses') {
+      <div class="rejilla" data-cuerpo="meses">
+        @for (m of celdasMes(); track m.indice) {
+          <button
+            type="button"
+            [class.sel]="m.seleccionado"
+            [attr.aria-label]="m.etiqueta"
+            [disabled]="m.desactivado"
+            (click)="elegirMes(m.indice)"
+          >
+            {{ m.corto }}
+          </button>
+        }
+      </div>
+    }
+    @default {
+      <div class="dias" data-cuerpo="dias">
+        @for (d of semana; track $index) {
+          <span class="h">{{ d }}</span>
+        }
+        @for (h of huecos(); track h) {
+          <span></span>
+        }
+        @for (c of celdasDia(); track c.iso) {
+          <button
+            type="button"
+            class="dia"
+            [class.hoy]="c.hoy"
+            [class.en]="c.enRango"
+            [class.ini]="c.esInicio"
+            [class.fin]="c.esFin"
+            [attr.aria-label]="c.etiqueta"
+            [disabled]="c.desactivado"
+            (click)="diaElegido.emit(c.iso)"
+          >
+            {{ c.numero }}
+          </button>
+        }
+      </div>
+    }
+  }
+</div>

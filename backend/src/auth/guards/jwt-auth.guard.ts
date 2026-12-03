@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { fijarUsuarioAuditoria } from '../../auditoria/contexto-auditoria';
 import { AuthService } from '../auth.service';
 
 export interface JwtPayload {
@@ -46,6 +47,8 @@ export class JwtAuthGuard implements CanActivate {
     // Corte inmediato: se revalida en BD y se usan los roles actuales, no los del token.
     const roles = await this.authService.sesionVigente(payload.sub);
     request['user'] = { ...payload, roles };
+    // La bitácora de cambios (audits) registra quién hizo cada movimiento.
+    fijarUsuarioAuditoria(payload.sub);
     return true;
   }
 }

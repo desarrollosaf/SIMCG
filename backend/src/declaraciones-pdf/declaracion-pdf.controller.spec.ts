@@ -13,18 +13,15 @@ describe('DeclaracionPdfController', () => {
     servicio.generar.mockResolvedValue(Buffer.from('%PDF-1.4'));
   });
 
-  it('solo abren el PDF los roles del middleware roleConsulta del sistema anterior', () => {
+  it('solo abren el PDF Administrador y Consulta, como el sistema anterior', () => {
     const roles = Reflect.getMetadata(
       ROLES_KEY,
       DeclaracionPdfController,
     ) as string[];
-    expect([...roles].sort()).toEqual([
-      'Administrador',
-      'Consulta',
-      'Estadistica',
-      'Estadistica2',
-    ]);
+    expect([...roles].sort()).toEqual(['Administrador', 'Consulta']);
     expect(roles).not.toContain('Registro');
+    expect(roles).not.toContain('Estadistica');
+    expect(roles).not.toContain('Estadistica2');
   });
 
   it('pdf devuelve la declaración pública en línea con el nombre declaracion.pdf', async () => {

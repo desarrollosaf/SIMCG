@@ -10,44 +10,36 @@
           <span class="chip-total">No obligados: {{ d.noObligados.total }}</span>
         </div>
       }
+      <app-ayuda barra-acciones titulo="Ayuda: estadísticas">
+        <p>
+          Gráficas de servidores públicos por tipo de movimiento y de oficios preventivos y omisos
+          en un rango de fechas, con un reporte en Excel de las declaraciones.
+        </p>
+        <ol>
+          <li>
+            Elige el periodo en el calendario y pulsa «Aplicar»; las gráficas se generan con ese
+            rango.
+          </li>
+          <li>
+            Revisa las gráficas y los totales de obligados y no obligados que aparecen en la parte
+            superior.
+          </li>
+          <li>
+            En «Exportar reporte en Excel» elige la dependencia (o «Todas las dependencias»), el
+            movimiento y si son «Enviados» o «No Enviados»; los tres campos son obligatorios.
+          </li>
+          <li>Pulsa «Generar Excel» para descargar el reporte.</li>
+        </ol>
+        <p>
+          El Excel contiene las declaraciones del mismo periodo de las gráficas que cumplan los
+          filtros elegidos.
+        </p>
+      </app-ayuda>
     </app-barra-acciones>
 
-    <form class="filtros" (submit)="$event.preventDefault(); generar()" novalidate>
-      <div class="campo">
-        <label for="est-inicio">Fecha de inicio *</label>
-        <input
-          id="est-inicio"
-          type="date"
-          required
-          [value]="fechaInicio()"
-          (input)="alCambiar('fechaInicio', $event)"
-        />
-      </div>
-      <div class="campo">
-        <label for="est-fin">Fecha de término *</label>
-        <input
-          id="est-fin"
-          type="date"
-          required
-          [value]="fechaFin()"
-          (input)="alCambiar('fechaFin', $event)"
-        />
-      </div>
-      <div class="filtros__acciones">
-        <button type="submit" class="btn btn--primary" [disabled]="cargando()">
-          <app-icono nombre="grafica" />
-          {{ cargando() ? 'Generando…' : 'Generar' }}
-        </button>
-      </div>
+    <form class="filtros" (submit)="$event.preventDefault()" novalidate>
+      <app-rango-fechas [(inicio)]="fechaInicio" [(fin)]="fechaFin" (rangoCambiado)="generar()" />
     </form>
-
-    @if (!datos() && !cargando() && !conError()) {
-      <p class="ayuda">
-        Selecciona un rango de fechas y da clic en «Generar» para ver las gráficas de servidores
-        públicos por tipo de movimiento y de oficios preventivos y por omisión. Después podrás
-        exportar el reporte en Excel.
-      </p>
-    }
   </div>
 
   @if (cargando()) {
@@ -92,7 +84,7 @@
           <app-grafica
             [opciones]="opciones"
             [tabla]="tabla"
-            [altura]="260"
+            [altura]="320"
             nombre="oficios-preventivos-y-omisos"
             [etiqueta]="tituloOficios"
           />

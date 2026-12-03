@@ -1,4 +1,4 @@
-@use '../reportes/reportes';
+@use '../../shared/reportes/reportes';
 
 :host {
   display: block;
@@ -41,12 +41,6 @@
   &--excel {
     margin-bottom: 0;
   }
-}
-
-.ayuda {
-  margin: 0 0 0.5rem;
-  color: var(--brand-muted);
-  font-size: 0.9rem;
 }
 
 .chips {

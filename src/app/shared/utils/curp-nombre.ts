@@ -113,19 +113,13 @@ export function validarCurpContraDatos(datos: DatosCurp): ResultadoCurp {
   const ap2 = palabrasUtiles(normalizar(datos.segundoApellido))[0] ?? '';
   const nom = palabraNombre(normalizar(datos.nombre));
 
-  let iniciales =
-    (ap1[0] ?? 'X') +
-    primeraVocalInterna(ap1) +
-    (ap2[0] ?? 'X') +
-    (nom[0] ?? 'X');
+  let iniciales = (ap1[0] ?? 'X') + primeraVocalInterna(ap1) + (ap2[0] ?? 'X') + (nom[0] ?? 'X');
   if (ALTISONANTES.has(iniciales)) {
     iniciales = iniciales[0] + 'X' + iniciales.slice(2);
   }
 
   const consonantes =
-    primeraConsonanteInterna(ap1) +
-    primeraConsonanteInterna(ap2) +
-    primeraConsonanteInterna(nom);
+    primeraConsonanteInterna(ap1) + primeraConsonanteInterna(ap2) + primeraConsonanteInterna(nom);
 
   const diferencias: string[] = [];
   let esperado = iniciales;

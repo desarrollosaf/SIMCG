@@ -1,4 +1,4 @@
-import { Estadisticas } from '../../core/services/reportes.service';
+import { Estadisticas } from '../../core/services/estadisticas.service';
 import { echarts } from '../../shared/grafica/echarts';
 import { PALETA_CLARA } from '../../shared/grafica/paleta';
 import {
@@ -63,11 +63,11 @@ describe('graficas-estadisticas', () => {
     });
   });
 
-  it('la gráfica de servidores son barras horizontales con dos series y etiquetas', () => {
+  it('la gráfica de servidores públicos son barras verticales con dos series y etiquetas', () => {
     const o = opcionesMovimientos(datos)(PALETA_CLARA, false) as any;
-    expect(o.yAxis.type).toBe('category');
-    expect(o.yAxis.data).toEqual(['INICIAL', 'MODIFICACIÓN', 'CONCLUSIÓN', 'NO OBLIGADOS']);
-    expect(o.xAxis.name).toBe('Servidores públicos');
+    expect(o.xAxis.type).toBe('category');
+    expect(o.xAxis.data).toEqual(['INICIAL', 'MODIFICACIÓN', 'CONCLUSIÓN', 'NO OBLIGADOS']);
+    expect(o.yAxis.name).toBe('Servidores públicos');
     expect(o.series.map((s: any) => s.name)).toEqual(['Presentaron', 'No presentaron']);
     expect(o.series.every((s: any) => s.type === 'bar' && s.label.show)).toBe(true);
     expect(o.series[0].data).toEqual([10, 7, 4, 1]);
@@ -75,8 +75,8 @@ describe('graficas-estadisticas', () => {
 
   it('la gráfica de oficios tiene Preventivo y Omiso y el eje dice Oficios', () => {
     const o = opcionesOficios(datos)(PALETA_CLARA, false) as any;
-    expect(o.yAxis.data).toEqual(['Oficios']);
-    expect(o.xAxis.name).toBe('Oficios');
+    expect(o.xAxis.data).toEqual(['Oficios']);
+    expect(o.yAxis.name).toBe('Oficios');
     expect(o.series.map((s: any) => [s.name, s.data])).toEqual([
       ['Preventivo', [6]],
       ['Omiso', [32]],

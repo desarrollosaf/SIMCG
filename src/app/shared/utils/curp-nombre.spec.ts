@@ -22,9 +22,7 @@ describe('validarCurpContraDatos', () => {
       curp: 'VEPJ981210HMCLRS09',
     });
     expect(r.ok).toBe(false);
-    expect(r.diferencias[0]).toBe(
-      'La CURP empieza con VEPJ pero por el nombre debería ser VEPI',
-    );
+    expect(r.diferencias[0]).toBe('La CURP empieza con VEPJ pero por el nombre debería ser VEPI');
     expect(r.okConsonantes).toBe(false);
   });
 
@@ -40,16 +38,11 @@ describe('validarCurpContraDatos', () => {
   });
 
   it('MA. y J. se omiten; un solo nombre MARIA se conserva', () => {
-    expect(
-      validarCurpContraDatos({ ...base, nombre: 'MA. LUISA', curp: '' })
-        .iniciales,
-    ).toBe('VEPL');
-    expect(
-      validarCurpContraDatos({ ...base, nombre: 'J. LUIS', curp: '' }).iniciales,
-    ).toBe('VEPL');
-    expect(
-      validarCurpContraDatos({ ...base, nombre: 'MARIA', curp: '' }).iniciales,
-    ).toBe('VEPM');
+    expect(validarCurpContraDatos({ ...base, nombre: 'MA. LUISA', curp: '' }).iniciales).toBe(
+      'VEPL',
+    );
+    expect(validarCurpContraDatos({ ...base, nombre: 'J. LUIS', curp: '' }).iniciales).toBe('VEPL');
+    expect(validarCurpContraDatos({ ...base, nombre: 'MARIA', curp: '' }).iniciales).toBe('VEPM');
   });
 
   it('ignora partículas en apellidos compuestos (DE LA)', () => {

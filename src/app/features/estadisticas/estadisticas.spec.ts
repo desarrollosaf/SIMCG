@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { CatalogosService } from '../../core/services/catalogos.service';
-import { Estadisticas, ReportesService } from '../../core/services/reportes.service';
+import { Estadisticas, EstadisticasService } from '../../core/services/estadisticas.service';
 import { ToastService } from '../../core/services/toast.service';
+import { RangoFechas } from '../../shared/rango-fechas/rango-fechas';
 import { EstadisticasPagina } from './estadisticas';
 
 const datos: Estadisticas = {
@@ -21,7 +23,7 @@ const datos: Estadisticas = {
 };
 
 describe('EstadisticasPagina', () => {
-  const servicio = { estadisticas: vi.fn(), excelGeneral: vi.fn() };
+  const servicio = { estadisticas: vi.fn(), excel: vi.fn() };
   const catalogos = { dependencias: vi.fn(), tiposMovimiento: vi.fn() };
   const toast = { success: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
 
@@ -38,11 +40,44 @@ describe('EstadisticasPagina', () => {
     catalogos.tiposMovimiento.mockReturnValue(of([{ id: 3, valor: 'MODIFICACION' }]));
     TestBed.configureTestingModule({
       providers: [
-        { provide: ReportesService, useValue: servicio },
+        { provide: EstadisticasService, useValue: servicio },
         { provide: CatalogosService, useValue: catalogos },
         { provide: ToastService, useValue: toast },
       ],
     });
+  });
+
+  it('muestra el botón Ayuda y al abrirlo explica la página', () => {
+    const fixture = TestBed.createComponent(EstadisticasPagina);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const boton = el.querySelector('.ayuda__boton') as HTMLButtonElement;
+    expect(boton.textContent).toContain('Ayuda');
+    boton.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.ayuda__titulo')?.textContent).toContain('Ayuda: estadísticas');
+    expect(el.querySelector('.ayuda__panel ol li')).not.toBeNull();
+    expect(el.querySelector('.ayuda__panel')?.textContent).toContain(
+      'Gráficas de servidores públicos por tipo de movimiento',
+    );
+  });
+
+  it('al aplicar el rango en el selector genera directo, sin botón Generar', () => {
+    servicio.estadisticas.mockReturnValue(of(datos));
+    const fixture = TestBed.createComponent(EstadisticasPagina);
+    fixture.detectChanges();
+    const textos = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).map((b) => b.textContent?.trim());
+    expect(textos).not.toContain('Generar');
+    const rango = fixture.debugElement.query(By.directive(RangoFechas));
+    (rango.componentInstance as RangoFechas).inicio.set('2025-01-01');
+    (rango.componentInstance as RangoFechas).fin.set('2025-12-31');
+    (rango.componentInstance as RangoFechas).rangoCambiado.emit({
+      inicio: '2025-01-01',
+      fin: '2025-12-31',
+    });
+    expect(servicio.estadisticas).toHaveBeenCalledWith('2025-01-01', '2025-12-31');
   });
 
   it('sin fechas avisa «Llenar todos los campos» y no consulta', () => {
@@ -50,17 +85,6 @@ describe('EstadisticasPagina', () => {
     c.fechaInicio.set('2025-01-01');
     c.generar();
     expect(toast.error).toHaveBeenCalledWith('Llenar todos los campos');
-    expect(servicio.estadisticas).not.toHaveBeenCalled();
-  });
-
-  it('rechaza una fecha de término anterior a la de inicio', () => {
-    const c = crear();
-    c.fechaInicio.set('2025-06-01');
-    c.fechaFin.set('2025-05-01');
-    c.generar();
-    expect(toast.error).toHaveBeenCalledWith(
-      'La fecha de término no puede ser anterior a la de inicio',
-    );
     expect(servicio.estadisticas).not.toHaveBeenCalled();
   });
 
@@ -98,14 +122,14 @@ describe('EstadisticasPagina', () => {
     c.datos.set(datos);
     c.generarExcel();
     expect(toast.error).toHaveBeenCalledWith('Llenar todos los campos');
-    expect(servicio.excelGeneral).not.toHaveBeenCalled();
+    expect(servicio.excel).not.toHaveBeenCalled();
   });
 
   it('el Excel usa el rango con el que se generaron las gráficas', () => {
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
-    servicio.excelGeneral.mockReturnValue(
+    servicio.excel.mockReturnValue(
       of(
         new HttpResponse({
           body: new Blob(['x']),
@@ -122,7 +146,7 @@ describe('EstadisticasPagina', () => {
     c.tipoMovimiento.set('3');
     c.enviados.set('0');
     c.generarExcel();
-    expect(servicio.excelGeneral).toHaveBeenCalledWith({
+    expect(servicio.excel).toHaveBeenCalledWith({
       dependencia: 'TODAS',
       fechaInicio: '2025-01-01',
       fechaFin: '2025-12-31',

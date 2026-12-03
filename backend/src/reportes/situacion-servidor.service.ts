@@ -54,10 +54,12 @@ export class SituacionServidorService {
         'segundoApellido',
         'curp',
         'tipoDireccionId',
+        'tipoDepartamentoId',
       ],
       include: [
         { model: TipoDependencia, attributes: ['id', 'nombre'] },
         { model: TipoDireccion, attributes: ['id', 'nombre'] },
+        { model: TipoDepartamento, attributes: ['id', 'nombre'] },
       ],
       order: [['id', 'ASC']],
     });
@@ -70,6 +72,8 @@ export class SituacionServidorService {
       dependencia: s.dependencia?.nombre ?? '',
       direccion:
         s.tipoDireccionId != null ? (s.direccion?.nombre ?? null) : null,
+      departamento:
+        s.tipoDepartamentoId != null ? (s.departamento?.nombre ?? null) : null,
     }));
   }
 

@@ -20,7 +20,10 @@ describe('menuParaRoles', () => {
     const menu = menuParaRoles(['Registro']);
     expect(menu.map((e) => e.etiqueta)).toEqual(['Inicio', 'Padrón de obligados']);
     const padron = menu[1];
-    expect(esGrupo(padron) && padron.hijos.map((h) => h.ruta)).toEqual(['/servidores', '/cargas']);
+    expect(esGrupo(padron) && padron.hijos.map((h) => h.ruta)).toEqual([
+      '/padron/servidores',
+      '/padron/carga-registros',
+    ]);
   });
 
   it('Consulta ve detección, reportes y estadísticas pero no Notificaciones ni Administración', () => {
@@ -30,6 +33,35 @@ describe('menuParaRoles', () => {
     expect(nombres).toContain('Estadísticas por tipo');
     expect(nombres).not.toContain('Notificaciones');
     expect(nombres).not.toContain('Administración');
+    expect(nombres).not.toContain('Declaraciones');
+  });
+
+  it('Estadistica ve solo Padrón y Omisos y Preventivos', () => {
+    expect(etiquetas(['Estadistica'])).toEqual([
+      'Inicio',
+      'Padrón de obligados',
+      'Detección de omisos',
+    ]);
+  });
+
+  it('Estadistica2 suma Estadísticas por tipo; ninguno ve Reportes', () => {
+    expect(etiquetas(['Estadistica2'])).toEqual([
+      'Inicio',
+      'Padrón de obligados',
+      'Detección de omisos',
+      'Estadísticas por tipo',
+    ]);
+  });
+
+  it('Consulta ve las cinco pantallas de Reportes', () => {
+    const reportes = menuParaRoles(['Consulta']).find((e) => e.etiqueta === 'Reportes');
+    expect(esGrupo(reportes!) && reportes.hijos.map((h) => h.ruta)).toEqual([
+      '/reportes/general',
+      '/reportes/no-obligados',
+      '/reportes/situacion-padron',
+      '/reportes/situacion-servidor',
+      '/reportes/situacion-dependencia',
+    ]);
   });
 
   it('sin roles no hay menú', () => {
@@ -41,7 +73,9 @@ describe('menuParaRoles', () => {
     const planas = aplanarMenu(menuParaRoles(['Administrador']));
     expect(planas[0].ruta).toBe('/home');
     expect(planas[0].grupo).toBeNull();
-    expect(planas.find((h) => h.ruta === '/cargas')?.grupo).toBe('Padrón de obligados');
+    expect(planas.find((h) => h.ruta === '/padron/carga-registros')?.grupo).toBe(
+      'Padrón de obligados',
+    );
   });
 });
 
@@ -49,10 +83,10 @@ describe('rutaActiva', () => {
   const hojas = aplanarMenu(menuParaRoles(['Administrador']));
 
   it('elige la ruta más específica', () => {
-    expect(rutaActiva('/reportes/omisos', hojas)).toBe('/reportes/omisos');
-    expect(rutaActiva('/reportes', hojas)).toBe('/reportes');
-    expect(rutaActiva('/cargas/no-obligados', hojas)).toBe('/cargas');
-    expect(rutaActiva('/servidores/12/movimientos?x=1', hojas)).toBe('/servidores');
+    expect(rutaActiva('/deteccion/omisos', hojas)).toBe('/deteccion/omisos');
+    expect(rutaActiva('/reportes/general', hojas)).toBe('/reportes/general');
+    expect(rutaActiva('/padron/servidores/12/movimientos', hojas)).toBe('/padron/servidores');
+    expect(rutaActiva('/padron/servidores/12/movimientos?x=1', hojas)).toBe('/padron/servidores');
   });
 
   it('no coincide por prefijo parcial', () => {

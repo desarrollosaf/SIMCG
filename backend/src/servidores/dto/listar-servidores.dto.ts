@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { Recortar } from './normalizar';
@@ -27,6 +28,7 @@ export class ListarServidoresDto {
   @Recortar()
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   buscar?: string;
 
   @IsOptional()

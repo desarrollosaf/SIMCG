@@ -1,0 +1,191 @@
+<section class="notificaciones-page">
+  <div class="card">
+    <div class="tabla-header">
+      <div class="tabla-header__titulo">
+        <h2>Notificaciones de Obligados a Presentar Declaraciones</h2>
+        <p>Situación patrimonial y de intereses — envío por correo</p>
+      </div>
+      <div class="tabla-header__acciones">
+        <app-ayuda titulo="Ayuda: notificaciones">
+          <p>
+            Envío por correo electrónico de una notificación a los servidores públicos obligados de
+            una dependencia o dirección.
+          </p>
+          <ol>
+            <li>Escribe el encabezado, que será el asunto del correo.</li>
+            <li>
+              Selecciona la dependencia y, si quieres, una dirección; si la dejas en «Todas las
+              direcciones» se notifica a toda la dependencia.
+            </li>
+            <li>
+              Redacta el mensaje y, si lo deseas, adjunta una imagen que aparecerá en el cuerpo del
+              correo.
+            </li>
+            <li>Pulsa «Ver destinatarios» para saber a cuántos servidores públicos les llegará.</li>
+            <li>
+              Pulsa «Enviar» y confirma; el envío corre en segundo plano y abajo ves los enviados,
+              los fallidos y el avance.
+            </li>
+          </ol>
+          <p>
+            Reciben el correo los servidores públicos con usuario de Declaranet y correo registrado;
+            se omite a quienes ya concluyeron su cargo. Encabezado, dependencia y mensaje son
+            obligatorios.
+          </p>
+        </app-ayuda>
+      </div>
+    </div>
+
+    <form class="formulario" (submit)="$event.preventDefault(); enviar()" novalidate>
+      <div class="rejilla">
+        <div class="campo campo--completo">
+          <label for="not-encabezado">Encabezado *</label>
+          <input
+            id="not-encabezado"
+            type="text"
+            maxlength="150"
+            autocomplete="off"
+            placeholder="Encabezado del mensaje"
+            [value]="encabezado()"
+            [attr.aria-invalid]="intentado() && !encabezado().trim() ? 'true' : null"
+            (input)="alEscribir('encabezado', $event)"
+          />
+          @if (intentado() && !encabezado().trim()) {
+            <span class="error">El encabezado es obligatorio</span>
+          }
+          @if (encabezadoConEtiquetas()) {
+            <span class="error">{{ mensajeSinEtiquetas }}</span>
+          }
+          <span class="ayuda">Es el asunto del correo; se escribe en mayúsculas.</span>
+        </div>
+
+        <div class="campo">
+          <label for="not-dependencia">Dependencia *</label>
+          <select
+            id="not-dependencia"
+            required
+            [value]="dependencia()"
+            [attr.aria-invalid]="intentado() && !dependencia() ? 'true' : null"
+            (change)="alCambiarDependencia($event)"
+          >
+            <option value="" disabled [selected]="!dependencia()">Selecciona una opción</option>
+            @for (d of dependencias(); track d.id) {
+              <option [value]="d.id">{{ d.nombre }}</option>
+            }
+          </select>
+          @if (intentado() && !dependencia()) {
+            <span class="error">Selecciona la dependencia</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label for="not-direccion">Dirección</label>
+          <select
+            id="not-direccion"
+            [disabled]="!dependencia()"
+            [value]="direccion()"
+            (change)="alCambiarDireccion($event)"
+          >
+            <option value="" [selected]="!direccion()">Todas las direcciones</option>
+            @for (d of direcciones(); track d.id) {
+              <option [value]="d.id">{{ d.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="campo campo--completo">
+          <label for="not-mensaje">Mensaje *</label>
+          <textarea
+            id="not-mensaje"
+            rows="6"
+            maxlength="5000"
+            placeholder="Escribe el mensaje que se enviará por correo"
+            [value]="mensaje()"
+            [attr.aria-invalid]="intentado() && !mensaje().trim() ? 'true' : null"
+            (input)="alEscribir('mensaje', $event)"
+          ></textarea>
+          @if (intentado() && !mensaje().trim()) {
+            <span class="error">El mensaje es obligatorio</span>
+          }
+          @if (mensajeConEtiquetas()) {
+            <span class="error">{{ mensajeSinEtiquetas }}</span>
+          }
+        </div>
+
+        <div class="campo campo--completo">
+          <span class="etiqueta">Imagen (opcional)</span>
+          <app-file-upload
+            [(archivo)]="imagen"
+            [extensiones]="extensiones"
+            [maxBytes]="maxBytes"
+            etiqueta="Arrastra una imagen aquí o haz clic para elegirla"
+          />
+          <span class="ayuda">Si la adjuntas, aparece en el cuerpo del correo.</span>
+        </div>
+      </div>
+
+      @if (resumen(); as r) {
+        <p class="destinatarios" role="status">
+          <app-icono nombre="sobre" />
+          <span>
+            Recibirán el correo <strong>{{ r.total }}</strong>
+            {{ r.total === 1 ? 'servidor público' : 'servidores públicos' }}{{ textoOmitidos(r) }}.
+          </span>
+        </p>
+        @if (r.modo !== 'real') {
+          <p class="aviso-modo" role="note">
+            {{
+              r.modo === 'pruebas'
+                ? 'Envíos desactivados: los correos solo llegan al buzón de pruebas.'
+                : 'Envíos desactivados: no sale ningún correo.'
+            }}
+          </p>
+        }
+      }
+
+      <div class="acciones">
+        <button
+          type="button"
+          class="btn btn--outline"
+          [disabled]="!dependencia() || contando() || trabajando()"
+          (click)="contar()"
+        >
+          <app-icono nombre="usuarios" />
+          {{ contando() ? 'Contando…' : 'Ver destinatarios' }}
+        </button>
+        <button type="submit" class="btn btn--primary" [disabled]="trabajando() || enCurso()">
+          <app-icono nombre="sobre" />
+          {{ trabajando() ? 'Preparando…' : 'Enviar' }}
+        </button>
+      </div>
+    </form>
+
+    @if (envio(); as e) {
+      <div class="envio" role="status" aria-live="polite">
+        <div class="envio__encabezado">
+          <strong>{{ e.encabezado }}</strong>
+          <span class="chip-total">
+            {{ e.estado === 'enviando' ? 'Enviando…' : 'Terminado' }}
+          </span>
+        </div>
+        <div
+          class="envio__barra"
+          role="progressbar"
+          aria-label="Avance del envío"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="progreso()"
+        >
+          <span [style.width.%]="progreso()"></span>
+        </div>
+        <p class="envio__cifras">
+          Enviados: <strong>{{ e.enviados }}</strong> · Fallidos:
+          <strong>{{ e.fallidos }}</strong> · Total: <strong>{{ e.total }}</strong>
+        </p>
+        @if (e.errores.length) {
+          <p class="envio__errores">No se pudo enviar a: {{ e.errores.join(', ') }}</p>
+        }
+      </div>
+    }
+  </div>
+</section>

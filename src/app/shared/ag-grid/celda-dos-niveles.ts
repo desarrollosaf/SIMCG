@@ -68,40 +68,31 @@ interface Contenido {
 
     .textos {
       display: flex;
-      overflow: hidden;
       flex-direction: column;
       justify-content: center;
       min-width: 0;
       line-height: 1.25;
     }
 
-    /* Cada nivel en una línea; el texto completo queda en el title. */
+    /* Regla del sistema: ningún texto de tabla se corta con «…»; cada nivel
+       envuelve en las líneas que necesite y la fila crece (autoHeight). */
     .principal,
     .secundario {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    /* El principal (nombre, dependencia) puede usar dos líneas antes de recortar. */
-    .principal {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      display: block;
       white-space: normal;
       overflow-wrap: break-word;
+    }
+
+    .principal {
       font-weight: 600;
       color: var(--ink);
     }
 
-    /* Variante sin recorte: cada nivel envuelve en las líneas que necesite. */
+    /* Respeta saltos de línea propios del texto (p. ej. listas atributo: valor). */
     .completo .principal,
     .completo .secundario {
-      display: block;
       white-space: pre-line;
-      overflow: visible;
       overflow-wrap: anywhere;
-      -webkit-line-clamp: unset;
     }
 
     .secundario {

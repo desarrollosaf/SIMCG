@@ -1,0 +1,2 @@
+# Plantillas de PDF y correo: el texto es literal y prettier puede partir los {{ marcadores }}.
+src/plantillas/

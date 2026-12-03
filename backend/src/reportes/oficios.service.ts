@@ -1,3 +1,5 @@
+import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
+import { TIPO_DECLARACION } from '../auditoria/tipos';
 import {
   Injectable,
   Logger,
@@ -121,6 +123,7 @@ export class OficiosService {
     private readonly plantillas: PlantillasService,
     private readonly pdf: PdfService,
     private readonly correo: CorreoService,
+    private readonly registroAuditoria: RegistroAuditoriaService,
   ) {}
 
   // ---- Consulta del número de oficio ya registrado ----
@@ -230,6 +233,7 @@ export class OficiosService {
       dto.folio,
       elabora.id,
     );
+    await this.registrarEnBitacora('remision', dto, usuarioId);
     return {
       buffer,
       nombre: `oficio-remision-${this.parteDeNombre(dto.folio)}.pdf`,
@@ -260,10 +264,25 @@ export class OficiosService {
       dto.folio,
       elabora.id,
     );
+    await this.registrarEnBitacora('preventivo', dto, usuarioId);
     return {
       buffer,
       nombre: `oficio-preventivo-${this.parteDeNombre(dto.folio)}.pdf`,
     };
+  }
+
+  private registrarEnBitacora(
+    oficio: 'remision' | 'preventivo',
+    dto: { declaracionId: number; folio: string },
+    usuarioId: number,
+  ): Promise<void> {
+    return this.registroAuditoria.registrar({
+      evento: 'oficio_generated',
+      tipo: TIPO_DECLARACION,
+      auditableId: dto.declaracionId,
+      usuarioId,
+      nuevos: { oficio, folio: dto.folio },
+    });
   }
 
   /**

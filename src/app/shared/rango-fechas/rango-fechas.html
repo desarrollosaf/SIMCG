@@ -1,0 +1,112 @@
+<span class="etiqueta" [id]="idEtiqueta">{{ etiqueta() }}{{ requerido() ? ' *' : '' }}</span>
+<div class="contenedor">
+  <button
+    #disparador
+    type="button"
+    class="campo-rango"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="abierto()"
+    [attr.aria-labelledby]="idEtiqueta + ' ' + idTexto"
+    [attr.aria-required]="requerido()"
+    [disabled]="deshabilitado()"
+    (click)="alternar()"
+  >
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      aria-hidden="true"
+    >
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
+    </svg>
+    <span [id]="idTexto" class="texto">
+      @if (textoCampo(); as texto) {
+        {{ texto }}
+      } @else {
+        <span class="vacio">Elige inicio y término</span>
+      }
+    </span>
+    <svg
+      class="flecha"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+  @if (!requerido() && textoCampo() && !deshabilitado()) {
+    <button
+      type="button"
+      class="quitar"
+      aria-label="Quitar periodo"
+      title="Quitar periodo"
+      (click)="quitar()"
+    >
+      ×
+    </button>
+  }
+
+  @if (abierto()) {
+    <div
+      #popover
+      class="pop"
+      [class.pop--en-linea]="enLinea()"
+      role="dialog"
+      aria-label="Elegir periodo"
+      [style.left.px]="desplazamiento()"
+    >
+      <app-calendario-mes
+        data-cal="ini"
+        titulo="Inicio"
+        [seleccion]="borradorInicio()"
+        [rangoInicio]="borradorInicio()"
+        [rangoFin]="borradorFin()"
+        [minimo]="minimoInicio()"
+        [maximo]="maximoInicio()"
+        [anioMinimo]="anioMinimo()"
+        [anioMaximo]="anioMaximo()"
+        [mesInicial]="mesInicialInicio()"
+        (diaElegido)="elegirDia('ini', $event)"
+      />
+      <app-calendario-mes
+        data-cal="fin"
+        titulo="Término"
+        [seleccion]="borradorFin()"
+        [rangoInicio]="borradorInicio()"
+        [rangoFin]="borradorFin()"
+        [minimo]="minimoFin()"
+        [maximo]="maximoFin()"
+        [anioMinimo]="anioMinimo()"
+        [anioMaximo]="anioMaximo()"
+        [mesInicial]="mesInicialFin()"
+        (diaElegido)="elegirDia('fin', $event)"
+      />
+
+      <div class="acciones">
+        <button type="button" class="btn btn--outline" data-accion="limpiar" (click)="limpiar()">
+          Limpiar
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          data-accion="aplicar"
+          [disabled]="!puedeAplicar()"
+          (click)="aplicar()"
+        >
+          Aplicar
+        </button>
+      </div>
+
+      <p class="estado" role="status">{{ estado() }}</p>
+    </div>
+  }
+</div>

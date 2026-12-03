@@ -4,12 +4,14 @@ import {
   Dependencia,
   TipoMovimiento,
 } from '../../core/services/catalogos.service';
-import { Estadisticas, ReportesService } from '../../core/services/reportes.service';
+import { Estadisticas, EstadisticasService } from '../../core/services/estadisticas.service';
 import { ToastService } from '../../core/services/toast.service';
+import { Ayuda } from '../../shared/ayuda/ayuda';
 import { BarraAcciones } from '../../shared/barra/barra-acciones';
 import { EstadoError } from '../../shared/estado/estado';
 import { Grafica } from '../../shared/grafica/grafica';
 import { Icono } from '../../shared/icono/icono';
+import { RangoFechas } from '../../shared/rango-fechas/rango-fechas';
 import {
   descargarBlob,
   formatearFecha,
@@ -36,12 +38,12 @@ export const TODAS = 'TODAS';
 @Component({
   selector: 'app-estadisticas',
   standalone: true,
-  imports: [BarraAcciones, EstadoError, Grafica, Icono],
+  imports: [Ayuda, BarraAcciones, EstadoError, Grafica, Icono, RangoFechas],
   templateUrl: './estadisticas.html',
   styleUrl: './estadisticas.scss',
 })
 export class EstadisticasPagina {
-  private readonly reportes = inject(ReportesService);
+  private readonly reportes = inject(EstadisticasService);
   private readonly catalogos = inject(CatalogosService);
   private readonly toast = inject(ToastService);
 
@@ -101,10 +103,7 @@ export class EstadisticasPagina {
     });
   }
 
-  protected alCambiar(
-    campo: 'fechaInicio' | 'fechaFin' | 'dependencia' | 'tipoMovimiento' | 'enviados',
-    evento: Event,
-  ): void {
+  protected alCambiar(campo: 'dependencia' | 'tipoMovimiento' | 'enviados', evento: Event): void {
     this[campo].set((evento.target as HTMLInputElement | HTMLSelectElement).value);
   }
 
@@ -112,10 +111,6 @@ export class EstadisticasPagina {
     if (this.cargando()) return;
     if (!this.fechaInicio() || !this.fechaFin()) {
       this.toast.error('Llenar todos los campos');
-      return;
-    }
-    if (this.fechaFin() < this.fechaInicio()) {
-      this.toast.error('La fecha de término no puede ser anterior a la de inicio');
       return;
     }
     this.cargando.set(true);
@@ -144,7 +139,7 @@ export class EstadisticasPagina {
     }
     this.exportando.set(true);
     this.reportes
-      .excelGeneral({
+      .excel({
         dependencia: this.dependencia() === TODAS ? TODAS : Number(this.dependencia()),
         fechaInicio: datos.fechaInicio,
         fechaFin: datos.fechaFin,

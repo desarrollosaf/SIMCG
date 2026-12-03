@@ -1,113 +1,283 @@
 <section class="usuarios-page">
   <div class="card">
-    <h2>Dar acceso</h2>
-    <p class="hint">
-      Captura el RFC, CURP y homoclave del servidor público (deben coincidir con su registro) y el
-      rol que tendrá. Si ya tenía un rol, se reemplaza.
-    </p>
+    <app-barra-acciones
+      titulo="Usuarios"
+      subtitulo="Da acceso a un servidor público o consulta quién ya lo tiene."
+    >
+      @if (yaCargo()) {
+        <span barra-acciones class="chip-total">{{ usuarios().length }} con acceso</span>
+      }
+      <app-ayuda barra-acciones titulo="Ayuda: usuarios">
+        <p>
+          Administra quién tiene acceso a SIMCG y con qué rol. Solo se da acceso a servidores
+          públicos que ya están en el padrón y tienen cuenta en Declaranet.
+        </p>
+        <ol>
+          <li>
+            En la pestaña «Usuarios con acceso» busca en la lista y, desde el menú de acciones de
+            cada renglón, ve su ficha, cambia su rol o dalo de baja.
+          </li>
+          <li>
+            Para dar acceso, abre la pestaña «Dar acceso», escribe la CURP de 18 caracteres y pulsa
+            «Buscar»; el acceso se da solo con la CURP.
+          </li>
+          <li>
+            Revisa la ficha del servidor público y el aviso: si no existe, está dado de baja o no
+            tiene cuenta en Declaranet, no se puede asignar.
+          </li>
+          <li>
+            Elige el rol (Administrador, Registro, Consulta, Estadistica o Estadistica2) y pulsa
+            «Dar acceso» o «Cambiar rol».
+          </li>
+        </ol>
+        <p>
+          Si el servidor público ya tenía un rol, se reemplaza. No puedes cambiar tu propio rol.
+        </p>
+      </app-ayuda>
+    </app-barra-acciones>
 
-    <form class="acceso-form" [formGroup]="form" (ngSubmit)="darAcceso()" novalidate>
-      <div class="campo">
-        <label for="rfc">RFC (10 caracteres)</label>
-        <input
-          id="rfc"
-          type="text"
-          formControlName="rfc"
-          maxlength="10"
-          autocomplete="off"
-          spellcheck="false"
-          (input)="mayusculas('rfc', $event)"
-        />
-        @if (invalido('rfc')) {
-          <small class="error">Captura un RFC válido de 10 caracteres.</small>
-        }
-      </div>
+    <div class="pestanas" role="tablist" aria-label="Usuarios">
+      @for (p of pestanas; track p.clave; let i = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="pestanas__tab"
+          [id]="'tab-' + p.clave"
+          [attr.aria-selected]="pestana() === p.clave"
+          aria-controls="panel-usuarios"
+          [attr.tabindex]="pestana() === p.clave ? 0 : -1"
+          [class.pestanas__tab--activa]="pestana() === p.clave"
+          (click)="seleccionarPestana(p.clave)"
+          (keydown)="alTeclaPestana($event, i)"
+        >
+          {{ p.etiqueta }}
+        </button>
+      }
+    </div>
 
-      <div class="campo campo--ancho">
-        <label for="curp">CURP (18 caracteres)</label>
-        <input
-          id="curp"
-          type="text"
-          formControlName="curp"
-          maxlength="18"
-          autocomplete="off"
-          spellcheck="false"
-          (input)="mayusculas('curp', $event)"
-        />
-        @if (invalido('curp')) {
-          <small class="error">Captura una CURP válida de 18 caracteres.</small>
-        }
-      </div>
+    <div id="panel-usuarios" role="tabpanel" [attr.aria-labelledby]="'tab-' + pestana()">
+      @if (pestana() === 'acceso') {
+        <p class="hint">
+          Captura la CURP del servidor público para ver sus datos y elegir el rol que tendrá. Si ya
+          tenía un rol, se reemplaza.
+        </p>
 
-      <div class="campo campo--corto">
-        <label for="homoclave">Homoclave</label>
-        <input
-          id="homoclave"
-          type="text"
-          formControlName="homoclave"
-          maxlength="3"
-          autocomplete="off"
-          spellcheck="false"
-          (input)="mayusculas('homoclave', $event)"
-        />
-        @if (invalido('homoclave')) {
-          <small class="error">3 caracteres.</small>
-        }
-      </div>
+        <form class="busqueda-curp" [formGroup]="formBusqueda" (ngSubmit)="buscar()" novalidate>
+          <div class="campo">
+            <label for="curp">CURP (18 caracteres)</label>
+            <input
+              id="curp"
+              type="text"
+              formControlName="curp"
+              maxlength="18"
+              placeholder="Ej. PEGJ800101HMCRRN09"
+              autocomplete="off"
+              spellcheck="false"
+              [attr.aria-invalid]="curpInvalida()"
+              (input)="mayusculas($event)"
+            />
+            @if (curpInvalida()) {
+              <small class="error">Captura una CURP válida de 18 caracteres.</small>
+            }
+          </div>
 
-      <div class="campo">
-        <label for="rol">Rol</label>
-        <select id="rol" formControlName="rol">
-          <option value="" disabled>Selecciona un rol</option>
-          @for (rol of roles; track rol) {
-            <option [value]="rol">{{ rol }}</option>
+          <button type="submit" class="btn btn--primary" [disabled]="buscando()">
+            @if (buscando()) {
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Buscando…</span>
+            } @else {
+              <app-icono nombre="buscar" />
+              <span>Buscar</span>
+            }
+          </button>
+        </form>
+
+        @if (candidato(); as c) {
+          @switch (c.estado) {
+            @case ('NO_EXISTE') {
+              <div class="aviso aviso--error" role="alert">
+                <span>
+                  No existe un servidor público con esa CURP.
+                  <a routerLink="/padron/servidores/nuevo">Dar de alta al servidor público</a>
+                </span>
+              </div>
+            }
+            @case ('DADO_DE_BAJA') {
+              <div class="aviso aviso--error" role="alert">
+                <span>El servidor público está dado de baja; no se le puede dar acceso.</span>
+              </div>
+            }
+            @case ('SIN_CUENTA') {
+              <div class="aviso aviso--aviso" role="alert">
+                <span>
+                  El servidor público no tiene cuenta en Declaranet; debe registrarse primero.
+                </span>
+              </div>
+            }
+            @case ('CON_ACCESO') {
+              <div class="aviso" role="status">
+                <span>
+                  @if (c.esPropio) {
+                    Ya tiene acceso como <strong>{{ c.rol }}</strong> (eres tú; no puedes cambiar tu
+                    propio rol).
+                  } @else {
+                    Ya tiene acceso como <strong>{{ c.rol }}</strong>. Puedes cambiarle el rol.
+                  }
+                </span>
+              </div>
+            }
+            @case ('SIN_ACCESO') {
+              <div class="aviso" role="status">
+                <span>Tiene cuenta en Declaranet y todavía no tiene acceso a SIMCG.</span>
+              </div>
+            }
           }
-        </select>
-        @if (invalido('rol')) {
-          <small class="error">Selecciona un rol.</small>
-        }
-      </div>
 
-      <button type="submit" class="btn btn--primary" [disabled]="guardando()">
-        @if (guardando()) {
-          <span class="spinner" aria-hidden="true"></span>
-          <span>Guardando…</span>
-        } @else {
-          <span>Dar acceso</span>
-        }
-      </button>
-    </form>
-  </div>
+          @if (c.servidor; as s) {
+            <div class="ficha">
+              <h3>{{ s.nombreCompleto }}</h3>
+              <dl>
+                <div>
+                  <dt>RFC</dt>
+                  <dd>{{ s.rfc || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>CURP</dt>
+                  <dd>{{ c.curp }}</dd>
+                </div>
+                <div>
+                  <dt>Dependencia</dt>
+                  <dd>{{ s.dependencia || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Dirección</dt>
+                  <dd>{{ s.direccion || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Cargo</dt>
+                  <dd>{{ s.cargo || '—' }}</dd>
+                </div>
+                @if (c.correo) {
+                  <div>
+                    <dt>Usuario en Declaranet</dt>
+                    <dd>{{ c.correo }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          }
 
-  <div class="card">
-    <h2>Usuarios con acceso</h2>
+          @if (puedeAsignar(c)) {
+            <form class="asignar" [formGroup]="formRol" (ngSubmit)="darAcceso()" novalidate>
+              <div class="campo">
+                <label for="rol">Rol</label>
+                <select id="rol" formControlName="rol">
+                  <option value="" disabled>Selecciona un rol</option>
+                  @for (rol of roles; track rol) {
+                    <option [value]="rol">{{ rol }}</option>
+                  }
+                </select>
+              </div>
 
-    @if (cargando()) {
-      <div class="tabla-skeleton">
-        <div class="tabla-skeleton__header"></div>
-        @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-          <div class="tabla-skeleton__row"></div>
+              <button type="submit" class="btn btn--primary" [disabled]="guardando()">
+                @if (guardando()) {
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span>Guardando…</span>
+                } @else if (c.estado === 'CON_ACCESO') {
+                  <span>Cambiar rol</span>
+                } @else {
+                  <span>Dar acceso</span>
+                }
+              </button>
+            </form>
+          }
         }
-      </div>
-    } @else if (usuarios().length === 0) {
-      <p class="hint">Todavía no hay usuarios con acceso.</p>
-    } @else {
-      <ag-grid-angular
-        class="grid"
-        [theme]="gridTheme"
-        [localeText]="localeText"
-        [rowData]="filas()"
-        [defaultColDef]="columnaBase"
-        [columnDefs]="columnas"
-        [pagination]="true"
-        [paginationPageSize]="10"
-        [paginationPageSizeSelector]="[10, 20, 50]"
-        [domLayout]="'autoHeight'"
-        [enableCellTextSelection]="true"
-        [ensureDomOrder]="true"
-        [suppressMovableColumns]="true"
-        [suppressDragLeaveHidesColumns]="true"
-      />
-    }
+      } @else {
+        <div class="cuerpo">
+          @if (conError()) {
+            <app-estado-error
+              titulo="No se pudieron cargar los usuarios"
+              mensaje="Revisa tu conexión e intenta de nuevo."
+              (reintentar)="cargar()"
+            />
+          } @else if (cargando()) {
+            <div class="tabla-skeleton" aria-busy="true" aria-label="Cargando usuarios">
+              <div class="tabla-skeleton__header"></div>
+              @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+                <div class="tabla-skeleton__row"></div>
+              }
+            </div>
+          } @else if (usuarios().length === 0) {
+            <app-estado-vacio
+              icono="usuarios"
+              titulo="Todavía no hay usuarios con acceso"
+              mensaje="Da acceso a un servidor público desde la pestaña «Dar acceso»."
+            />
+          } @else {
+            <div class="tabla-header__busqueda busqueda">
+              <app-icono nombre="buscar" />
+              <input
+                type="text"
+                maxlength="100"
+                placeholder="Buscar en los resultados"
+                aria-label="Buscar en los resultados"
+                autocomplete="off"
+                [value]="textoBusqueda()"
+                (input)="alEscribir($event)"
+              />
+            </div>
+
+            @if (total() === 0) {
+              <app-estado-vacio
+                icono="buscar"
+                titulo="Sin resultados"
+                mensaje="Ningún usuario coincide con la búsqueda."
+              />
+            } @else if (esMovil()) {
+              <app-lista-tarjetas
+                etiqueta="Usuarios con acceso"
+                [filas]="filasPagina()"
+                [acciones]="acciones"
+                [id]="idTarjeta"
+                [titulo]="tituloTarjeta"
+                [subtitulo]="subtituloTarjeta"
+                [detalle]="detalleTarjeta"
+                [estatus]="estatusTarjeta"
+              />
+            } @else {
+              <ag-grid-angular
+                class="grid"
+                [theme]="gridTheme"
+                [defaultColDef]="columnaBase"
+                [localeText]="localeText"
+                [rowData]="filasPagina()"
+                [columnDefs]="columnas"
+                [getRowId]="obtenerIdFila"
+                [rowHeight]="68"
+                [domLayout]="'autoHeight'"
+                [enableCellTextSelection]="true"
+                [ensureDomOrder]="true"
+                [suppressMovableColumns]="true"
+                [suppressDragLeaveHidesColumns]="true"
+                [suppressMultiSort]="true"
+                (sortChanged)="alOrdenar($event)"
+              />
+            }
+
+            @if (total() > 0) {
+              <app-paginador
+                class="pie-paginador"
+                [pagina]="pagina()"
+                [total]="total()"
+                [limite]="limite()"
+                [tamanos]="tamanosPagina"
+                (paginaCambiada)="pagina.set($event)"
+                (limiteCambiado)="cambiarLimite($event)"
+              />
+            }
+          }
+        </div>
+      }
+    </div>
   </div>
 </section>

@@ -8,6 +8,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { respuestaPdf } from '../documentos/respuestas';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
 import { AccesoDto } from './dto/acceso.dto';
+import { CandidatoDto } from './dto/candidato.dto';
 import { UsuariosService } from './usuarios.service';
 
 @Controller('usuarios')
@@ -29,6 +31,12 @@ export class UsuariosController {
   @Get()
   listar() {
     return this.usuariosService.listar();
+  }
+
+  @Get('candidato')
+  candidato(@Query() dto: CandidatoDto, @Req() req: Request) {
+    const { sub } = req['user'] as JwtPayload;
+    return this.usuariosService.candidato(dto.curp, sub);
   }
 
   @Post('acceso')

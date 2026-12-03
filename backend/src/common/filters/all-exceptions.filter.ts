@@ -31,6 +31,22 @@ const REEMPLAZOS: [RegExp, string][] = [
   [/must be a valid ISO 8601 date string/g, 'debe ser una fecha válida'],
   [/must be a boolean value/g, 'debe ser verdadero o falso'],
   [/must be a valid enum value/g, 'tiene un valor no permitido'],
+  [/must be an email/g, 'no es un correo válido'],
+  [/must be an array/g, 'debe ser una lista'],
+  [
+    /an unknown value was passed to the validate function/g,
+    'valor no permitido',
+  ],
+  [/Validation failed \(.*\)/g, 'El parámetro no es válido'],
+];
+
+const NO_ENCONTRADO = 'Recurso no encontrado';
+const SOLICITUD_NO_VALIDA = 'La solicitud no es válida.';
+// Mensajes en inglés que arman Express/multer; se sustituyen por uno genérico en español.
+const MENSAJES_MULTER = [
+  'Unexpected field',
+  'Too many files',
+  'Too many parts',
 ];
 
 export function traducir(mensaje: string): string {
@@ -48,8 +64,47 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
 
     if (exception instanceof HttpException) {
-      const status = exception.getStatus();
+      const status: number = exception.getStatus();
       const body = exception.getResponse();
+      const mensaje = (body as { message?: unknown } | null)?.message;
+
+      // Ruta o verbo inexistente: Nest arma "Cannot GET /api/xxx"; no se repite la ruta.
+      if (
+        status === Number(HttpStatus.NOT_FOUND) &&
+        typeof mensaje === 'string' &&
+        /^Cannot [A-Z]+ /.test(mensaje)
+      ) {
+        this.responder(response, status, NO_ENCONTRADO);
+        return;
+      }
+      if (status === Number(HttpStatus.METHOD_NOT_ALLOWED)) {
+        this.responder(response, status, 'Método no permitido');
+        return;
+      }
+      // JSON mal formado o URL con codificación inválida: el mensaje original trae detalles del parser.
+      if (
+        exception.cause instanceof SyntaxError ||
+        exception.cause instanceof URIError
+      ) {
+        this.responder(response, HttpStatus.BAD_REQUEST, SOLICITUD_NO_VALIDA);
+        return;
+      }
+      if (status === Number(HttpStatus.PAYLOAD_TOO_LARGE)) {
+        this.responder(
+          response,
+          status,
+          'El contenido enviado es demasiado grande.',
+        );
+        return;
+      }
+      if (
+        status === Number(HttpStatus.BAD_REQUEST) &&
+        typeof mensaje === 'string' &&
+        MENSAJES_MULTER.includes(mensaje)
+      ) {
+        this.responder(response, status, SOLICITUD_NO_VALIDA);
+        return;
+      }
 
       if (
         typeof body === 'object' &&
@@ -81,5 +136,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message: `Ocurrió un error inesperado. Intenta de nuevo o contacta al administrador (código ${codigo}).`,
       codigo,
     });
+  }
+
+  private responder(response: Response, status: number, message: string) {
+    response.status(status).json({ statusCode: status, message });
   }
 }

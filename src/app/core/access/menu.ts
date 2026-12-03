@@ -36,16 +36,16 @@ export const MENU: readonly MenuEntrada[] = [
       {
         etiqueta: 'Registro de servidores públicos',
         descripcion: 'Consulta, alta y movimientos',
-        ruta: '/servidores',
+        ruta: '/padron/servidores',
         icono: 'usuario',
         seccion: 'servidores',
       },
       {
         etiqueta: 'Carga de registros con CSV',
         descripcion: 'Altas masivas',
-        ruta: '/cargas',
+        ruta: '/padron/carga-registros',
         icono: 'subir',
-        seccion: 'cargas',
+        seccion: 'carga-registros',
       },
     ],
   },
@@ -62,7 +62,7 @@ export const MENU: readonly MenuEntrada[] = [
       },
       {
         etiqueta: 'Aclaraciones de declaración fiscal',
-        ruta: '/declaraciones/fiscal-aclaraciones',
+        ruta: '/declaraciones/aclaraciones-fiscal',
         icono: 'documentoCheck',
         seccion: 'declaraciones',
       },
@@ -81,15 +81,15 @@ export const MENU: readonly MenuEntrada[] = [
     hijos: [
       {
         etiqueta: 'Omisos, extemporáneos y no obligados',
-        ruta: '/reportes/omisos',
+        ruta: '/deteccion/omisos',
         icono: 'radar',
-        seccion: 'reportes',
+        seccion: 'deteccion',
       },
       {
         etiqueta: 'Preventivos',
-        ruta: '/reportes/preventivos',
+        ruta: '/deteccion/preventivos',
         icono: 'escudo',
-        seccion: 'reportes',
+        seccion: 'deteccion',
       },
     ],
   },
@@ -98,7 +98,12 @@ export const MENU: readonly MenuEntrada[] = [
     corto: 'Reportes',
     icono: 'documento',
     hijos: [
-      { etiqueta: 'Reporte general', ruta: '/reportes', icono: 'documento', seccion: 'reportes' },
+      {
+        etiqueta: 'Reporte general',
+        ruta: '/reportes/general',
+        icono: 'documento',
+        seccion: 'reportes',
+      },
       {
         etiqueta: 'Reporte de no obligados',
         ruta: '/reportes/no-obligados',
@@ -107,9 +112,9 @@ export const MENU: readonly MenuEntrada[] = [
       },
       {
         etiqueta: 'Situación del padrón',
-        ruta: '/estadisticas/situacion-padron',
+        ruta: '/reportes/situacion-padron',
         icono: 'pastel',
-        seccion: 'estadisticas',
+        seccion: 'reportes',
       },
       {
         etiqueta: 'Situación por servidor público',
@@ -119,7 +124,7 @@ export const MENU: readonly MenuEntrada[] = [
       },
       {
         etiqueta: 'Situación por dependencia',
-        ruta: '/reportes/situacion-dependencias',
+        ruta: '/reportes/situacion-dependencia',
         icono: 'edificio',
         seccion: 'reportes',
       },
@@ -132,7 +137,13 @@ export const MENU: readonly MenuEntrada[] = [
     icono: 'grafica',
     seccion: 'estadisticas',
   },
-  { etiqueta: 'Notificaciones', corto: 'Notificaciones', ruta: '/oficios', icono: 'sobre', seccion: 'oficios' },
+  {
+    etiqueta: 'Notificaciones',
+    corto: 'Notificaciones',
+    ruta: '/notificaciones',
+    icono: 'sobre',
+    seccion: 'notificaciones',
+  },
   {
     etiqueta: 'Administración',
     corto: 'Admin',
@@ -146,15 +157,15 @@ export const MENU: readonly MenuEntrada[] = [
       },
       {
         etiqueta: 'Movimientos de usuarios',
-        ruta: '/administracion/auditoria',
+        ruta: '/administracion/movimientos-usuarios',
         icono: 'historial',
         seccion: 'administracion',
       },
       {
         etiqueta: 'Libros de cierre',
-        ruta: '/libros-actas',
+        ruta: '/administracion/libros-cierre',
         icono: 'libro',
-        seccion: 'libros-actas',
+        seccion: 'libros-cierre',
       },
     ],
   },

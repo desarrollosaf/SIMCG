@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -19,7 +20,9 @@ import { ROL_ADMINISTRADOR, ROLES_SIMCG } from '../roles/roles.constants';
 import { ActualizarServidorDto } from './dto/actualizar-servidor.dto';
 import { CrearMovimientoDto } from './dto/crear-movimiento.dto';
 import { CrearServidorDto } from './dto/crear-servidor.dto';
+import { ObligadoDto } from './dto/obligado.dto';
 import { ListarServidoresDto } from './dto/listar-servidores.dto';
+import { VerificarCurpDto } from './dto/verificar-curp.dto';
 import { VersionLargaDto } from './dto/version-larga.dto';
 import { MovimientosService } from './movimientos.service';
 import { ServidoresService } from './servidores.service';
@@ -41,6 +44,13 @@ export class ServidoresController {
   @Get()
   listar(@Query() query: ListarServidoresDto) {
     return this.servidoresService.listar(query);
+  }
+
+  // Antes de ':id' para que no se confunda con un identificador.
+  @Get('verificar-curp')
+  @Roles(...ESCRITURA)
+  verificarCurp(@Query() query: VerificarCurpDto) {
+    return this.servidoresService.verificarCurp(query.curp);
   }
 
   @Get(':id')
@@ -100,5 +110,33 @@ export class ServidoresController {
       dto.tipoMovimientoId,
       actorId(req),
     );
+  }
+
+  @Patch(':servidorId/movimientos/:id/obligado')
+  @Roles(ROL_ADMINISTRADOR, 'Registro')
+  obligado(
+    @Param('servidorId', ParseIntPipe) servidorId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ObligadoDto,
+    @Req() req: Request,
+  ) {
+    return this.movimientosService.cambiarObligado(
+      servidorId,
+      id,
+      dto.obligado,
+      dto.motivoNoObligadoId,
+      actorId(req),
+    );
+  }
+
+  // Igual que el sistema viejo: solo Administrador y Consulta eliminan movimientos.
+  @Delete(':servidorId/movimientos/:id')
+  @Roles(ROL_ADMINISTRADOR, 'Consulta')
+  eliminarMovimiento(
+    @Param('servidorId', ParseIntPipe) servidorId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    return this.movimientosService.eliminar(servidorId, id, actorId(req));
   }
 }

@@ -1,0 +1,141 @@
+<section class="reportes-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Servidores Públicos Omisos, Extemporáneos y No Obligados"
+      subtitulo="Búsqueda por rango de fechas"
+      [contador]="yaBusco() ? filas().length : null"
+    >
+      <button
+        barra-acciones
+        type="button"
+        class="btn btn--outline"
+        title="Exportar a Excel"
+        [disabled]="exportando()"
+        (click)="exportar()"
+      >
+        <app-icono nombre="descargar" />
+        Exportar
+      </button>
+      <app-ayuda barra-acciones titulo="Ayuda: omisos">
+        <p>
+          Lista de servidores públicos omisos, con declaración extemporánea o no obligados en un
+          periodo, desde donde se genera el oficio de remisión de cada uno.
+        </p>
+        <ol>
+          <li>
+            Elige el periodo en el calendario y pulsa «Aplicar»; se muestran los servidores públicos
+            del rango.
+          </li>
+          <li>Escribe en el buscador un nombre o CURP para filtrar los resultados.</li>
+          <li>
+            Para generar un oficio, en la columna «Oficio de remisión» pulsa el botón «Generar
+            oficio» del servidor público.
+          </li>
+          <li>
+            En el modal captura el oficio consecutivo (si ya tenía número, aparece fijo), el oficio
+            de la DADP, la fecha DADP, la fecha del padrón y la documentación soporte; todos son
+            obligatorios.
+          </li>
+          <li>Pulsa «Generar oficio»; el PDF se abre en una pestaña nueva.</li>
+          <li>Pulsa «Exportar» en la barra superior para descargar el Excel.</li>
+        </ol>
+        <p>
+          La documentación soporte es el texto que se incluye en el oficio para respaldar la
+          remisión. El Excel exporta el periodo elegido.
+        </p>
+      </app-ayuda>
+    </app-barra-acciones>
+
+    <form class="filtros" (submit)="$event.preventDefault()" novalidate>
+      <app-rango-fechas [(inicio)]="fechaInicio" [(fin)]="fechaFin" (rangoCambiado)="buscar()" />
+    </form>
+
+    <div class="cuerpo">
+      @if (conError()) {
+        <app-estado-error
+          titulo="No se pudo consultar el reporte"
+          mensaje="Revisa tu conexión e intenta de nuevo."
+          (reintentar)="buscar()"
+        />
+      } @else if (cargando()) {
+        <div class="tabla-skeleton" aria-busy="true" aria-label="Consultando omisos">
+          <div class="tabla-skeleton__header"></div>
+          @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+            <div class="tabla-skeleton__row"></div>
+          }
+        </div>
+      } @else if (yaBusco()) {
+        @if (filas().length === 0) {
+          <app-estado-vacio titulo="Sin registros" />
+        } @else {
+          <div class="tabla-header__busqueda busqueda">
+            <app-icono nombre="buscar" />
+            <input
+              type="text"
+              maxlength="100"
+              placeholder="Buscar en los resultados"
+              aria-label="Buscar en los resultados"
+              autocomplete="off"
+              [value]="textoBusqueda()"
+              (input)="alEscribir($event)"
+            />
+          </div>
+
+          @if (total() === 0) {
+            <app-estado-vacio
+              icono="buscar"
+              titulo="Sin resultados"
+              mensaje="Ningún registro coincide con la búsqueda."
+            />
+          } @else if (esMovil()) {
+            <app-lista-tarjetas
+              etiqueta="Servidores públicos omisos"
+              [filas]="filasPagina()"
+              [acciones]="acciones"
+              [id]="idTarjeta"
+              [titulo]="tituloTarjeta"
+              [subtitulo]="subtituloTarjeta"
+              [detalle]="detalleTarjeta"
+              [estatus]="estatusTarjeta"
+            />
+          } @else {
+            <ag-grid-angular
+              class="grid"
+              [theme]="gridTheme"
+              [defaultColDef]="columnaBase"
+              [localeText]="localeText"
+              [rowData]="filasPagina()"
+              [columnDefs]="columnas"
+              [getRowId]="obtenerIdFila"
+              [rowHeight]="68"
+              [domLayout]="'autoHeight'"
+              [enableCellTextSelection]="true"
+              [ensureDomOrder]="true"
+              [suppressMovableColumns]="true"
+              [suppressDragLeaveHidesColumns]="true"
+              [suppressMultiSort]="true"
+              (gridReady)="alIniciarGrid($event)"
+              (sortChanged)="alOrdenar($event)"
+            />
+          }
+
+          @if (total() > 0) {
+            <app-paginador
+              class="pie-paginador"
+              [pagina]="pagina()"
+              [total]="total()"
+              [limite]="limite()"
+              [tamanos]="tamanosPagina"
+              (paginaCambiada)="pagina.set($event)"
+              (limiteCambiado)="cambiarLimite($event)"
+            />
+          }
+        }
+      }
+    </div>
+  </div>
+</section>
+
+@if (oficioFila(); as fila) {
+  <app-oficio-omiso-modal [fila]="fila" (cerrar)="oficioFila.set(null)" />
+}

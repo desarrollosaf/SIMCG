@@ -27,6 +27,37 @@ describe('exportar-tabla', () => {
   });
 });
 
+describe('neutralización de fórmulas', () => {
+  const peligrosa = {
+    encabezados: ['=SUMA(A1)', 'Dato'],
+    filas: [
+      ['+1+1', '-2+3'],
+      ['@cmd', '\tx'],
+      ['\rx', 'normal'],
+      [-5, 'a=b'],
+    ] as (string | number)[][],
+  };
+
+  it('el CSV antepone apóstrofo a los textos que Excel ejecutaría', () => {
+    const csv = csvDeTabla(peligrosa);
+    expect(csv).toContain("'=SUMA(A1),Dato");
+    expect(csv).toContain("'+1+1,'-2+3");
+    expect(csv).toContain("'@cmd");
+    expect(csv).toContain("'\tx");
+    expect(csv).toContain(`"'\rx"`);
+    expect(csv).toContain(',a=b');
+    expect(csv).toContain('-5,');
+  });
+
+  it('el XLS hace lo mismo y no toca números', () => {
+    const xls = xlsDeTabla(peligrosa, 'Hoja');
+    expect(xls).toContain("<td>'+1+1</td>");
+    expect(xls).toContain("<th>'=SUMA(A1)</th>");
+    expect(xls).toContain('<td>-5</td>');
+    expect(xls).toContain('<td>a=b</td>');
+  });
+});
+
 describe('pdf-imagen', () => {
   const texto = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
 

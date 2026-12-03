@@ -107,7 +107,12 @@ describe('ConfirmacionHost', () => {
 
   it('el botón puede mostrar un texto propio mientras procesa', async () => {
     const svc = TestBed.inject(ConfirmacionService);
-    void svc.confirmar({ titulo: 't', mensaje: 'm', textoProcesando: 'Importando 3 registros…', alConfirmar: () => new Promise(() => undefined) });
+    void svc.confirmar({
+      titulo: 't',
+      mensaje: 'm',
+      textoProcesando: 'Importando 3 registros…',
+      alConfirmar: () => new Promise(() => undefined),
+    });
     expect(svc.actual()?.textoProcesando).toBe('Importando 3 registros…');
   });
 

@@ -1,0 +1,33 @@
+<app-modal
+  tamano="md"
+  titulo="Reporte correos preventivos"
+  [bloqueado]="guardando()"
+  (cerrar)="cerrar.emit()"
+>
+  <p class="hint">Los campos con * son obligatorios.</p>
+
+  <form id="form-reporte-correos" [formGroup]="form" (ngSubmit)="generar()" novalidate>
+    <div class="campo">
+      <app-rango-fechas formControlName="rango" [enLinea]="true" />
+      @if (invalido()) {
+        <span class="error">Selecciona el periodo.</span>
+      }
+    </div>
+  </form>
+
+  <div modal-pie>
+    <button
+      type="submit"
+      form="form-reporte-correos"
+      class="btn btn--primary"
+      [disabled]="guardando()"
+    >
+      @if (guardando()) {
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Generando…</span>
+      } @else {
+        <span>Generar</span>
+      }
+    </button>
+  </div>
+</app-modal>

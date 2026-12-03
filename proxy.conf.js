@@ -8,8 +8,4 @@ module.exports = {
     target,
     changeOrigin: true,
   },
-  '/uploads': {
-    target,
-    changeOrigin: true,
-  },
 };

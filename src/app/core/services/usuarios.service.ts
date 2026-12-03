@@ -8,16 +8,38 @@ export interface UsuarioAcceso {
   nombre: string;
   curp: string | null;
   dependencia: string | null;
+  direccion: string | null;
+  departamento: string | null;
   email: string;
   roles: string[];
   verificacion: boolean;
 }
 
 export interface DarAcceso {
-  rfc: string;
   curp: string;
-  homoclave: string;
   rol: string;
+}
+
+export type EstadoCandidato =
+  'NO_EXISTE' | 'DADO_DE_BAJA' | 'SIN_CUENTA' | 'SIN_ACCESO' | 'CON_ACCESO';
+
+/** Resultado de buscar por CURP a quién se le va a dar acceso. */
+export interface Candidato {
+  curp: string;
+  estado: EstadoCandidato;
+  servidor?: {
+    id: number;
+    nombreCompleto: string;
+    rfc: string | null;
+    dependencia: string | null;
+    direccion: string | null;
+    cargo: string | null;
+  };
+  // Solo cuando tiene cuenta en Declaranet.
+  usuarioId?: number;
+  correo?: string;
+  rol?: string | null;
+  esPropio?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -26,6 +48,12 @@ export class UsuariosService {
 
   listar(): Observable<UsuarioAcceso[]> {
     return this.http.get<UsuarioAcceso[]>(`${environment.apiUrl}/usuarios`);
+  }
+
+  candidato(curp: string): Observable<Candidato> {
+    return this.http.get<Candidato>(`${environment.apiUrl}/usuarios/candidato`, {
+      params: { curp },
+    });
   }
 
   darAcceso(datos: DarAcceso): Observable<UsuarioAcceso> {

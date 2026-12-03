@@ -252,6 +252,7 @@ describe('ReportesService', () => {
           cargo: 'Jefa',
           dependencia: 'Dep',
           direccion: 'Dir',
+          departamento: 'Depto',
           tipoMovimiento: 'INGRESO',
         },
         expect.objectContaining({

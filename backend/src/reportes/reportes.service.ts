@@ -263,6 +263,7 @@ export class ReportesService {
       cargo: f.cargo,
       dependencia: f.dependencia,
       direccion: f.direccion || null,
+      departamento: f.departamento || null,
       tipoMovimiento: f.tipoMovimiento,
     }));
   }

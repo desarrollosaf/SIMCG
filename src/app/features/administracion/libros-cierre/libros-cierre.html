@@ -1,0 +1,205 @@
+<section class="libros-page">
+  <div class="card">
+    <app-barra-acciones
+      titulo="Libros de cierres"
+      subtitulo="Actas y soporte documental de declaraciones por año"
+    >
+      <app-ayuda barra-acciones titulo="Ayuda: libro de cierres">
+        <p>
+          Libro de las declaraciones enviadas en el año, agrupadas por tipo de movimiento, y
+          administración de las actas de cierre con su soporte documental.
+        </p>
+        <ol>
+          <li>
+            Elige la pestaña «Inicial», «Modificación» o «Conclusión»; arriba se muestran los
+            totales de ese tipo.
+          </li>
+          <li>
+            Busca por nombre, CURP, dependencia o dirección para encontrar una declaración y, si tu
+            rol lo permite, abre su PDF.
+          </li>
+          <li>
+            Pulsa «Acta de cierre» para abrir el panel de actas, elige el año y revisa el acta y el
+            soporte de cada tipo de movimiento.
+          </li>
+          <li>
+            Para registrar un acta, en la fila del movimiento pulsa «Elegir archivo», selecciona el
+            PDF o TIFF y pulsa «Guardar».
+          </li>
+          <li>Descarga el acta o el soporte con los enlaces de su columna.</li>
+        </ol>
+        <p>El soporte (Excel) se genera al guardar el acta; si falta, se crea al descargarlo.</p>
+      </app-ayuda>
+    </app-barra-acciones>
+
+    @if (sinDeclaraciones()) {
+      <app-estado-vacio
+        titulo="Sin declaraciones"
+        [mensaje]="'No hay declaraciones enviadas en ' + anio() + '.'"
+      />
+    } @else {
+      <div class="pestanas" role="tablist" aria-label="Tipo de movimiento">
+        @for (p of pestanas; track p.clave; let i = $index) {
+          <button
+            type="button"
+            role="tab"
+            class="pestanas__tab"
+            [id]="'tab-' + p.clave"
+            [attr.aria-selected]="tipo() === p.clave"
+            [attr.aria-controls]="'panel-libro'"
+            [attr.tabindex]="tipo() === p.clave ? 0 : -1"
+            [class.pestanas__tab--activa]="tipo() === p.clave"
+            (click)="seleccionarTipo(p.clave)"
+            (keydown)="alTeclaPestana($event, i)"
+          >
+            {{ p.etiqueta }}
+          </button>
+        }
+      </div>
+
+      <div id="panel-libro" class="cuerpo" role="tabpanel" [attr.aria-labelledby]="'tab-' + tipo()">
+        @if (resumenActual(); as r) {
+          <p class="resumen-linea">
+            Total: {{ r.total }} declaraciones · {{ r.fiscal }} con documento fiscal ·
+            {{ r.aclaraciones }} aclaraciones
+          </p>
+        }
+
+        <div class="tabla-header__busqueda busqueda">
+          <app-icono nombre="buscar" />
+          <input
+            type="text"
+            maxlength="100"
+            placeholder="Buscar por nombre, CURP, dependencia o dirección"
+            aria-label="Buscar declaraciones"
+            autocomplete="off"
+            [value]="buscar()"
+            (input)="alEscribir($event)"
+          />
+        </div>
+
+        @if (conError()) {
+          <app-estado-error
+            titulo="No se pudieron cargar las declaraciones"
+            mensaje="Revisa tu conexión e intenta de nuevo."
+            (reintentar)="reintentar()"
+          />
+        } @else if (!yaCargo()) {
+          <div class="tabla-skeleton" aria-busy="true" aria-label="Consultando declaraciones">
+            <div class="tabla-skeleton__header"></div>
+            @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+              <div class="tabla-skeleton__row"></div>
+            }
+          </div>
+        } @else if (total() === 0) {
+          <app-estado-vacio
+            icono="buscar"
+            titulo="Sin declaraciones"
+            [mensaje]="
+              buscar()
+                ? 'Ninguna declaración coincide con la búsqueda.'
+                : 'No hay declaraciones de este tipo en el año.'
+            "
+          />
+        } @else {
+          @if (esMovil()) {
+            <app-lista-tarjetas
+              etiqueta="Declaraciones del libro"
+              [class.grid--cargando]="cargando()"
+              [filas]="filas()"
+              [id]="idTarjeta"
+              [titulo]="tituloTarjeta"
+              [iniciales]="inicialesTarjeta"
+              [subtitulo]="subtituloTarjeta"
+              [detalle]="detalleTarjeta"
+              [acciones]="accionesTarjeta"
+            />
+          } @else {
+            <ag-grid-angular
+              class="grid"
+              [class.grid--cargando]="cargando()"
+              [theme]="gridTheme"
+              [defaultColDef]="columnaBase"
+              [localeText]="localeText"
+              [rowData]="filas()"
+              [columnDefs]="columnas"
+              [getRowId]="obtenerIdFila"
+              [rowHeight]="68"
+              [domLayout]="'autoHeight'"
+              [enableCellTextSelection]="true"
+              [ensureDomOrder]="true"
+              [suppressMovableColumns]="true"
+              [suppressDragLeaveHidesColumns]="true"
+              [suppressMultiSort]="true"
+              (gridReady)="alIniciarGrid($event)"
+              (sortChanged)="alOrdenar($event)"
+            />
+          }
+
+          <app-paginador
+            class="pie-paginador"
+            [pagina]="pagina()"
+            [total]="total()"
+            [limite]="limite()"
+            [tamanos]="tamanosPagina"
+            [deshabilitado]="cargando()"
+            (paginaCambiada)="irAPagina($event)"
+            (limiteCambiado)="cambiarLimite($event)"
+          />
+        }
+      </div>
+    }
+
+    <div class="pie-acta">
+      <button type="button" class="btn btn--primary" (click)="abrirPanel()">Acta de cierre</button>
+    </div>
+  </div>
+
+  @if (panelAbierto()) {
+    <app-modal
+      tamano="xl"
+      titulo="Actas de cierre"
+      subtitulo="Acta y soporte de cada tipo de movimiento"
+      [bloqueado]="guardando() !== null"
+      (cerrar)="cerrarPanel()"
+    >
+      <label class="campo campo--anio">
+        Año
+        <select
+          aria-label="Año de las actas"
+          [disabled]="guardando() !== null"
+          (change)="cambiarAnioActas($event)"
+        >
+          @for (a of anios(); track a) {
+            <option [value]="a" [selected]="a === anioActas()">{{ a }}</option>
+          }
+        </select>
+      </label>
+      @if (cargandoActas()) {
+        <div class="tabla-skeleton">
+          @for (n of [1, 2, 3]; track n) {
+            <div class="tabla-skeleton__row"></div>
+          }
+        </div>
+      } @else {
+        <ag-grid-angular
+          class="grid"
+          [theme]="gridTheme"
+          [localeText]="localeText"
+          [rowData]="filasActas()"
+          [columnDefs]="columnasActas"
+          [defaultColDef]="columnaBaseActas"
+          [getRowId]="obtenerIdActa"
+          [domLayout]="'autoHeight'"
+          [enableCellTextSelection]="true"
+          [ensureDomOrder]="true"
+          [suppressMovableColumns]="true"
+          [suppressDragLeaveHidesColumns]="true"
+        />
+        <p class="tenue nota">
+          El soporte (Excel) se genera al guardar el acta; si falta, se crea al descargarlo.
+        </p>
+      }
+    </app-modal>
+  }
+</section>
