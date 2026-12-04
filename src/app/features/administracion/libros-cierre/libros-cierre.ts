@@ -1,6 +1,4 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, OnDestroy, computed, effect, signal, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AgGridAngular } from 'ag-grid-angular';
 import {
@@ -10,7 +8,6 @@ import {
   GridReadyEvent,
   SortChangedEvent,
 } from 'ag-grid-community';
-import { map } from 'rxjs';
 import {
   ActaCierre,
   ArchivoActa,
@@ -45,22 +42,21 @@ import {
   nombreDeclaracion,
   ordenDeGridLibros,
 } from './columnas-libros-cierre';
-import { CONSULTA_MEDIA, ajustarColumnasMedias } from '../../../shared/ag-grid/columnas-medias';
+import { ajustarColumnasMedias } from '../../../shared/ag-grid/columnas-medias';
 import { CeldaActa, CeldaSoporte, CeldaSubidaActa, FilaActa } from './celdas-actas';
 import {
   abrirPdf,
   descargarBlob,
-  formatearFecha,
   mensajeDeError,
   nombreDeContentDisposition,
 } from '../../../shared/utils/descarga';
+import { formatearFechaNumerica } from '../../../shared/utils/fecha';
+import { ESPERA_BUSQUEDA_MS, TAMANOS_PAGINA, esMedio, esMovil } from '../../../shared/tabla/tabla';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 /** Entre 768 y 1100 px se oculta el cargo para evitar scroll horizontal. */
 const COLUMNAS_LIBROS_SECUNDARIAS = ['cargo'];
 
-const ESPERA_BUSQUEDA_MS = 350;
-const TAMANOS_PAGINA = [10, 20, 50, 100];
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
 const MAX_ACTA_BYTES = 15 * 1024 * 1024;
 
 export interface PestanaLibro {
@@ -78,6 +74,7 @@ export const PESTANAS: readonly PestanaLibro[] = [
   selector: 'app-libros-cierre',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -97,7 +94,6 @@ export class LibrosCierre implements OnDestroy {
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly authService = inject(AuthService);
   private readonly servidoresService = inject(ServidoresService);
-  private readonly breakpoints = inject(BreakpointObserver);
   private api: GridApi<DeclaracionLibro> | null = null;
 
   protected readonly pestanas = PESTANAS;
@@ -118,14 +114,8 @@ export class LibrosCierre implements OnDestroy {
   protected readonly yaCargo = signal(false);
   protected readonly conError = signal(false);
   protected readonly orden = signal<OrdenLibro | null>(null);
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
-  protected readonly esMedio = toSignal(
-    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
+  protected readonly esMedio = esMedio();
   protected readonly pagina = signal(0);
   protected readonly limite = signal(TAMANOS_PAGINA[0]);
   protected readonly buscar = signal('');
@@ -161,7 +151,9 @@ export class LibrosCierre implements OnDestroy {
   protected readonly inicialesTarjeta = inicialesDeclaracion;
   protected readonly subtituloTarjeta = (f: DeclaracionLibro) => f.curp;
   protected readonly detalleTarjeta = (f: DeclaracionLibro) =>
-    [adscripcion(f), f.tipoMovimiento, formatearFecha(f.fechaEnvio)].filter(Boolean).join(' · ');
+    [adscripcion(f), f.tipoMovimiento, formatearFechaNumerica(f.fechaEnvio)]
+      .filter(Boolean)
+      .join(' · ');
   protected readonly accionesTarjeta: AccionFila<DeclaracionLibro>[] = [
     {
       etiqueta: 'Declaración pública (PDF)',
@@ -215,7 +207,7 @@ export class LibrosCierre implements OnDestroy {
       headerName: 'Última actualización',
       minWidth: 160,
       flex: 1,
-      valueFormatter: (p) => (p.value ? formatearFecha(p.value as string) : '—'),
+      valueFormatter: (p) => (p.value ? formatearFechaNumerica(p.value as string) : '—'),
     },
     {
       colId: 'nueva',
@@ -402,10 +394,6 @@ export class LibrosCierre implements OnDestroy {
 
   etiquetaTipo(tipo: TipoLibro): string {
     return PESTANAS.find((p) => p.clave === tipo)?.etiqueta ?? tipo;
-  }
-
-  formatearFecha(valor: string | null): string {
-    return formatearFecha(valor);
   }
 
   // ---- Carga de datos ----

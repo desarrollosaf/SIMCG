@@ -76,18 +76,9 @@
 
     <div class="cuerpo">
       @if (conError()) {
-        <app-estado-error
-          titulo="No se pudo consultar el reporte"
-          mensaje="Revisa tu conexión e intenta de nuevo."
-          (reintentar)="generar()"
-        />
+        <app-estado-error titulo="No se pudo consultar el reporte" (reintentar)="generar()" />
       } @else if (cargando()) {
-        <div class="tabla-skeleton" aria-busy="true" aria-label="Consultando el reporte">
-          <div class="tabla-skeleton__header"></div>
-          @for (n of [1, 2, 3, 4]; track n) {
-            <div class="tabla-skeleton__row"></div>
-          }
-        </div>
+        <app-tabla-skeleton etiqueta="Consultando el reporte" [filas]="4" />
       } @else if (!resultado()) {
         <!-- Sin consulta todavía: la guía está en el botón Ayuda. -->
       } @else if (filas().length === 0) {

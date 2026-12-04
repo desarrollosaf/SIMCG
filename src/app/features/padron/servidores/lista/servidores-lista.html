@@ -91,16 +91,10 @@
       @if (conError()) {
         <app-estado-error
           titulo="No se pudieron cargar los servidores públicos"
-          mensaje="Revisa tu conexión e intenta de nuevo."
           (reintentar)="cargar()"
         />
       } @else if (!yaCargo()) {
-        <div class="tabla-skeleton" aria-busy="true" aria-label="Cargando servidores públicos">
-          <div class="tabla-skeleton__header"></div>
-          @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-            <div class="tabla-skeleton__row"></div>
-          }
-        </div>
+        <app-tabla-skeleton etiqueta="Cargando servidores públicos" />
       } @else if (total() === 0) {
         @if (hayFiltros()) {
           <app-estado-vacio

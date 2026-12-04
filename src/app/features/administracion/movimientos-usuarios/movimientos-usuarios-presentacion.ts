@@ -1,5 +1,6 @@
 import { CambioAuditado, FilaAuditoria } from '../../../core/services/movimientos-usuarios.service';
 import { EstadoVisual } from '../../../shared/ag-grid/estado-celda';
+import { aIso } from '../../../shared/rango-fechas/calendario-mes';
 import { formatearFecha } from '../../../shared/utils/fecha';
 
 /** Acción registrada, en español y con el color de etiqueta del sistema. */
@@ -46,17 +47,11 @@ export function textoCambio(cambio: CambioAuditado): string {
   return `${cambio.campo}: ${cambio.despues ?? cambio.antes ?? ''}`;
 }
 
-/** Todos los cambios, un renglón por dato. */
-export const textoCambios = (fila: FilaAuditoria): string =>
-  fila.cambios.map(textoCambio).join('\n');
-
 /** Fecha del movimiento en hora local: «18 nov 2026». */
 export function fechaMovimiento(fila: FilaAuditoria): string {
   const fecha = fila.fecha ? new Date(fila.fecha) : null;
   if (!fecha || Number.isNaN(fecha.getTime())) return '';
-  return formatearFecha(
-    `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`,
-  );
+  return formatearFecha(aIso(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()));
 }
 
 /** Hora local del movimiento: «18:23:06». */

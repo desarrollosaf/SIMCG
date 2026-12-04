@@ -1,0 +1,6 @@
+@use '../ag-grid/tabla-skeleton';
+
+// El contenedor no ocupa lugar: el esqueleto se acomoda como antes en la pantalla.
+:host {
+  display: contents;
+}

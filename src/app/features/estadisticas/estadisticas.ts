@@ -12,11 +12,8 @@ import { EstadoError } from '../../shared/estado/estado';
 import { Grafica } from '../../shared/grafica/grafica';
 import { Icono } from '../../shared/icono/icono';
 import { RangoFechas } from '../../shared/rango-fechas/rango-fechas';
-import {
-  descargarBlob,
-  formatearFecha,
-  nombreDeContentDisposition,
-} from '../../shared/utils/descarga';
+import { descargarBlob, nombreDeContentDisposition } from '../../shared/utils/descarga';
+import { formatearFechaNumerica } from '../../shared/utils/fecha';
 import {
   SUBTITULO_OFICIOS,
   TITULO_MOVIMIENTOS,
@@ -27,9 +24,7 @@ import {
   tablaMovimientos,
   tablaOficios,
 } from './graficas-estadisticas';
-
-/** Valor del selector que pide todas las dependencias. */
-export const TODAS = 'TODAS';
+import { TODAS, avisarFalloCatalogo } from '../../shared/reportes/catalogos';
 
 /**
  * Estadísticas: gráficas de servidores públicos por tipo de movimiento y de
@@ -51,7 +46,7 @@ export class EstadisticasPagina {
   protected readonly tituloMovimientos = TITULO_MOVIMIENTOS;
   protected readonly tituloOficios = TITULO_OFICIOS;
   protected readonly subtituloOficios = SUBTITULO_OFICIOS;
-  protected readonly formatearFecha = formatearFecha;
+  protected readonly formatearFecha = formatearFechaNumerica;
 
   protected readonly fechaInicio = signal('');
   protected readonly fechaFin = signal('');
@@ -95,11 +90,11 @@ export class EstadisticasPagina {
   constructor() {
     this.catalogos.dependencias().subscribe({
       next: (lista) => this.dependencias.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
     this.catalogos.tiposMovimiento().subscribe({
       next: (lista) => this.tiposMovimiento.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
   }
 
@@ -158,12 +153,5 @@ export class EstadisticasPagina {
           this.toast.errorHttp(err, 'No se pudo generar el reporte.');
         },
       });
-  }
-
-  private falloCatalogo(err: unknown): void {
-    // Un solo aviso aunque fallen los dos catálogos.
-    if (this.catalogosConError()) return;
-    this.catalogosConError.set(true);
-    this.toast.errorHttp(err, 'No se pudieron cargar los catálogos.');
   }
 }

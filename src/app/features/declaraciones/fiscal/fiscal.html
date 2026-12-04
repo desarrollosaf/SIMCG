@@ -42,22 +42,9 @@
 
     <div class="cuerpo">
       @if (conError()) {
-        <app-estado-error
-          titulo="No se pudo consultar el reporte"
-          mensaje="Revisa tu conexión e intenta de nuevo."
-          (reintentar)="cargar()"
-        />
+        <app-estado-error titulo="No se pudo consultar el reporte" (reintentar)="cargar()" />
       } @else if (cargando()) {
-        <div
-          class="tabla-skeleton"
-          aria-busy="true"
-          [attr.aria-label]="'Consultando ' + textos.titulo"
-        >
-          <div class="tabla-skeleton__header"></div>
-          @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-            <div class="tabla-skeleton__row"></div>
-          }
-        </div>
+        <app-tabla-skeleton [etiqueta]="'Consultando ' + textos.titulo" />
       } @else if (filas().length === 0) {
         <app-estado-vacio titulo="Sin registros" />
       } @else {
@@ -69,12 +56,12 @@
             placeholder="Buscar en los resultados"
             aria-label="Buscar en los resultados"
             autocomplete="off"
-            [value]="textoBusqueda()"
-            (input)="alEscribir($event)"
+            [value]="tabla.textoBusqueda()"
+            (input)="tabla.alEscribir($event)"
           />
         </div>
 
-        @if (total() === 0) {
+        @if (tabla.total() === 0) {
           <app-estado-vacio
             icono="buscar"
             titulo="Sin resultados"
@@ -83,7 +70,7 @@
         } @else if (esMovil()) {
           <app-lista-tarjetas
             [etiqueta]="textos.titulo"
-            [filas]="filasPagina()"
+            [filas]="tabla.filasPagina()"
             [id]="idTarjeta"
             [titulo]="tituloTarjeta"
             [iniciales]="inicialesTarjeta"
@@ -98,7 +85,7 @@
             [theme]="gridTheme"
             [defaultColDef]="columnaBase"
             [localeText]="localeText"
-            [rowData]="filasPagina()"
+            [rowData]="tabla.filasPagina()"
             [columnDefs]="columnas"
             [getRowId]="obtenerIdFila"
             [rowHeight]="68"
@@ -113,15 +100,15 @@
           />
         }
 
-        @if (total() > 0) {
+        @if (tabla.total() > 0) {
           <app-paginador
             class="pie-paginador"
-            [pagina]="pagina()"
-            [total]="total()"
-            [limite]="limite()"
-            [tamanos]="tamanosPagina"
-            (paginaCambiada)="pagina.set($event)"
-            (limiteCambiado)="cambiarLimite($event)"
+            [pagina]="tabla.pagina()"
+            [total]="tabla.total()"
+            [limite]="tabla.limite()"
+            [tamanos]="tabla.tamanosPagina"
+            (paginaCambiada)="tabla.pagina.set($event)"
+            (limiteCambiado)="tabla.cambiarLimite($event)"
           />
         }
       }

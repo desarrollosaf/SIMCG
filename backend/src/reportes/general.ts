@@ -1,5 +1,7 @@
+import { mayusculas } from '../common/texto';
 import { ColumnaExcel } from '../documentos/excel.service';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { estadoObligado } from '../servidores/movimientos.reglas';
 
 // Excel de 18 columnas del reporte general (general.blade.php del sistema
 // viejo). Lo comparten el reporte general, no obligados, estadísticas y fiscal.
@@ -31,8 +33,19 @@ export const COLUMNAS_GENERAL: ColumnaExcel[] = [
 /** Columnas del Excel general, en orden. */
 export const columnasGeneral = (): ColumnaExcel[] => COLUMNAS_GENERAL;
 
-const mayusculas = (valor: string | null | undefined): string =>
-  (valor ?? '').toLocaleUpperCase('es-MX');
+/** Columnas del Excel general que corresponden a los campos dados, en ese orden. */
+export function columnasGeneralDe(campos: string[]): ColumnaExcel[] {
+  return campos.map((campo) => {
+    const columna = COLUMNAS_GENERAL.find((c) => c.campo === campo);
+    if (!columna) throw new Error(`Columna desconocida: ${campo}`);
+    return columna;
+  });
+}
+
+/** Texto de la columna «Envío»: fecha de envío o SIN ENVIO. */
+export function envioTexto(fechaEnvio: string | null): string {
+  return fechaEnvio ? `ENVIADA EL: ${fechaEnvio}` : 'SIN ENVIO';
+}
 
 /**
  * Simplificada: niveles menores a 25 y 44 a 45; del resto, quien presenta
@@ -87,10 +100,8 @@ export function filaGeneral(
       servidor.nivelCargo,
       !!servidor.presentaVersionLarga,
     ),
-    envio: declaracion.fechaEnvio
-      ? `ENVIADA EL: ${declaracion.fechaEnvio}`
-      : 'SIN ENVIO',
-    estadoSp: declaracion.obligado ? 'OBLIGADO' : 'NO OBLIGADO',
+    envio: envioTexto(declaracion.fechaEnvio),
+    estadoSp: estadoObligado(declaracion.obligado, null),
     estatus,
   };
 }

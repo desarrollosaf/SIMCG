@@ -1,4 +1,5 @@
-import { escaparHtml } from '../documentos/plantillas.service';
+import { escaparHtml, mayusculas } from '../common/texto';
+import { envioTexto } from './general';
 import { estadoObligado } from '../servidores/movimientos.reglas';
 
 // PDF «Consulta Individual por Servidor Público» (GenerarReportes/ind.blade.php
@@ -41,9 +42,6 @@ export interface ServidorLista {
   departamento: string | null;
 }
 
-const mayusculas = (valor: string | null | undefined): string =>
-  (valor ?? '').toLocaleUpperCase('es-MX');
-
 /** Nombre completo en mayúsculas, sin espacios dobles ni sobrantes. */
 export function nombreCompletoMayusculas(s: ServidorSituacion): string {
   return [s.nombre, s.primerApellido, s.segundoApellido]
@@ -57,10 +55,6 @@ export function lineasAdscripcion(s: ServidorSituacion): string[] {
   return [s.dependencia, s.direccion, s.departamento]
     .map((t) => mayusculas(t).trim())
     .filter(Boolean);
-}
-
-export function envioTexto(fechaEnvio: string | null): string {
-  return fechaEnvio ? `ENVIADA EL: ${fechaEnvio}` : 'SIN ENVIO';
 }
 
 /** `<tr>` de una declaración, con todo el texto escapado. */

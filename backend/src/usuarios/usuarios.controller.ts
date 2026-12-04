@@ -10,20 +10,19 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { JwtAuthGuard, JwtPayload } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtPayload } from '../auth/guards/jwt-auth.guard';
+import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { respuestaPdf } from '../documentos/respuestas';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
 import { AccesoDto } from './dto/acceso.dto';
-import { CandidatoDto } from './dto/candidato.dto';
+import { VerificarCurpDto } from '../servidores/dto/verificar-curp.dto';
 import { UsuariosService } from './usuarios.service';
 
 @Controller('usuarios')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(ROL_ADMINISTRADOR)
 export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) {}
@@ -34,7 +33,7 @@ export class UsuariosController {
   }
 
   @Get('candidato')
-  candidato(@Query() dto: CandidatoDto, @Req() req: Request) {
+  candidato(@Query() dto: VerificarCurpDto, @Req() req: Request) {
     const { sub } = req['user'] as JwtPayload;
     return this.usuariosService.candidato(dto.curp, sub);
   }

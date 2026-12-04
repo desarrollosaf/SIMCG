@@ -6,7 +6,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { Recortar } from './normalizar';
+import { Recortar } from '../../common/dto/normalizar';
 import { DatosServidorDto } from './datos-servidor.dto';
 
 export class ActualizarServidorDto extends DatosServidorDto {

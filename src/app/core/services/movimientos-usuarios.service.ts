@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { leerErrorDeBlob } from './leer-error-blob';
+import { descargaArchivo } from './descarga-archivo';
 
 /** Tipo de acción que se filtra en la pantalla. */
 export type AccionAuditoria = 'cambios' | 'altas' | 'sesiones' | 'accesos' | 'documentos';
@@ -111,13 +111,7 @@ export class MovimientosUsuariosService {
 
   /** Excel con todo lo que cumple los filtros (sin paginar). */
   excel(consulta: FiltrosAuditoria): Observable<HttpResponse<Blob>> {
-    return this.http
-      .get(`${this.base}/excel`, {
-        params: this.filtros(consulta),
-        responseType: 'blob',
-        observe: 'response',
-      })
-      .pipe(leerErrorDeBlob());
+    return descargaArchivo(this.http, `${this.base}/excel`, this.filtros(consulta));
   }
 
   // ---- Lugares de conexión (solo Administrador) ----

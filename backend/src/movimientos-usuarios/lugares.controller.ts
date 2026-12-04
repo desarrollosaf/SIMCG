@@ -7,17 +7,15 @@ import {
   ParseIntPipe,
   Post,
   Put,
-  UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Autenticado } from '../common/autenticado';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
 import { GuardarLugarIpDto } from './dto/lugar-ip.dto';
 import { LugaresService } from './lugares.service';
 
 @Controller('movimientos-usuarios/lugares')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(ROL_ADMINISTRADOR)
 export class LugaresController {
   constructor(private readonly lugares: LugaresService) {}

@@ -3,7 +3,7 @@ import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { FilaReporte } from './fila-reporte';
-import { leerErrorDeBlob } from './leer-error-blob';
+import { descargaArchivo, descargaBlob } from './descarga-archivo';
 
 /**
  * Fila de «Comprobante Fiscal»: una declaración con su documento. `documentoId` es el
@@ -51,21 +51,15 @@ export class DeclaracionesService {
   }
 
   excelFiscal(modo: ModoFiscal): Observable<HttpResponse<Blob>> {
-    return this.http
-      .get(`${this.base}/${this.rutaFiscal(modo)}/excel`, {
-        responseType: 'blob',
-        observe: 'response',
-      })
-      .pipe(leerErrorDeBlob());
+    return descargaArchivo(this.http, `${this.base}/${this.rutaFiscal(modo)}/excel`);
   }
 
   /** PDF del documento en Declaranet; el servidor lo pide y lo pasa tal cual. */
   documentoFiscal(modo: ModoFiscal, documentoId: number): Observable<Blob> {
-    return this.http
-      .get(`${this.base}/${this.rutaFiscal(modo)}/documento/${documentoId}`, {
-        responseType: 'blob',
-      })
-      .pipe(leerErrorDeBlob());
+    return descargaBlob(
+      this.http,
+      `${this.base}/${this.rutaFiscal(modo)}/documento/${documentoId}`,
+    );
   }
 
   private rutaFiscal(modo: ModoFiscal): string {

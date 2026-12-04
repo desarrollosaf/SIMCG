@@ -7,12 +7,11 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard, JwtPayload } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtPayload } from '../auth/guards/jwt-auth.guard';
+import { Autenticado } from '../common/autenticado';
 import {
   TIPO_CORREO_PREVENTIVO,
   TIPO_CORREO_REMISION,
@@ -32,7 +31,7 @@ const usuarioId = (req: Request) => (req['user'] as JwtPayload).sub;
 
 /** Grupo «Detección» del menú: omisos, preventivos, oficios y correos. */
 @Controller('deteccion')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(...ROLES_DETECCION)
 export class DeteccionController {
   constructor(

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { descargaArchivo } from './descarga-archivo';
 
 export type TipoLibro = 'inicial' | 'modificacion' | 'conclusion';
 
@@ -106,9 +107,6 @@ export class LibrosCierreService {
   }
 
   descargarArchivo(id: number, archivo: ArchivoActa): Observable<HttpResponse<Blob>> {
-    return this.http.get(`${this.base}/actas/${id}/${archivo}`, {
-      responseType: 'blob',
-      observe: 'response',
-    });
+    return descargaArchivo(this.http, `${this.base}/actas/${id}/${archivo}`);
   }
 }

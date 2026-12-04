@@ -1,13 +1,6 @@
-import {
-  Controller,
-  Get,
-  Param,
-  ParseIntPipe,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Autenticado } from '../common/autenticado';
 import { respuestaExcel, respuestaPdf } from '../documentos/respuestas';
 import { FiscalService } from './fiscal.service';
 import { ReportesService } from '../reportes/reportes.service';
@@ -15,7 +8,7 @@ import { ROLES_DECLARACIONES } from '../common/roles-pantallas';
 
 /** Grupo «Declaraciones» del menú: fiscal, aclaraciones fiscal y aclaraciones. */
 @Controller('declaraciones')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(...ROLES_DECLARACIONES)
 export class DeclaracionesController {
   constructor(

@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import {
   IsIn,
   Matches,
@@ -11,7 +12,8 @@ import {
   ValidationOptions,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { Recortar } from '../../servidores/dto/normalizar';
+import { Recortar } from '../../common/dto/normalizar';
+import { existeEnCalendario } from '../../common/fechas';
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -24,25 +26,61 @@ const FechaReal = (opciones?: ValidationOptions) =>
         validate: (valor: unknown) => {
           if (typeof valor !== 'string' || !FECHA.test(valor)) return false;
           const [a, m, d] = valor.split('-').map(Number);
-          const f = new Date(Date.UTC(a, m - 1, d));
-          return (
-            f.getUTCFullYear() === a &&
-            f.getUTCMonth() === m - 1 &&
-            f.getUTCDate() === d
-          );
+          return existeEnCalendario(a, m, d);
         },
       },
     },
     opciones,
   );
 
+// La fecha del campo no puede ser anterior a la de otro campo del mismo objeto.
+const NoAnteriorA = (otro: string, opciones?: ValidationOptions) =>
+  ValidateBy(
+    {
+      name: 'noAnteriorA',
+      validator: {
+        validate: (valor: unknown, args?: ValidationArguments) => {
+          const inicio = (args?.object as Record<string, unknown>)[otro];
+          // Si alguna fecha es inválida, ya la reporta FechaReal.
+          if (typeof valor !== 'string' || typeof inicio !== 'string') {
+            return true;
+          }
+          return !FECHA.test(valor) || !FECHA.test(inicio) || valor >= inicio;
+        },
+      },
+    },
+    opciones,
+  );
+
+const FechaInicio = () =>
+  applyDecorators(
+    Recortar(),
+    FechaReal({ message: 'La fecha de inicio no es válida' }),
+  );
+
+const FechaFin = () =>
+  applyDecorators(
+    Recortar(),
+    FechaReal({ message: 'La fecha de término no es válida' }),
+  );
+
 export class RangoFechasDto {
-  @Recortar()
-  @FechaReal({ message: 'La fecha de inicio no es válida' })
+  @FechaInicio()
   fecha_inicio!: string;
 
-  @Recortar()
-  @FechaReal({ message: 'La fecha de término no es válida' })
+  @FechaFin()
+  fecha_fin!: string;
+}
+
+/** Rango de fechas donde la de término no puede ser anterior a la de inicio. */
+export class RangoFechasOrdenadoDto {
+  @FechaInicio()
+  fecha_inicio!: string;
+
+  @FechaFin()
+  @NoAnteriorA('fecha_inicio', {
+    message: 'La fecha de término no puede ser anterior a la de inicio',
+  })
   fecha_fin!: string;
 }
 
@@ -93,8 +131,22 @@ export class OficioOmisoDto extends OficioPreventivoDto {
   soporte!: string;
 }
 
+// Id de dependencia (entero positivo) o TODAS.
+const DependenciaOTodas = () =>
+  applyDecorators(
+    Recortar(),
+    MaxLength(10),
+    Matches(/^(TODAS|[1-9]\d*)$/, {
+      message: 'Selecciona una dependencia válida o TODAS',
+    }),
+  );
+
 /** Valor de «dependencia» que pide todas las dependencias. */
 export const TODAS_LAS_DEPENDENCIAS = 'TODAS';
+
+/** Id de la dependencia pedida; null cuando se piden todas. */
+export const aDependenciaId = (dependencia: string): number | null =>
+  dependencia === TODAS_LAS_DEPENDENCIAS ? null : Number(dependencia);
 
 // Movimientos que se pueden reportar (sin 5 = intereses).
 export const TIPOS_MOVIMIENTO_REPORTE = [1, 2, 3, 4];
@@ -105,57 +157,12 @@ const aEntero = ({ value }: { value: unknown }) =>
     ? Number(value.trim())
     : value;
 
-// La fecha del campo no puede ser anterior a la de otro campo del mismo objeto.
-const NoAnteriorA = (otro: string, opciones?: ValidationOptions) =>
-  ValidateBy(
-    {
-      name: 'noAnteriorA',
-      validator: {
-        validate: (valor: unknown, args?: ValidationArguments) => {
-          const inicio = (args?.object as Record<string, unknown>)[otro];
-          // Si alguna fecha es inválida, ya la reporta FechaReal.
-          if (typeof valor !== 'string' || typeof inicio !== 'string') {
-            return true;
-          }
-          return !FECHA.test(valor) || !FECHA.test(inicio) || valor >= inicio;
-        },
-      },
-    },
-    opciones,
-  );
-
 /** Rango de fechas de las estadísticas: la de término no puede ser anterior a la de inicio. */
-export class EstadisticasDto {
-  @Recortar()
-  @FechaReal({ message: 'La fecha de inicio no es válida' })
-  fecha_inicio!: string;
+export class EstadisticasDto extends RangoFechasOrdenadoDto {}
 
-  @Recortar()
-  @FechaReal({ message: 'La fecha de término no es válida' })
-  @NoAnteriorA('fecha_inicio', {
-    message: 'La fecha de término no puede ser anterior a la de inicio',
-  })
-  fecha_fin!: string;
-}
-
-export class ReporteNoObligadosDto {
-  @Recortar()
-  @MaxLength(10)
-  @Matches(/^(TODAS|[1-9]\d*)$/, {
-    message: 'Selecciona una dependencia válida o TODAS',
-  })
+export class ReporteNoObligadosDto extends RangoFechasOrdenadoDto {
+  @DependenciaOTodas()
   dependencia!: string;
-
-  @Recortar()
-  @FechaReal({ message: 'La fecha de inicio no es válida' })
-  fecha_inicio!: string;
-
-  @Recortar()
-  @FechaReal({ message: 'La fecha de término no es válida' })
-  @NoAnteriorA('fecha_inicio', {
-    message: 'La fecha de término no puede ser anterior a la de inicio',
-  })
-  fecha_fin!: string;
 
   @Transform(aEntero)
   @IsIn(TIPOS_MOVIMIENTO_REPORTE, {
@@ -188,24 +195,9 @@ const NoTodosConTodas = (opciones?: ValidationOptions) =>
   );
 
 /** Consulta de «Situación de dependencias». */
-export class ReporteDependenciasDto {
-  @Recortar()
-  @MaxLength(10)
-  @Matches(/^(TODAS|[1-9]\d*)$/, {
-    message: 'Selecciona una dependencia válida o TODAS',
-  })
+export class ReporteDependenciasDto extends RangoFechasOrdenadoDto {
+  @DependenciaOTodas()
   dependencia!: string;
-
-  @Recortar()
-  @FechaReal({ message: 'La fecha de inicio no es válida' })
-  fecha_inicio!: string;
-
-  @Recortar()
-  @FechaReal({ message: 'La fecha de término no es válida' })
-  @NoAnteriorA('fecha_inicio', {
-    message: 'La fecha de término no puede ser anterior a la de inicio',
-  })
-  fecha_fin!: string;
 
   @Recortar()
   @Matches(/^(TODOS|[1-4])$/, {

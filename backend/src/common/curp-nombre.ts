@@ -1,6 +1,8 @@
 // Validación de la CURP contra los nombres, según el Instructivo normativo
 // para la asignación de la CURP (RENAPO). Función pura, sin dependencias.
 
+import { quitarAcentos } from './texto';
+
 export interface DatosCurp {
   curp: string;
   nombre: string;
@@ -61,11 +63,7 @@ const VOCALES = 'AEIOU';
 
 /** Mayúsculas, sin acentos, Ñ→X, sin puntos ni caracteres no letra. */
 function normalizar(texto: string | null | undefined): string {
-  return (texto ?? '')
-    .toUpperCase()
-    .replace(/Ñ/g, 'X')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+  return quitarAcentos((texto ?? '').toUpperCase().replace(/Ñ/g, 'X'))
     .replace(/[-_]/g, ' ')
     .replace(/[^A-Z ]/g, '')
     .replace(/\s+/g, ' ')

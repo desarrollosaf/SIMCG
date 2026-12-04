@@ -1,0 +1,18 @@
+// Cuerpo de una tabla de consulta: contenedor, grid (opaco mientras recarga) y pie del paginador.
+.cuerpo {
+  position: relative;
+}
+
+.grid {
+  display: block;
+  transition: opacity 0.15s;
+
+  &--cargando {
+    opacity: 0.55;
+  }
+}
+
+.pie-paginador {
+  display: block;
+  margin-top: 0.5rem;
+}

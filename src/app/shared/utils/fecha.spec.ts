@@ -1,4 +1,4 @@
-import { formatearFecha } from './fecha';
+import { formatearFecha, formatearFechaNumerica } from './fecha';
 
 describe('formatearFecha', () => {
   it('da formato «12 mar 2026»', () => {
@@ -15,5 +15,17 @@ describe('formatearFecha', () => {
     expect(formatearFecha('')).toBe('');
     expect(formatearFecha('ayer')).toBe('');
     expect(formatearFecha('2026-13-01')).toBe('');
+  });
+});
+
+describe('formatearFechaNumerica', () => {
+  it('da formato dd/mm/aaaa y acepta fechas con hora', () => {
+    expect(formatearFechaNumerica('2026-03-12')).toBe('12/03/2026');
+    expect(formatearFechaNumerica('2026-03-12T10:00:00')).toBe('12/03/2026');
+  });
+
+  it('vacío da cadena vacía y lo que no es fecha se devuelve igual', () => {
+    expect(formatearFechaNumerica(null)).toBe('');
+    expect(formatearFechaNumerica('ayer')).toBe('ayer');
   });
 });

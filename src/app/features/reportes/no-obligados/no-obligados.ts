@@ -11,7 +11,7 @@ import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { Icono } from '../../../shared/icono/icono';
 import { RangoFechas } from '../../../shared/rango-fechas/rango-fechas';
 import { descargarBlob, nombreDeContentDisposition } from '../../../shared/utils/descarga';
-import { TODAS } from '../general/general';
+import { TODAS, avisarFalloCatalogo } from '../../../shared/reportes/catalogos';
 
 /** Excel de declaraciones marcadas como no obligadas, por dependencia, rango de fechas y movimiento. */
 @Component({
@@ -44,11 +44,11 @@ export class ReportesNoObligados {
   constructor() {
     this.catalogos.dependencias().subscribe({
       next: (lista) => this.dependencias.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
     this.catalogos.tiposMovimiento().subscribe({
       next: (lista) => this.tiposMovimiento.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
   }
 
@@ -85,12 +85,5 @@ export class ReportesNoObligados {
           this.toast.errorHttp(err, 'No se pudo generar el reporte.');
         },
       });
-  }
-
-  private falloCatalogo(err: unknown): void {
-    // Un solo aviso aunque fallen los dos catálogos.
-    if (this.catalogosConError()) return;
-    this.catalogosConError.set(true);
-    this.toast.errorHttp(err, 'No se pudieron cargar los catálogos.');
   }
 }

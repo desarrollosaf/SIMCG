@@ -8,13 +8,12 @@ import {
   Query,
   Req,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
-import { JwtAuthGuard, JwtPayload } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtPayload } from '../auth/guards/jwt-auth.guard';
+import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { ArchivoSubido } from '../common/archivo-subido';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
@@ -29,7 +28,7 @@ const actorId = (req: Request) => (req['user'] as JwtPayload).sub;
 
 // El sistema anterior no revisaba rol en libros; aquí solo el Administrador.
 @Controller('libros-cierre')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(ROL_ADMINISTRADOR)
 export class LibrosCierreController {
   constructor(private readonly librosCierreService: LibrosCierreService) {}

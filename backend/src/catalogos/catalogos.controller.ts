@@ -1,18 +1,11 @@
-import {
-  Controller,
-  Get,
-  ParseIntPipe,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Controller, Get, ParseIntPipe, Query } from '@nestjs/common';
+import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ROLES_SIMCG } from '../roles/roles.constants';
 import { CatalogosService } from './catalogos.service';
 
 @Controller('catalogos')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(...ROLES_SIMCG)
 export class CatalogosController {
   constructor(private readonly catalogosService: CatalogosService) {}

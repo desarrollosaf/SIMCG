@@ -1,9 +1,6 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, inject, signal } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, SortChangedEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
 import { ReportesService, ServidorSituacion } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AccionFila } from '../../../shared/acciones/acciones-celda';
@@ -30,9 +27,10 @@ import {
   PdfIndividualModal,
   nombreServidor,
 } from '../../../shared/reportes/modales/pdf-individual-modal';
-import { TAMANOS_PAGINA_REPORTE } from '../../../shared/reportes/reportes-presentacion';
-
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
+import { crearTablaLocal, ordenDeColumna } from '../../../shared/tabla/tabla-local';
+import { SIN_ORDEN_LOCAL, esMovil } from '../../../shared/tabla/tabla';
+import { filtrarPorPalabras, ordenarPorValor, pajarEnCache } from '../../../shared/utils/texto';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 const SIN_REGISTRO = 'Sin registro';
 
@@ -43,56 +41,32 @@ export interface OrdenServidor {
   direccion: 'asc' | 'desc';
 }
 
-const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-const pajares = new WeakMap<ServidorSituacion, string>();
+const pajarDeServidor = pajarEnCache<ServidorSituacion>((s) =>
+  [nombreServidor(s), s.curp, s.dependencia, s.direccion, s.departamento].filter(Boolean).join(' '),
+);
 
 /** Búsqueda por palabras en nombre, CURP, dependencia, dirección y departamento (como el buscador del viejo). */
 export function filtrarServidores(filas: ServidorSituacion[], texto: string): ServidorSituacion[] {
-  const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
-  if (palabras.length === 0) return filas;
-  return filas.filter((s) => {
-    let pajar = pajares.get(s);
-    if (pajar === undefined) {
-      pajar = sinAcentos(
-        [nombreServidor(s), s.curp, s.dependencia, s.direccion, s.departamento]
-          .filter(Boolean)
-          .join(' '),
-      );
-      pajares.set(s, pajar);
-    }
-    return palabras.every((p) => pajar.includes(p));
-  });
+  return filtrarPorPalabras(filas, texto, pajarDeServidor);
 }
-
-const colador = new Intl.Collator('es', { sensitivity: 'base' });
 
 export function ordenarServidores(
   filas: ServidorSituacion[],
   orden: OrdenServidor | null,
 ): ServidorSituacion[] {
   if (!orden) return filas;
-  const signo = orden.direccion === 'asc' ? 1 : -1;
-  return filas
-    .map((fila) => ({ fila, v: nombreServidor(fila) }))
-    .sort((a, b) => signo * colador.compare(a.v, b.v))
-    .map((x) => x.fila);
+  return ordenarPorValor(filas, orden.direccion, nombreServidor);
 }
-
-// El orden lo hace el componente sobre todas las filas; el grid no debe reordenar la página.
-const SIN_ORDEN_LOCAL = () => 0;
 
 /**
  * Consulta individual por servidor público: lista de servidores y, por cada uno, el PDF con sus
  * declaraciones. La lista llega completa y búsqueda, orden y paginación se hacen en el navegador.
  */
-/** Milisegundos que se espera tras la última tecla antes de filtrar. */
-const ESPERA_BUSQUEDA_MS = 300;
-
 @Component({
   selector: 'app-reportes-situacion-servidor',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -104,36 +78,25 @@ const ESPERA_BUSQUEDA_MS = 300;
     PdfIndividualModal,
   ],
   templateUrl: './situacion-servidor.html',
-  styleUrl: './situacion-servidor.scss',
+  styleUrl: '../../../shared/reportes/pagina-tabla.scss',
 })
 export class ReportesSituacionServidor {
   private readonly reportes = inject(ReportesService);
   private readonly toast = inject(ToastService);
-  private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly filas = signal<ServidorSituacion[]>([]);
   protected readonly cargando = signal(true);
   protected readonly yaCargo = signal(false);
   protected readonly conError = signal(false);
-  protected readonly textoBusqueda = signal('');
-  // Como el viejo: arranca ordenado por nombre ascendente.
-  protected readonly orden = signal<OrdenServidor | null>({ clave: 'nombre', direccion: 'asc' });
-  protected readonly pagina = signal(0);
-  protected readonly limite = signal(TAMANOS_PAGINA_REPORTE[0]);
   protected readonly servidorPdf = signal<ServidorSituacion | null>(null);
-  protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
 
-  protected readonly filtradas = computed(() =>
-    ordenarServidores(filtrarServidores(this.filas(), this.textoBusqueda()), this.orden()),
-  );
-  protected readonly total = computed(() => this.filtradas().length);
-  protected readonly filasPagina = computed(() => {
-    const inicio = this.pagina() * this.limite();
-    return this.filtradas().slice(inicio, inicio + this.limite());
+  // Arranca ordenado por nombre ascendente.
+  protected readonly tabla = crearTablaLocal<ServidorSituacion, OrdenServidor>({
+    filas: this.filas,
+    filtrar: filtrarServidores,
+    ordenar: ordenarServidores,
+    ordenInicial: { clave: 'nombre', direccion: 'asc' },
   });
 
   protected readonly gridTheme = simcgGridTheme;
@@ -204,11 +167,6 @@ export class ReportesSituacionServidor {
     },
   ];
 
-  private temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined;
-  private readonly limpiarTemporizador = inject(DestroyRef).onDestroy(() =>
-    clearTimeout(this.temporizadorBusqueda),
-  );
-
   constructor() {
     this.cargar();
   }
@@ -231,29 +189,7 @@ export class ReportesSituacionServidor {
   }
 
   protected alOrdenar(evento: SortChangedEvent<ServidorSituacion>): void {
-    const columna = evento.api.getColumnState().find((c) => c.sort);
-    this.orden.set(
-      columna?.sort
-        ? { clave: columna.colId as ClaveOrdenServidor, direccion: columna.sort }
-        : null,
-    );
-    this.pagina.set(0);
-  }
-
-  // Espera a que termine de escribir antes de filtrar (como la lista de servidores públicos).
-  protected alEscribir(evento: Event): void {
-    const texto = (evento.target as HTMLInputElement).value;
-    clearTimeout(this.temporizadorBusqueda);
-    this.temporizadorBusqueda = setTimeout(() => {
-      this.temporizadorBusqueda = undefined;
-      this.textoBusqueda.set(texto);
-      this.pagina.set(0);
-    }, ESPERA_BUSQUEDA_MS);
-  }
-
-  protected cambiarLimite(limite: number): void {
-    this.limite.set(limite);
-    this.pagina.set(0);
+    this.tabla.ordenar(ordenDeColumna<ClaveOrdenServidor>(evento));
   }
 
   protected abrirPdf(servidor: ServidorSituacion): void {

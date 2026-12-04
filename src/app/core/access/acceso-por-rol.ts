@@ -46,15 +46,10 @@ export function puedeVer(roles: readonly string[] | null | undefined, seccion: S
 
 // Acciones dentro de Servidores (el backend las vuelve a validar).
 const ESCRIBE_SERVIDORES: readonly string[] = [ROL_ADMINISTRADOR, 'Registro'];
-const ELIMINA_MOVIMIENTOS: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta'];
 
 /** Alta, edición y baja de servidores; alta de movimientos y cambio de obligado. */
 export function puedeEditarServidores(roles: readonly string[] | null | undefined): boolean {
   return !!roles?.some((rol) => ESCRIBE_SERVIDORES.includes(rol));
-}
-
-export function puedeEliminarMovimientos(roles: readonly string[] | null | undefined): boolean {
-  return !!roles?.some((rol) => ELIMINA_MOVIMIENTOS.includes(rol));
 }
 
 // Igual que el sistema viejo: solo estos roles ven los PDF de la declaración.

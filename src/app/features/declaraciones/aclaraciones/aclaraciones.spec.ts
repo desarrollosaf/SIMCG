@@ -111,10 +111,10 @@ describe('ReportesAclaraciones', () => {
     servicio.aclaraciones.mockReturnValue(of([fila(1), fila(2, { departamento: 'Archivo' })]));
     const c = crear();
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'NOMINA' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'NOMINA' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([1]);
+    expect(c.tabla.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([1]);
   });
 
   it('pagina de 10 en 10 y busca por palabras sin importar acentos', () => {
@@ -126,16 +126,16 @@ describe('ReportesAclaraciones', () => {
       ),
     );
     const c = crear();
-    expect(c.total()).toBe(25);
-    expect(c.filasPagina().length).toBe(10);
-    c.pagina.set(2);
-    expect(c.filasPagina().length).toBe(5);
+    expect(c.tabla.total()).toBe(25);
+    expect(c.tabla.filasPagina().length).toBe(10);
+    c.tabla.pagina.set(2);
+    expect(c.tabla.filasPagina().length).toBe(5);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'n07 gomez' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'n07 gomez' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.total()).toBe(1);
-    expect(c.pagina()).toBe(0);
+    expect(c.tabla.total()).toBe(1);
+    expect(c.tabla.pagina()).toBe(0);
   });
 
   it('busca también por SIN REGISTRO y arranca ordenado por nombre', () => {
@@ -143,18 +143,18 @@ describe('ReportesAclaraciones', () => {
       of([fila(1, { nombre: 'Beto' }), fila(2, { nombre: 'Ana', direccion: null })]),
     );
     const c = crear();
-    expect(c.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([2, 1]);
+    expect(c.tabla.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([2, 1]);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'sin registro' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'sin registro' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([2]);
+    expect(c.tabla.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([2]);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: '' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: '' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    c.orden.set({ clave: 'nombre', direccion: 'desc' });
-    expect(c.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([1, 2]);
+    c.tabla.orden.set({ clave: 'nombre', direccion: 'desc' });
+    expect(c.tabla.filtradas().map((f: FilaAclaracion) => f.id)).toEqual([1, 2]);
   });
 
   it('Ver PDF abre la declaración pública del servidor en otra pestaña', () => {

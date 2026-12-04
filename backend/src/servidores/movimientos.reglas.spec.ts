@@ -1,10 +1,9 @@
+import { hoyMexico, sumarDias } from '../common/fechas';
 import {
   calcularEstatus,
   estadoObligado,
   fechaLimite,
-  hoyMexico,
   permiteVersionLarga,
-  sumarDias,
   tiposPermitidos,
 } from './movimientos.reglas';
 

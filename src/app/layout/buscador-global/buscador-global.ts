@@ -25,6 +25,7 @@ import {
 import { MenuHojaConGrupo, aplanarMenu, menuParaRoles } from '../../core/access/menu';
 import { AuthService } from '../../core/services/auth.service';
 import { ServidoresService } from '../../core/services/servidores.service';
+import { MARCAS_COMBINADAS } from '../../shared/utils/texto';
 
 export interface Segmento {
   texto: string;
@@ -41,8 +42,6 @@ export interface Resultado {
 export const MIN_CARACTERES = 3;
 export const MAX_SERVIDORES = 6;
 export const MAX_MODULOS = 6;
-
-const MARCAS_COMBINADAS = /[̀-ͯ]/g;
 
 /** Minúsculas y sin acentos, conservando un mapa hacia las posiciones originales. */
 function normalizarConMapa(texto: string): { norm: string; mapa: number[] } {

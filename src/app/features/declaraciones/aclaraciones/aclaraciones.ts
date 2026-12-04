@@ -1,9 +1,6 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, inject, signal } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
 import { FilaAclaracion, DeclaracionesService } from '../../../core/services/declaraciones.service';
 import { ServidoresService } from '../../../core/services/servidores.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -28,9 +25,10 @@ import {
   subAdscripcion,
 } from '../../../shared/utils/adscripcion';
 import { abrirPdf } from '../../../shared/utils/descarga';
-import { TAMANOS_PAGINA_REPORTE } from '../../../shared/reportes/reportes-presentacion';
-
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
+import { crearTablaLocal, ordenDeColumna } from '../../../shared/tabla/tabla-local';
+import { SIN_ORDEN_LOCAL, esMovil } from '../../../shared/tabla/tabla';
+import { filtrarPorPalabras, ordenarPorValor, pajarNormalizado } from '../../../shared/utils/texto';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 export const SIN_REGISTRO = 'SIN REGISTRO';
 
@@ -70,14 +68,12 @@ function valorOrden(f: FilaAclaracion, clave: ClaveOrdenAclaracion): string {
   }
 }
 
-const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
 /** Búsqueda en el navegador sobre las columnas visibles (como el buscador de DataTables). */
 export function filtrarAclaraciones(filas: FilaAclaracion[], texto: string): FilaAclaracion[] {
-  const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
-  if (palabras.length === 0) return filas;
-  return filas.filter((f) => {
-    const pajar = sinAcentos(
+  return filtrarPorPalabras(
+    filas,
+    texto,
+    pajarNormalizado((f: FilaAclaracion) =>
       [
         nombreAclaracion(f),
         mayusculas(f.cargo),
@@ -87,27 +83,17 @@ export function filtrarAclaraciones(filas: FilaAclaracion[], texto: string): Fil
         mayusculas(f.departamento),
         mayusculas(f.tipoMovimiento),
       ].join(' '),
-    );
-    return palabras.every((p) => pajar.includes(p));
-  });
+    ),
+  );
 }
-
-const colador = new Intl.Collator('es', { sensitivity: 'base' });
 
 export function ordenarAclaraciones(
   filas: FilaAclaracion[],
   orden: OrdenAclaracion | null,
 ): FilaAclaracion[] {
   if (!orden) return filas;
-  const signo = orden.direccion === 'asc' ? 1 : -1;
-  return filas
-    .map((fila) => ({ fila, valor: valorOrden(fila, orden.clave) }))
-    .sort((a, b) => signo * colador.compare(a.valor, b.valor))
-    .map((x) => x.fila);
+  return ordenarPorValor(filas, orden.direccion, (f) => valorOrden(f, orden.clave));
 }
-
-// El orden lo hace el componente sobre todas las filas; el grid no debe reordenar la página.
-const SIN_ORDEN_LOCAL = () => 0;
 
 const ordenable = (col: ColDef<FilaAclaracion>): ColDef<FilaAclaracion> => ({
   ...col,
@@ -119,13 +105,11 @@ const ordenable = (col: ColDef<FilaAclaracion>): ColDef<FilaAclaracion> => ({
  * Consulta de Aclaraciones: declaraciones con aclaración enviada por el servidor público.
  * El servidor manda todas las filas y búsqueda, orden y paginación se hacen en el navegador.
  */
-/** Milisegundos que se espera tras la última tecla antes de filtrar. */
-const ESPERA_BUSQUEDA_MS = 300;
-
 @Component({
   selector: 'app-reportes-aclaraciones',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -136,39 +120,28 @@ const ESPERA_BUSQUEDA_MS = 300;
     Paginador,
   ],
   templateUrl: './aclaraciones.html',
-  styleUrl: './aclaraciones.scss',
+  styleUrl: '../../../shared/reportes/pagina-tabla.scss',
 })
 export class ReportesAclaraciones {
   private readonly reportes = inject(DeclaracionesService);
   private readonly servidores = inject(ServidoresService);
   private readonly toast = inject(ToastService);
-  private readonly breakpoints = inject(BreakpointObserver);
   private api: GridApi<FilaAclaracion> | null = null;
 
   protected readonly filas = signal<FilaAclaracion[]>([]);
   protected readonly cargando = signal(true);
   protected readonly yaCargo = signal(false);
   protected readonly conError = signal(false);
-  protected readonly textoBusqueda = signal('');
-  // Arranca ordenado por nombre ascendente.
-  protected readonly orden = signal<OrdenAclaracion | null>({ clave: 'nombre', direccion: 'asc' });
-  protected readonly pagina = signal(0);
-  protected readonly limite = signal(TAMANOS_PAGINA_REPORTE[0]);
-  protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
   /** Declaración cuyo PDF se está generando (tarda unos segundos). */
   protected readonly generando = signal<number | null>(null);
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
 
-  protected readonly filtradas = computed(() =>
-    ordenarAclaraciones(filtrarAclaraciones(this.filas(), this.textoBusqueda()), this.orden()),
-  );
-  protected readonly total = computed(() => this.filtradas().length);
-  protected readonly filasPagina = computed(() => {
-    const inicio = this.pagina() * this.limite();
-    return this.filtradas().slice(inicio, inicio + this.limite());
+  // Arranca ordenado por nombre ascendente.
+  protected readonly tabla = crearTablaLocal<FilaAclaracion, OrdenAclaracion>({
+    filas: this.filas,
+    filtrar: filtrarAclaraciones,
+    ordenar: ordenarAclaraciones,
+    ordenInicial: { clave: 'nombre', direccion: 'asc' },
   });
 
   protected readonly gridTheme = simcgGridTheme;
@@ -256,11 +229,6 @@ export class ReportesAclaraciones {
     },
   ];
 
-  private temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined;
-  private readonly limpiarTemporizador = inject(DestroyRef).onDestroy(() =>
-    clearTimeout(this.temporizadorBusqueda),
-  );
-
   constructor() {
     this.cargar();
   }
@@ -309,28 +277,6 @@ export class ReportesAclaraciones {
   }
 
   protected alOrdenar(evento: SortChangedEvent<FilaAclaracion>): void {
-    const columna = evento.api.getColumnState().find((c) => c.sort);
-    this.orden.set(
-      columna?.sort
-        ? { clave: columna.colId as ClaveOrdenAclaracion, direccion: columna.sort }
-        : null,
-    );
-    this.pagina.set(0);
-  }
-
-  // Espera a que termine de escribir antes de filtrar (como la lista de servidores públicos).
-  protected alEscribir(evento: Event): void {
-    const texto = (evento.target as HTMLInputElement).value;
-    clearTimeout(this.temporizadorBusqueda);
-    this.temporizadorBusqueda = setTimeout(() => {
-      this.temporizadorBusqueda = undefined;
-      this.textoBusqueda.set(texto);
-      this.pagina.set(0);
-    }, ESPERA_BUSQUEDA_MS);
-  }
-
-  protected cambiarLimite(limite: number): void {
-    this.limite.set(limite);
-    this.pagina.set(0);
+    this.tabla.ordenar(ordenDeColumna<ClaveOrdenAclaracion>(evento));
   }
 }

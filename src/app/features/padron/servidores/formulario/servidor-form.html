@@ -6,11 +6,11 @@
   (cerrar)="cerrar()"
 >
   @if (cargando()) {
-    <div class="tabla-skeleton" aria-busy="true" aria-label="Cargando datos del servidor público">
-      @for (n of [1, 2, 3, 4, 5]; track n) {
-        <div class="tabla-skeleton__row"></div>
-      }
-    </div>
+    <app-tabla-skeleton
+      etiqueta="Cargando datos del servidor público"
+      [filas]="5"
+      [encabezado]="false"
+    />
   } @else {
     @if (esEdicion() || curpVerificada()) {
       <p class="hint">Los campos con * son obligatorios. Los textos se guardan en mayúsculas.</p>
@@ -183,7 +183,7 @@
               placeholder="P. EJ. XAXX010101"
               autocomplete="off"
               spellcheck="false"
-              (input)="mayusculas('rfc', $event)"
+              appMayusculas
             />
             @if (invalido('rfc')) {
               <small class="error">Captura un RFC válido de 10 caracteres.</small>
@@ -200,7 +200,7 @@
               placeholder="XX0"
               autocomplete="off"
               spellcheck="false"
-              (input)="mayusculas('homoclave', $event)"
+              appMayusculas
             />
             @if (invalido('homoclave')) {
               <small class="error">Captura 3 caracteres.</small>
@@ -218,7 +218,7 @@
                 placeholder="P. EJ. XAXX010101HXXXXX01"
                 autocomplete="off"
                 spellcheck="false"
-                (input)="mayusculas('curp', $event)"
+                appMayusculas
               />
               @if (invalido('curp')) {
                 @if (form.controls.curp.errors?.['curpNombre']; as mensaje) {
@@ -239,7 +239,7 @@
               maxlength="191"
               placeholder="Ej. JUAN"
               autocomplete="off"
-              (input)="mayusculas('nombre', $event)"
+              appMayusculas
             />
             @if (invalido('nombre')) {
               <small class="error">{{
@@ -257,7 +257,7 @@
               maxlength="191"
               placeholder="Ej. PÉREZ"
               autocomplete="off"
-              (input)="mayusculas('primerApellido', $event)"
+              appMayusculas
             />
             @if (invalido('primerApellido')) {
               <small class="error">{{
@@ -276,7 +276,7 @@
               maxlength="191"
               placeholder="Ej. GÓMEZ"
               autocomplete="off"
-              (input)="mayusculas('segundoApellido', $event)"
+              appMayusculas
             />
             @if (
               invalido('segundoApellido') && form.controls.segundoApellido.errors?.['sinEtiquetas'];
@@ -295,7 +295,7 @@
               maxlength="191"
               placeholder="P. EJ. ABOGADO DICTAMINADOR"
               autocomplete="off"
-              (input)="mayusculas('cargo', $event)"
+              appMayusculas
             />
             @if (invalido('cargo')) {
               <small class="error">{{
@@ -313,7 +313,7 @@
               maxlength="4"
               placeholder="XX-X"
               autocomplete="off"
-              (input)="mayusculas('nivelCargo', $event)"
+              appMayusculas
             />
             @if (invalido('nivelCargo')) {
               <small class="error">Usa el formato XX-X (por ejemplo 25-3).</small>
@@ -330,7 +330,7 @@
               maxlength="7"
               placeholder="P. EJ. 1234567"
               autocomplete="off"
-              (input)="mayusculas('cveIssemym', $event)"
+              appMayusculas
             />
             @if (invalido('cveIssemym')) {
               <small class="error">Captura la clave (hasta 7 dígitos).</small>

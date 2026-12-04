@@ -80,29 +80,3 @@ export function parsearSeleccion(
     };
   });
 }
-
-// Convierte los campos de texto (JSON) que acompañan al archivo en las opciones de carga.
-export function parsearOpciones(
-  mapeo?: string,
-  renglones?: string,
-): OpcionesCarga {
-  const opciones: OpcionesCarga = {};
-
-  const m = leerJson(mapeo, 'mapeo');
-  if (m !== undefined) opciones.mapeo = validarMapeo(m);
-
-  const r = leerJson(renglones, 'renglones');
-  if (r !== undefined) {
-    if (
-      !Array.isArray(r) ||
-      r.length > MAX_RENGLONES ||
-      !r.every((n) => Number.isInteger(n) && (n as number) > 0)
-    ) {
-      throw new BadRequestException(
-        'Los renglones seleccionados no son válidos',
-      );
-    }
-    opciones.renglones = [...new Set(r as number[])];
-  }
-  return opciones;
-}

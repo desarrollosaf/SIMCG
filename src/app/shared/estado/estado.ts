@@ -50,6 +50,6 @@ export class EstadoVacio {
 })
 export class EstadoError {
   readonly titulo = input('No se pudo cargar la información');
-  readonly mensaje = input<string>();
+  readonly mensaje = input('Revisa tu conexión e intenta de nuevo.');
   readonly reintentar = output<void>();
 }

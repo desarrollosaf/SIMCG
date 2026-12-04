@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Op } from 'sequelize';
+import { encontrarOFallar } from '../common/db';
 import { Declaracion } from '../database/models/declaracion.model';
 import { MotivoNoObligado } from '../database/models/motivo-no-obligado.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
@@ -13,7 +14,7 @@ import {
 } from '../database/models/tipo-movimiento-mcg.model';
 import { PdfService } from '../documentos/pdf.service';
 import { PlantillasService } from '../documentos/plantillas.service';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
 import { PdfGenerado } from './oficios.service';
 import { estatusGeneral } from './plazos';
 import {
@@ -82,12 +83,12 @@ export class SituacionServidorService {
     servidorId: number,
     observaciones: string,
   ): Promise<PdfGenerado> {
-    const servidor = await this.servidorModel.findByPk(servidorId, {
-      include: [TipoDependencia, TipoDireccion, TipoDepartamento],
-    });
-    if (!servidor) {
-      throw new NotFoundException('El servidor público no existe.');
-    }
+    const servidor = await encontrarOFallar(
+      this.servidorModel,
+      servidorId,
+      'El servidor público no existe.',
+      { include: [TipoDependencia, TipoDireccion, TipoDepartamento] },
+    );
     const [declaraciones, tipos] = await Promise.all([
       this.declaracionModel.findAll({
         where: {

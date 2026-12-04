@@ -1,3 +1,5 @@
+import { normalizarTitulo } from '../common/texto';
+
 // Campos de la carga de servidores y sus posibles títulos de columna. El archivo
 // se lee por título (no por posición), así que el orden de las columnas no importa.
 
@@ -168,18 +170,6 @@ export const CAMPOS_SERVIDORES: CampoCarga[] = [
     sinonimos: ['obligado', 'obligado a declarar'],
   },
 ];
-
-// Sin acentos, en mayúsculas, sin puntos y con espacios simples:
-// "C.U.R.P" -> "CURP", "CVE. DIRECCIÓN" -> "CVE DIRECCION", "nivel_empleo" -> "NIVEL EMPLEO".
-export function normalizarTitulo(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toUpperCase()
-    .replace(/\./g, '')
-    .replace(/[^A-Z0-9Ñ]+/g, ' ')
-    .trim();
-}
 
 const SINONIMOS = new Map<string, string>();
 for (const campo of CAMPOS_SERVIDORES) {

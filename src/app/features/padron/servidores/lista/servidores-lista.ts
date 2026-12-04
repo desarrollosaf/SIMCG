@@ -1,10 +1,8 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterOutlet } from '@angular/router';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
 import { puedeEditarServidores } from '../../../../core/access/acceso-por-rol';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CatalogosService, Dependencia } from '../../../../core/services/catalogos.service';
@@ -48,17 +46,19 @@ import {
   leerEstado,
   mismoEstado,
 } from './servidores-url';
-
-const ESPERA_BUSQUEDA_MS = 350;
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
-const CONSULTA_MEDIA = '(max-width: 1100px)';
-// El orden lo hace el servidor; el grid no debe reordenar la página.
-const SIN_ORDEN_LOCAL = () => 0;
+import {
+  ESPERA_BUSQUEDA_MS,
+  SIN_ORDEN_LOCAL,
+  esMedio,
+  esMovil,
+} from '../../../../shared/tabla/tabla';
+import { TablaSkeleton } from '../../../../shared/estado/tabla-skeleton';
 
 @Component({
   selector: 'app-servidores-lista',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     RouterOutlet,
@@ -81,7 +81,6 @@ export class ServidoresLista implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly refresco = inject(ServidoresRefresco);
   private readonly catalogos = inject(CatalogosService);
-  private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly filas = signal<ServidorFila[]>([]);
   protected readonly total = signal(0);
@@ -94,15 +93,9 @@ export class ServidoresLista implements OnDestroy {
   protected readonly tamanosPagina = TAMANOS_PAGINA;
   protected readonly dependencias = signal<Dependencia[]>([]);
   /** Menos de 768 px: tarjetas en lugar de tabla. */
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
   /** Menos de 1100 px: se oculta la columna secundaria «Último movimiento». */
-  protected readonly esMedio = toSignal(
-    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMedio = esMedio();
 
   protected readonly puedeEditar = computed(() =>
     puedeEditarServidores(this.authService.currentUser()?.roles),

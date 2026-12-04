@@ -1,36 +1,8 @@
 import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
-import { Recortar } from './normalizar';
+import { IsBoolean, IsIn, IsInt, IsOptional, Min } from 'class-validator';
+import { PaginacionBuscarDto } from '../../common/dto/paginacion.dto';
 
-export class ListarServidoresDto {
-  @Type(() => Number)
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  inicio?: number = 0;
-
-  @Type(() => Number)
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limite?: number = 10;
-
-  @Recortar()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  buscar?: string;
-
+export class ListarServidoresDto extends PaginacionBuscarDto {
   @IsOptional()
   @IsIn(['nombre', 'curp', 'dependencia'])
   ordenar?: 'nombre' | 'curp' | 'dependencia' = 'nombre';

@@ -49,11 +49,7 @@
     </div>
   } @else if (conError()) {
     <div class="card">
-      <app-estado-error
-        titulo="No se pudieron generar las gráficas"
-        mensaje="Revisa tu conexión e intenta de nuevo."
-        (reintentar)="generar()"
-      />
+      <app-estado-error titulo="No se pudieron generar las gráficas" (reintentar)="generar()" />
     </div>
   } @else if (datos()) {
     @if (opcionesMovimientos(); as opciones) {

@@ -1,6 +1,5 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -26,25 +25,21 @@ import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { ConfirmacionService } from '../../../shared/confirmacion/confirmacion.service';
 import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
 import { Icono } from '../../../shared/icono/icono';
+import { Mayusculas } from '../../../shared/mayusculas/mayusculas';
 import { Paginador } from '../../../shared/paginador/paginador';
 import {
   ENCABEZADO_ADSCRIPCION,
   adscripcionTexto,
   direccionDepartamento,
 } from '../../../shared/utils/adscripcion';
-import { abrirPdf, descargarBlob } from '../../../shared/utils/descarga';
-import {
-  OrdenUsuario,
-  TAMANOS_PAGINA_USUARIOS,
-  filtrarUsuarios,
-  ordenarUsuarios,
-  rolDe,
-} from './usuarios-presentacion';
+import { abrirPdf, descargarBlob, mensajeDeError } from '../../../shared/utils/descarga';
+import { OrdenUsuario, filtrarUsuarios, ordenarUsuarios, rolDe } from './usuarios-presentacion';
+import { crearTablaLocal, ordenDeColumna } from '../../../shared/tabla/tabla-local';
+import { esMovil } from '../../../shared/tabla/tabla';
+import { CURP } from '../../../shared/utils/validadores';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 // Misma regla que CandidatoDto / AccesoDto del backend.
-const CURP = /^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z\d]\d$/;
-
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
 
 export type PestanaUsuarios = 'acceso' | 'usuarios';
 
@@ -58,13 +53,12 @@ const tonoRol = (u: UsuarioAcceso): EstadoVisual => ({
   tono: u.roles.includes('Administrador') ? 'info' : 'neutro',
 });
 
-/** Milisegundos que se espera tras la última tecla antes de filtrar. */
-const ESPERA_BUSQUEDA_MS = 300;
-
 @Component({
   selector: 'app-usuarios',
   standalone: true,
   imports: [
+    Mayusculas,
+    TablaSkeleton,
     ReactiveFormsModule,
     RouterLink,
     AgGridAngular,
@@ -87,7 +81,6 @@ export class Usuarios {
   private readonly confirmacion = inject(ConfirmacionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly pestanas = PESTANAS;
   protected readonly roles = ROLES_SIMCG;
@@ -116,23 +109,13 @@ export class Usuarios {
   protected readonly cargando = signal(true);
   protected readonly yaCargo = signal(false);
   protected readonly conError = signal(false);
-  protected readonly textoBusqueda = signal('');
-  protected readonly orden = signal<OrdenUsuario | null>({ clave: 'nombre', direccion: 'asc' });
-  protected readonly pagina = signal(0);
-  protected readonly limite = signal(TAMANOS_PAGINA_USUARIOS[0]);
-  protected readonly tamanosPagina = TAMANOS_PAGINA_USUARIOS;
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
 
-  protected readonly filtradas = computed(() =>
-    ordenarUsuarios(filtrarUsuarios(this.usuarios(), this.textoBusqueda()), this.orden()),
-  );
-  protected readonly total = computed(() => this.filtradas().length);
-  protected readonly filasPagina = computed(() => {
-    const inicio = this.pagina() * this.limite();
-    return this.filtradas().slice(inicio, inicio + this.limite());
+  protected readonly tabla = crearTablaLocal<UsuarioAcceso, OrdenUsuario>({
+    filas: this.usuarios,
+    filtrar: filtrarUsuarios,
+    ordenar: ordenarUsuarios,
+    ordenInicial: { clave: 'nombre', direccion: 'asc' },
   });
 
   protected readonly gridTheme = simcgGridTheme;
@@ -215,11 +198,6 @@ export class Usuarios {
     columnaAcciones(this.acciones),
   ];
 
-  private temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined;
-  private readonly limpiarTemporizador = inject(DestroyRef).onDestroy(() =>
-    clearTimeout(this.temporizadorBusqueda),
-  );
-
   constructor() {
     this.cargar();
   }
@@ -265,16 +243,6 @@ export class Usuarios {
 
   // ───── Dar acceso ─────
 
-  /** Muestra en mayúsculas lo que se captura, como lo normaliza el backend. */
-  protected mayusculas(evento: Event): void {
-    const campo = evento.target as HTMLInputElement;
-    const valor = campo.value.toUpperCase();
-    this.formBusqueda.controls.curp.setValue(valor, { emitEvent: false });
-    campo.value = valor;
-    // Un resultado anterior ya no corresponde a lo que se está escribiendo.
-    this.candidato.set(null);
-  }
-
   protected curpInvalida(): boolean {
     const c = this.formBusqueda.controls.curp;
     return c.invalid && (c.touched || c.dirty);
@@ -295,7 +263,7 @@ export class Usuarios {
       },
       error: (err: HttpErrorResponse) => {
         this.buscando.set(false);
-        this.toastService.error(this.mensaje(err) ?? 'No se pudo buscar al servidor público.');
+        this.toastService.error(mensajeDeError(err) ?? 'No se pudo buscar al servidor público.');
       },
     });
   }
@@ -329,7 +297,7 @@ export class Usuarios {
       },
       error: (err: HttpErrorResponse) => {
         this.guardando.set(false);
-        this.toastService.error(this.mensaje(err) ?? 'No se pudo dar acceso. Intenta de nuevo.');
+        this.toastService.error(mensajeDeError(err) ?? 'No se pudo dar acceso. Intenta de nuevo.');
       },
     });
   }
@@ -376,7 +344,7 @@ export class Usuarios {
   }
 
   private errorFicha(err: HttpErrorResponse): void {
-    this.toastService.error(this.mensaje(err) ?? 'No se pudo generar la ficha.');
+    this.toastService.error(mensajeDeError(err) ?? 'No se pudo generar la ficha.');
   }
 
   // ───── Usuarios con acceso ─────
@@ -401,35 +369,13 @@ export class Usuarios {
       this.cargar();
     } catch (error) {
       this.toastService.error(
-        this.mensaje(error as HttpErrorResponse) ?? 'No se pudo dar de baja al usuario.',
+        mensajeDeError(error as HttpErrorResponse) ?? 'No se pudo dar de baja al usuario.',
       );
     }
   }
 
   protected alOrdenar(evento: SortChangedEvent<UsuarioAcceso>): void {
-    const columna = evento.api.getColumnState().find((c) => c.sort);
-    this.orden.set(
-      columna?.sort
-        ? { clave: columna.colId as OrdenUsuario['clave'], direccion: columna.sort }
-        : null,
-    );
-    this.pagina.set(0);
-  }
-
-  // Espera a que termine de escribir antes de filtrar (como la lista de servidores públicos).
-  protected alEscribir(evento: Event): void {
-    const texto = (evento.target as HTMLInputElement).value;
-    clearTimeout(this.temporizadorBusqueda);
-    this.temporizadorBusqueda = setTimeout(() => {
-      this.temporizadorBusqueda = undefined;
-      this.textoBusqueda.set(texto);
-      this.pagina.set(0);
-    }, ESPERA_BUSQUEDA_MS);
-  }
-
-  protected cambiarLimite(limite: number): void {
-    this.limite.set(limite);
-    this.pagina.set(0);
+    this.tabla.ordenar(ordenDeColumna<OrdenUsuario['clave']>(evento));
   }
 
   protected cargar(): void {
@@ -447,11 +393,5 @@ export class Usuarios {
         this.toastService.errorHttp(err, 'No se pudieron cargar los usuarios.');
       },
     });
-  }
-
-  private mensaje(err: HttpErrorResponse): string | null {
-    const mensaje = err.error?.message;
-    if (Array.isArray(mensaje)) return mensaje.join(' ');
-    return typeof mensaje === 'string' ? mensaje : null;
   }
 }

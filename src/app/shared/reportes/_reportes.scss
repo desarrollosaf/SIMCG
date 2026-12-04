@@ -1,4 +1,4 @@
-@use '../ag-grid/tabla-skeleton';
+@use '../ag-grid/tabla-cuerpo';
 @use '../ag-grid/tabla-header';
 
 .card {
@@ -9,24 +9,6 @@
   border-radius: 16px;
   padding: 1.5rem 1.5rem 1rem;
   box-shadow: var(--shadow-soft);
-}
-
-.cuerpo {
-  position: relative;
-}
-
-.grid {
-  display: block;
-  transition: opacity 0.15s;
-
-  &--cargando {
-    opacity: 0.55;
-  }
-}
-
-.pie-paginador {
-  display: block;
-  margin-top: 0.5rem;
 }
 
 .chip-total {

@@ -1,5 +1,5 @@
 import { IsString, MaxLength, MinLength, ValidateBy } from 'class-validator';
-import { Recortar } from '../../servidores/dto/normalizar';
+import { Recortar } from '../../common/dto/normalizar';
 import { esIpOCidr } from '../lugar';
 
 const EsIpOCidr = () =>

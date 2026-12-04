@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import * as path from 'path';
+import { escaparHtml } from '../common/texto';
 
 const TIPOS_IMAGEN: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -8,14 +9,6 @@ const TIPOS_IMAGEN: Record<string, string> = {
   '.png': 'image/png',
   '.gif': 'image/gif',
 };
-
-export const escaparHtml = (valor: string): string =>
-  valor
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 @Injectable()
 export class PlantillasService {

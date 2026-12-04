@@ -1,10 +1,7 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
 import {
   FilaFiscal,
   ModoFiscal,
@@ -36,16 +33,16 @@ import {
 } from '../../../shared/reportes/reportes-columnas';
 import {
   Orden,
-  TAMANOS_PAGINA_REPORTE,
   detalleTarjetaReporte,
   estatusVisual,
   filtrarFilas,
   nombreFila,
   ordenarFilas,
 } from '../../../shared/reportes/reportes-presentacion';
-import { CONSULTA_MEDIA, ajustarColumnasMedias } from '../../../shared/ag-grid/columnas-medias';
-
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
+import { ajustarColumnasMedias } from '../../../shared/ag-grid/columnas-medias';
+import { crearTablaLocal } from '../../../shared/tabla/tabla-local';
+import { esMedio, esMovil } from '../../../shared/tabla/tabla';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 /** Texto de la columna «Documento fiscal» cuando la declaración no tiene documento. */
 export const SIN_DOCUMENTO = '—';
@@ -74,13 +71,11 @@ export const TEXTOS_FISCAL: Record<ModoFiscal, TextosFiscal> = {
  * (`data: { modo: 'fiscal' | 'aclaraciones' }`). El servidor manda todas las filas y
  * búsqueda, orden y paginación se hacen en el navegador, como en el padrón.
  */
-/** Milisegundos que se espera tras la última tecla antes de filtrar. */
-const ESPERA_BUSQUEDA_MS = 300;
-
 @Component({
   selector: 'app-reportes-fiscal',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -91,12 +86,11 @@ const ESPERA_BUSQUEDA_MS = 300;
     Paginador,
   ],
   templateUrl: './fiscal.html',
-  styleUrl: './fiscal.scss',
+  styleUrl: '../../../shared/reportes/pagina-tabla.scss',
 })
 export class ReportesFiscal {
   private readonly reportes = inject(DeclaracionesService);
   private readonly toast = inject(ToastService);
-  private readonly breakpoints = inject(BreakpointObserver);
   private api: GridApi<FilaFiscal> | null = null;
 
   protected readonly modo: ModoFiscal =
@@ -110,27 +104,14 @@ export class ReportesFiscal {
   protected readonly exportando = signal(false);
   /** Documento que se está pidiendo a Declaranet (tarda unos segundos). */
   protected readonly abriendo = signal<number | null>(null);
-  protected readonly textoBusqueda = signal('');
-  protected readonly orden = signal<Orden | null>({ clave: 'nombre', direccion: 'asc' });
-  protected readonly pagina = signal(0);
-  protected readonly limite = signal(TAMANOS_PAGINA_REPORTE[0]);
-  protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
-  protected readonly esMedio = toSignal(
-    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMedio = esMedio();
+  protected readonly esMovil = esMovil();
 
-  protected readonly filtradas = computed(() =>
-    ordenarFilas(filtrarFilas(this.filas(), this.textoBusqueda()), this.orden()),
-  );
-  protected readonly total = computed(() => this.filtradas().length);
-  protected readonly filasPagina = computed(() => {
-    const inicio = this.pagina() * this.limite();
-    return this.filtradas().slice(inicio, inicio + this.limite());
+  protected readonly tabla = crearTablaLocal<FilaFiscal, Orden>({
+    filas: this.filas,
+    filtrar: filtrarFilas,
+    ordenar: ordenarFilas,
+    ordenInicial: { clave: 'nombre', direccion: 'asc' },
   });
 
   protected readonly gridTheme = simcgGridTheme;
@@ -181,11 +162,6 @@ export class ReportesFiscal {
           : undefined,
     },
   ] as ColDef<FilaFiscal>[];
-
-  private temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined;
-  private readonly limpiarTemporizador = inject(DestroyRef).onDestroy(() =>
-    clearTimeout(this.temporizadorBusqueda),
-  );
 
   constructor() {
     // Entre 768 y 1100 px se ocultan las columnas secundarias para evitar scroll horizontal.
@@ -257,24 +233,7 @@ export class ReportesFiscal {
   }
 
   protected alOrdenar(evento: SortChangedEvent<FilaFiscal>): void {
-    this.orden.set(ordenDeGrid(evento));
-    this.pagina.set(0);
-  }
-
-  // Espera a que termine de escribir antes de filtrar (como la lista de servidores públicos).
-  protected alEscribir(evento: Event): void {
-    const texto = (evento.target as HTMLInputElement).value;
-    clearTimeout(this.temporizadorBusqueda);
-    this.temporizadorBusqueda = setTimeout(() => {
-      this.temporizadorBusqueda = undefined;
-      this.textoBusqueda.set(texto);
-      this.pagina.set(0);
-    }, ESPERA_BUSQUEDA_MS);
-  }
-
-  protected cambiarLimite(limite: number): void {
-    this.limite.set(limite);
-    this.pagina.set(0);
+    this.tabla.ordenar(ordenDeGrid(evento));
   }
 }
 

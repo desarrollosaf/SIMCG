@@ -1,9 +1,6 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, effect, inject, signal } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent, SortChangedEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
 import { FilaReporte } from '../../../core/services/fila-reporte';
 import { ReportesService } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -25,29 +22,27 @@ import {
 } from '../../../shared/reportes/reportes-columnas';
 import {
   Orden,
-  TAMANOS_PAGINA_REPORTE,
   detalleTarjetaReporte,
   estatusVisual,
   filtrarFilas,
   nombreFila,
   ordenarFilas,
 } from '../../../shared/reportes/reportes-presentacion';
-import { CONSULTA_MEDIA, ajustarColumnasMedias } from '../../../shared/ag-grid/columnas-medias';
-
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
+import { ajustarColumnasMedias } from '../../../shared/ag-grid/columnas-medias';
+import { crearTablaLocal } from '../../../shared/tabla/tabla-local';
+import { esMedio, esMovil } from '../../../shared/tabla/tabla';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 /**
  * Situación del padrón: todas las declaraciones obligadas (sin intereses) con su estado.
  * El servidor manda todas las filas (~20 mil) y búsqueda, orden y paginación se hacen
  * en el navegador, igual que omisos y preventivos.
  */
-/** Milisegundos que se espera tras la última tecla antes de filtrar. */
-const ESPERA_BUSQUEDA_MS = 300;
-
 @Component({
   selector: 'app-reportes-padron',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -58,40 +53,26 @@ const ESPERA_BUSQUEDA_MS = 300;
     Paginador,
   ],
   templateUrl: './situacion-padron.html',
-  styleUrl: './situacion-padron.scss',
+  styleUrl: '../../../shared/reportes/pagina-tabla.scss',
 })
 export class ReportesSituacionPadron {
   private readonly reportes = inject(ReportesService);
   private readonly toast = inject(ToastService);
-  private readonly breakpoints = inject(BreakpointObserver);
   private api: GridApi<FilaReporte> | null = null;
 
   protected readonly filas = signal<FilaReporte[]>([]);
   protected readonly cargando = signal(true);
   protected readonly yaCargo = signal(false);
   protected readonly conError = signal(false);
-  protected readonly textoBusqueda = signal('');
-  // Como el viejo: arranca ordenado por nombre ascendente.
-  protected readonly orden = signal<Orden | null>({ clave: 'nombre', direccion: 'asc' });
-  protected readonly pagina = signal(0);
-  protected readonly limite = signal(TAMANOS_PAGINA_REPORTE[0]);
-  protected readonly tamanosPagina = TAMANOS_PAGINA_REPORTE;
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
-  protected readonly esMedio = toSignal(
-    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
+  protected readonly esMedio = esMedio();
 
-  protected readonly filtradas = computed(() =>
-    ordenarFilas(filtrarFilas(this.filas(), this.textoBusqueda()), this.orden()),
-  );
-  protected readonly total = computed(() => this.filtradas().length);
-  protected readonly filasPagina = computed(() => {
-    const inicio = this.pagina() * this.limite();
-    return this.filtradas().slice(inicio, inicio + this.limite());
+  // Arranca ordenado por nombre ascendente.
+  protected readonly tabla = crearTablaLocal<FilaReporte, Orden>({
+    filas: this.filas,
+    filtrar: filtrarFilas,
+    ordenar: ordenarFilas,
+    ordenInicial: { clave: 'nombre', direccion: 'asc' },
   });
 
   protected readonly gridTheme = simcgGridTheme;
@@ -109,11 +90,6 @@ export class ReportesSituacionPadron {
 
   // Ordenado por nombre ascendente de inicio, como el viejo.
   protected readonly columnas: ColDef<FilaReporte>[] = columnasReporte(false, true);
-
-  private temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined;
-  private readonly limpiarTemporizador = inject(DestroyRef).onDestroy(() =>
-    clearTimeout(this.temporizadorBusqueda),
-  );
 
   constructor() {
     // Entre 768 y 1100 px se ocultan las columnas secundarias para evitar scroll horizontal.
@@ -144,23 +120,6 @@ export class ReportesSituacionPadron {
   }
 
   protected alOrdenar(evento: SortChangedEvent<FilaReporte>): void {
-    this.orden.set(ordenDeGrid(evento));
-    this.pagina.set(0);
-  }
-
-  // Espera a que termine de escribir antes de filtrar (como la lista de servidores públicos).
-  protected alEscribir(evento: Event): void {
-    const texto = (evento.target as HTMLInputElement).value;
-    clearTimeout(this.temporizadorBusqueda);
-    this.temporizadorBusqueda = setTimeout(() => {
-      this.temporizadorBusqueda = undefined;
-      this.textoBusqueda.set(texto);
-      this.pagina.set(0);
-    }, ESPERA_BUSQUEDA_MS);
-  }
-
-  protected cambiarLimite(limite: number): void {
-    this.limite.set(limite);
-    this.pagina.set(0);
+    this.tabla.ordenar(ordenDeGrid(evento));
   }
 }

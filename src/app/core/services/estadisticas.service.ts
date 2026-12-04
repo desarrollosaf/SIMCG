@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { leerErrorDeBlob } from './leer-error-blob';
+import { descargaArchivo } from './descarga-archivo';
 import { ReporteGeneralSolicitud } from './reportes.service';
 
 /** Declaraciones del rango que presentaron (con fecha de envío) y que no. */
@@ -48,8 +48,6 @@ export class EstadisticasService {
       .set('fecha_fin', datos.fechaFin)
       .set('tipo_movimiento_id', datos.tipoMovimientoId)
       .set('enviados', datos.enviados ? 1 : 0);
-    return this.http
-      .get(`${this.base}/excel`, { params, responseType: 'blob', observe: 'response' })
-      .pipe(leerErrorDeBlob());
+    return descargaArchivo(this.http, `${this.base}/excel`, params);
   }
 }

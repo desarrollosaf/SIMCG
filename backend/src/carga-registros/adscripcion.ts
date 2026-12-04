@@ -1,4 +1,5 @@
 import type { NivelAdscripcion } from '../database/models/equivalencia-adscripcion.model';
+import { normalizarTitulo } from '../common/texto';
 import { parecido } from './columnas-servidores';
 
 export type { NivelAdscripcion };
@@ -15,20 +16,6 @@ export interface Catalogos {
   dependencias: ItemCatalogo[];
   direcciones: ItemCatalogo[];
   departamentos: ItemCatalogo[];
-}
-
-const SIN_ACENTOS = /[̀-ͯ]/g;
-
-// Mayúsculas, sin acentos ni puntos y con espacios simples:
-// "Dir. de Recursos  Materiales" -> "DIR DE RECURSOS MATERIALES".
-export function normalizarNombre(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(SIN_ACENTOS, '')
-    .toUpperCase()
-    .replace(/\./g, '')
-    .replace(/[^A-Z0-9Ñ]+/g, ' ')
-    .trim();
 }
 
 const ABREVIATURAS: Record<string, string> = {
@@ -76,7 +63,7 @@ const ARTICULOS = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'EL']);
 // Forma comparable de un nombre: abreviaturas expandidas y sin artículos.
 // "COORD DE SECRETARIOS TECNICOS" y "Coordinación de Secretarios Técnicos" dan lo mismo.
 export function formaComparable(texto: string): string {
-  const palabras = normalizarNombre(texto).split(' ').filter(Boolean);
+  const palabras = normalizarTitulo(texto).split(' ').filter(Boolean);
   return palabras
     .map((p, i) => (i === 0 && p === 'U' ? 'UNIDAD' : (ABREVIATURAS[p] ?? p)))
     .filter((p) => !ARTICULOS.has(p))
@@ -118,7 +105,7 @@ export const UMBRAL_APROXIMADO = 0.7;
 const recortar = (texto: string, max: number) => texto.slice(0, max);
 
 export const normalizarClave = (clave: string) =>
-  recortar(normalizarNombre(clave), 60);
+  recortar(normalizarTitulo(clave), 60);
 
 // Componentes normalizados de una equivalencia (tal como se guardan en la tabla).
 export function camposLlave(
@@ -130,8 +117,8 @@ export function camposLlave(
   return {
     nivel,
     claveArchivo: normalizarClave(clave),
-    nombreArchivo: recortar(normalizarNombre(nombre), 191),
-    contexto: recortar(normalizarNombre(contexto), 191),
+    nombreArchivo: recortar(normalizarTitulo(nombre), 191),
+    contexto: recortar(normalizarTitulo(contexto), 191),
   };
 }
 

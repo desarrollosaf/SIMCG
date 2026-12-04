@@ -1,37 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import { existeEnCalendario } from '../common/fechas';
 
 export const MAX_BYTES_CSV = 5 * 1024 * 1024;
 export const MAX_FILAS_CSV = 5000;
-
-export interface FilaCsv {
-  // Número de renglón en el archivo (el encabezado suele ser el 1).
-  renglon: number;
-  valores: Record<string, string>;
-}
-
-export interface OpcionesCsv {
-  // Columnas que deben existir (nombres canónicos, ya normalizados).
-  requeridas: string[];
-  // Columnas opcionales conocidas; el resto se ignora.
-  opcionales?: string[];
-  // Nombre alterno (normalizado) -> nombre canónico.
-  alias?: Record<string, string>;
-}
-
-export interface TablaCsv {
-  filas: FilaCsv[];
-}
-
-// Quita acentos, pasa a minúsculas y deja el nombre como identificador:
-// "Fecha de Inicio" -> "fecha_de_inicio".
-export function normalizarEncabezado(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-}
 
 // Decodifica el archivo: UTF-8 (con o sin BOM) y, si no es UTF-8 válido,
 // latin1 (Excel en español guarda los CSV en ANSI).
@@ -124,71 +94,6 @@ export function analizarRegistros(texto: string, delim: string): Registro[] {
   return registros;
 }
 
-// Valida y lee un CSV por nombre de columna. Lanza 400 con mensajes en español.
-export function leerCsv(
-  archivo: { buffer: Buffer; originalname: string } | undefined,
-  opciones: OpcionesCsv,
-): TablaCsv {
-  if (!archivo || !archivo.buffer) {
-    throw new BadRequestException('Adjunta un archivo CSV');
-  }
-  if (!/\.csv$/i.test(archivo.originalname ?? '')) {
-    throw new BadRequestException('El archivo debe ser un CSV (.csv)');
-  }
-  if (archivo.buffer.length === 0) {
-    throw new BadRequestException('El archivo está vacío');
-  }
-  if (archivo.buffer.length > MAX_BYTES_CSV) {
-    throw new BadRequestException('El archivo excede el tamaño máximo de 5 MB');
-  }
-
-  const texto = decodificar(archivo.buffer);
-  const registros = analizarRegistros(texto, detectarDelimitador(texto));
-  if (registros.length === 0) {
-    throw new BadRequestException('El archivo está vacío');
-  }
-
-  const [encabezado, ...datos] = registros;
-  const alias = opciones.alias ?? {};
-  const conocidas = new Set([
-    ...opciones.requeridas,
-    ...(opciones.opcionales ?? []),
-  ]);
-  // Posición de cada columna conocida (la primera que aparezca gana).
-  const posiciones = new Map<string, number>();
-  encabezado.campos.forEach((crudo, indice) => {
-    const normalizado = normalizarEncabezado(crudo);
-    const nombre = alias[normalizado] ?? normalizado;
-    if (conocidas.has(nombre) && !posiciones.has(nombre)) {
-      posiciones.set(nombre, indice);
-    }
-  });
-
-  const faltantes = opciones.requeridas.filter((r) => !posiciones.has(r));
-  if (faltantes.length > 0) {
-    throw new BadRequestException(
-      `Faltan columnas obligatorias en el archivo: ${faltantes.join(', ')}`,
-    );
-  }
-  if (datos.length === 0) {
-    throw new BadRequestException('El archivo no tiene renglones de datos');
-  }
-  if (datos.length > MAX_FILAS_CSV) {
-    throw new BadRequestException(
-      `El archivo excede el máximo de ${MAX_FILAS_CSV} renglones`,
-    );
-  }
-
-  const filas = datos.map((registro) => {
-    const valores: Record<string, string> = {};
-    for (const [nombre, indice] of posiciones) {
-      valores[nombre] = (registro.campos[indice] ?? '').trim();
-    }
-    return { renglon: registro.renglon, valores };
-  });
-  return { filas };
-}
-
 // Acepta dd/mm/aaaa (sistema anterior) y aaaa-mm-dd; devuelve aaaa-mm-dd o
 // null si no es una fecha real del calendario.
 export function parsearFecha(valor: string): string | null {
@@ -206,14 +111,7 @@ export function parsearFecha(valor: string): string | null {
     mes = +m[2];
     dia = +m[3];
   }
-  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-  if (
-    fecha.getUTCFullYear() !== anio ||
-    fecha.getUTCMonth() !== mes - 1 ||
-    fecha.getUTCDate() !== dia
-  ) {
-    return null;
-  }
+  if (!existeEnCalendario(anio, mes, dia)) return null;
   const dos = (n: number) => String(n).padStart(2, '0');
   return `${anio}-${dos(mes)}-${dos(dia)}`;
 }

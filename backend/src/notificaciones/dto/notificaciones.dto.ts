@@ -7,7 +7,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { Mayusculas, Recortar } from '../../servidores/dto/normalizar';
+import { Mayusculas, Recortar } from '../../common/dto/normalizar';
 
 // Los campos de multipart/form-data llegan como texto; vacío = no enviado.
 const NumeroOpcional = () =>

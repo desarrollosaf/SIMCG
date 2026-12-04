@@ -17,13 +17,21 @@ import {
 } from '../database/models/tipo-movimiento-mcg.model';
 import { ColumnaExcel, ExcelService } from '../documentos/excel.service';
 import { User } from '../database/models/user.model';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
+import { estadoObligado } from '../servidores/movimientos.reglas';
 import {
   TIPOS_MOVIMIENTO_REPORTE,
   TipoReporteCorreo,
 } from './dto/reportes.dto';
 import { contarPorDependencia } from './dependencias';
-import { columnasGeneral, filaGeneral, ordenarPorNombre } from './general';
+import { mayusculas } from '../common/texto';
+import {
+  columnasGeneral,
+  columnasGeneralDe,
+  envioTexto,
+  filaGeneral,
+  ordenarPorNombre,
+} from './general';
 import { estatusGeneral, estatusOmisos, estatusPreventivo } from './plazos';
 
 export interface ParametrosGeneral {
@@ -101,21 +109,21 @@ export interface FilaReporte {
   estatus: string;
 }
 
-const COLUMNAS_COMUNES_INICIO: ColumnaExcel[] = [
-  { encabezado: 'NOMBRE', campo: 'nombre', ancho: 22 },
-  { encabezado: 'APELLIDO PATERNO', campo: 'primerApellido', ancho: 20 },
-  { encabezado: 'APELLIDO MATERNO', campo: 'segundoApellido', ancho: 20 },
-  { encabezado: 'CURP', campo: 'curp', ancho: 22 },
-  { encabezado: 'CARGO', campo: 'cargo', ancho: 30 },
-  { encabezado: 'DEPENDENCIA', campo: 'dependencia', ancho: 36 },
-  { encabezado: 'DIRECCION', campo: 'direccion', ancho: 36 },
-  { encabezado: 'DEPARTAMENTO', campo: 'departamento', ancho: 36 },
-  { encabezado: 'NIVEL CARGO', campo: 'nivelCargo', ancho: 12 },
-  { encabezado: 'T. DE MOVIMIENTO', campo: 'tipoMovimiento', ancho: 22 },
-  { encabezado: 'F. DE MOVIMIENTO', campo: 'fechaDeclaracion', ancho: 16 },
-  { encabezado: 'ENVÍO', campo: 'envio', ancho: 24 },
-  { encabezado: 'ESTADO DEL SP', campo: 'estadoSp', ancho: 16 },
-];
+const COLUMNAS_COMUNES_INICIO: ColumnaExcel[] = columnasGeneralDe([
+  'nombre',
+  'primerApellido',
+  'segundoApellido',
+  'curp',
+  'cargo',
+  'dependencia',
+  'direccion',
+  'departamento',
+  'nivelCargo',
+  'tipoMovimiento',
+  'fechaDeclaracion',
+  'envio',
+  'estadoSp',
+]);
 
 const COLUMNAS_SOLO_PREVENTIVO: ColumnaExcel[] = [
   { encabezado: 'CORREO ENVIADO', campo: 'correoEnviado', ancho: 16 },
@@ -136,9 +144,6 @@ export function columnasCorreo(tipo: TipoReporteCorreo): ColumnaExcel[] {
     ...COLUMNAS_COMUNES_FIN,
   ];
 }
-
-const mayusculas = (valor: string | null | undefined): string =>
-  (valor ?? '').toUpperCase();
 
 @Injectable()
 export class ReportesService {
@@ -424,10 +429,8 @@ export class ReportesService {
         tipoMovimiento:
           valorTipo.get(Number(declaracion.tipoMovimientoId)) ?? '',
         fechaDeclaracion: declaracion.fechaDeclaracion,
-        envio: declaracion.fechaEnvio
-          ? `ENVIADA EL: ${declaracion.fechaEnvio}`
-          : 'SIN ENVIO',
-        estadoSp: declaracion.obligado ? 'OBLIGADO' : 'NO OBLIGADO',
+        envio: envioTexto(declaracion.fechaEnvio),
+        estadoSp: estadoObligado(declaracion.obligado, null),
         correoEnviado: correo.total,
         tipoCorreo: tipo,
         oficiosGenerados: correo.totalOficiosGenerados,

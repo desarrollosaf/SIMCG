@@ -37,11 +37,12 @@ import {
   cerrarModalServidores,
 } from '../servidores-navegacion';
 import { ServidoresRefresco } from '../servidores-refresco';
+import { CURP, RFC } from '../../../../shared/utils/validadores';
+import { TablaSkeleton } from '../../../../shared/estado/tabla-skeleton';
+import { Mayusculas } from '../../../../shared/mayusculas/mayusculas';
 
 // Mismas reglas que DatosServidorDto del backend.
-const RFC = /^[A-ZÑ&]{4}\d{6}$/;
 const HOMOCLAVE = /^[A-Z\d]{3}$/;
-const CURP = /^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z\d]\d$/;
 const NIVEL_CARGO = /^\d{2}-\d$/;
 const CVE_ISSEMYM = /^\d{1,7}$/;
 
@@ -59,7 +60,7 @@ type CampoTexto =
 @Component({
   selector: 'app-servidor-form',
   standalone: true,
-  imports: [ReactiveFormsModule, Modal, ConfirmarCambios, Icono, Fecha],
+  imports: [Mayusculas, TablaSkeleton, ReactiveFormsModule, Modal, ConfirmarCambios, Icono, Fecha],
   templateUrl: './servidor-form.html',
   styleUrl: './servidor-form.scss',
 })

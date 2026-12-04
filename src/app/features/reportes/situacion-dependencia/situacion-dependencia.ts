@@ -1,9 +1,6 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef } from 'ag-grid-community';
-import { map } from 'rxjs';
 import {
   CatalogosService,
   Dependencia,
@@ -27,15 +24,14 @@ import { Ayuda } from '../../../shared/ayuda/ayuda';
 import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { EstadoError, EstadoVacio } from '../../../shared/estado/estado';
 import { RangoFechas } from '../../../shared/rango-fechas/rango-fechas';
+import { esMovil } from '../../../shared/tabla/tabla';
+import { TODAS, avisarFalloCatalogo } from '../../../shared/reportes/catalogos';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
-/** Valor del selector que pide todas las dependencias. */
-export const TODAS = 'TODAS';
 /** Valor del selector que pide los cuatro movimientos. */
 export const TODOS = 'TODOS';
 
 export const MENSAJE_TODAS_Y_TODOS = 'Seleccionar tipo de movimiento para todas las dependencias.';
-
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
 
 /**
  * Situación de dependencias: por dependencia y tipo de movimiento, cuántos
@@ -45,6 +41,7 @@ const CONSULTA_MOVIL = '(max-width: 767.98px)';
   selector: 'app-reportes-situacion-dependencia',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -60,7 +57,6 @@ export class ReportesSituacionDependencia {
   private readonly reportes = inject(ReportesService);
   private readonly catalogos = inject(CatalogosService);
   private readonly toast = inject(ToastService);
-  private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly todas = TODAS;
   protected readonly todos = TODOS;
@@ -74,10 +70,7 @@ export class ReportesSituacionDependencia {
   protected readonly conError = signal(false);
   protected readonly catalogosConError = signal(false);
   protected readonly resultado = signal<ReporteDependencias | null>(null);
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
 
   protected readonly filas = computed(() => this.resultado()?.filas ?? []);
   protected readonly completo = computed(
@@ -139,11 +132,11 @@ export class ReportesSituacionDependencia {
   constructor() {
     this.catalogos.dependencias().subscribe({
       next: (lista) => this.dependencias.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
     this.catalogos.tiposMovimiento().subscribe({
       next: (lista) => this.tiposMovimiento.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
   }
 
@@ -187,12 +180,5 @@ export class ReportesSituacionDependencia {
           this.toast.errorHttp(err, 'No se pudo consultar el reporte.');
         },
       });
-  }
-
-  private falloCatalogo(err: unknown): void {
-    // Un solo aviso aunque fallen los dos catálogos.
-    if (this.catalogosConError()) return;
-    this.catalogosConError.set(true);
-    this.toast.errorHttp(err, 'No se pudieron cargar los catálogos.');
   }
 }

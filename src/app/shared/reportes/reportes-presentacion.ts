@@ -2,8 +2,7 @@ import { FilaReporte } from '../../core/services/fila-reporte';
 import { EstadoVisual } from '../ag-grid/estado-celda';
 import { subAdscripcion } from '../utils/adscripcion';
 import { formatearFecha } from '../utils/fecha';
-
-export const TAMANOS_PAGINA_REPORTE = [10, 20, 50, 100];
+import { filtrarPorPalabras, ordenarPorValor, pajarEnCache } from '../utils/texto';
 
 export type ClaveOrden = 'nombre' | 'envio' | 'estatus';
 
@@ -63,38 +62,27 @@ export function estatusVisual(f: FilaReporte): EstadoVisual {
   return { texto: f.estatus, tono: 'neutro' };
 }
 
-const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
 // Texto de búsqueda de cada fila, calculado una sola vez: con ~20 mil filas (padrón)
 // normalizar en cada tecla se nota.
-const pajares = new WeakMap<FilaReporte, string>();
+const pajarDeFila = pajarEnCache<FilaReporte>((f) =>
+  [
+    nombreFila(f),
+    f.curp,
+    f.cargo,
+    f.dependencia,
+    f.direccion,
+    f.departamento,
+    movimientoFila(f),
+    f.fechaDeclaracion,
+    envioFila(f),
+    f.fechaEnvio,
+    f.estatus,
+  ].join(' '),
+);
 
 /** Búsqueda en el navegador sobre las columnas visibles (como el buscador de DataTables). */
 export function filtrarFilas<T extends FilaReporte>(filas: T[], texto: string): T[] {
-  const palabras = sinAcentos(texto.trim()).split(/\s+/).filter(Boolean);
-  if (palabras.length === 0) return filas;
-  return filas.filter((f) => {
-    let pajar = pajares.get(f);
-    if (pajar === undefined) {
-      pajar = sinAcentos(
-        [
-          nombreFila(f),
-          f.curp,
-          f.cargo,
-          f.dependencia,
-          f.direccion,
-          f.departamento,
-          movimientoFila(f),
-          f.fechaDeclaracion,
-          envioFila(f),
-          f.fechaEnvio,
-          f.estatus,
-        ].join(' '),
-      );
-      pajares.set(f, pajar);
-    }
-    return palabras.every((p) => pajar.includes(p));
-  });
+  return filtrarPorPalabras(filas, texto, pajarDeFila);
 }
 
 function valorOrden(f: FilaReporte, clave: ClaveOrden): string {
@@ -108,16 +96,9 @@ function valorOrden(f: FilaReporte, clave: ClaveOrden): string {
   }
 }
 
-const colador = new Intl.Collator('es', { sensitivity: 'base' });
-
 export function ordenarFilas<T extends FilaReporte>(filas: T[], orden: Orden | null): T[] {
   if (!orden) return filas;
-  const signo = orden.direccion === 'asc' ? 1 : -1;
-  // Se calcula el valor de cada fila una vez (no en cada comparación).
-  return filas
-    .map((fila) => ({ fila, valor: valorOrden(fila, orden.clave) }))
-    .sort((a, b) => signo * colador.compare(a.valor, b.valor))
-    .map((x) => x.fila);
+  return ordenarPorValor(filas, orden.direccion, (f) => valorOrden(f, orden.clave));
 }
 
 /** Texto completo de la adscripción (al pasar el cursor sobre la dependencia). */

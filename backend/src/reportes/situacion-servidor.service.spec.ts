@@ -6,12 +6,12 @@ import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
 import { PdfService } from '../documentos/pdf.service';
 import { PlantillasService } from '../documentos/plantillas.service';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
+import { envioTexto } from './general';
 import { SituacionServidorService } from './situacion-servidor.service';
 import {
   DeclaracionSituacion,
   ServidorSituacion,
-  envioTexto,
   filasHtml,
   lineasAdscripcion,
   nombreCompletoMayusculas,

@@ -1,3 +1,5 @@
+import { encontrarOFallar } from '../common/db';
+import { hoyMexico } from '../common/fechas';
 import {
   BadRequestException,
   Injectable,
@@ -34,7 +36,6 @@ import { BitacoraService } from './bitacora.service';
 import {
   calcularEstatus,
   estadoObligado,
-  hoyMexico,
   tiposPermitidos,
 } from './movimientos.reglas';
 
@@ -339,11 +340,11 @@ export class MovimientosService {
   }
 
   private async buscarServidor(id: number) {
-    const servidor = await this.servidorModel.findByPk(id);
-    if (!servidor) {
-      throw new NotFoundException('Servidor público no encontrado');
-    }
-    return servidor;
+    return encontrarOFallar(
+      this.servidorModel,
+      id,
+      'Servidor público no encontrado',
+    );
   }
 
   // La declaración debe existir y pertenecer al servidor público de la ruta.

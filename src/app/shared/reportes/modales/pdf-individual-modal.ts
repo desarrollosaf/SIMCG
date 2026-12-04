@@ -3,10 +3,8 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ReportesService, ServidorSituacion } from '../../../core/services/reportes.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Modal } from '../../modal/modal';
-import { sinEtiquetas } from '../../utils/validadores';
+import { noVacio, sinEtiquetas } from '../../utils/validadores';
 import { abrirPdf } from '../../utils/descarga';
-
-const noVacio = Validators.pattern(/\S/);
 
 /** Nombre completo para el subtítulo del modal y las búsquedas. */
 export function nombreServidor(s: ServidorSituacion): string {

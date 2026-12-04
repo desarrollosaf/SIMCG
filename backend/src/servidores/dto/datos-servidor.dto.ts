@@ -8,7 +8,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { Mayusculas, MayusculasONulo } from './normalizar';
+import { Mayusculas, MayusculasONulo } from '../../common/dto/normalizar';
+import { EsCurp } from '../../common/validadores/curp';
 
 export const REGEX_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -51,12 +52,7 @@ export class DatosServidorDto {
   })
   homoclave!: string;
 
-  @Mayusculas()
-  @IsString()
-  @Length(18, 18, { message: 'La CURP debe tener 18 caracteres' })
-  @Matches(/^[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z\d]\d$/, {
-    message: 'La CURP no tiene un formato válido',
-  })
+  @EsCurp()
   curp!: string;
 
   @Mayusculas()

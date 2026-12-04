@@ -31,7 +31,10 @@ import { Ayuda } from '../../../shared/ayuda/ayuda';
 import { FileUpload, formatearTamano } from '../../../shared/file-upload/file-upload';
 import { Icono } from '../../../shared/icono/icono';
 import { ENCABEZADO_ADSCRIPCION } from '../../../shared/utils/adscripcion';
-import { formatearFecha, mensajeDeError } from '../../../shared/utils/descarga';
+import { mensajeDeError } from '../../../shared/utils/descarga';
+import { formatearFechaNumerica } from '../../../shared/utils/fecha';
+import { ESPERA_BUSQUEDA_MS } from '../../../shared/tabla/tabla';
+import { sinAcentos } from '../../../shared/utils/texto';
 
 export interface ColumnaAyuda {
   nombre: string;
@@ -111,8 +114,6 @@ export function motivosNoPasan(filas: FilaBase[]): MotivoCuenta[] {
     .sort((a, b) => b.cantidad - a.cantidad || a.texto.localeCompare(b.texto, 'es'));
 }
 
-const sinAcentos = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
 /** Texto sobre el que busca el buscador de la tabla (archivo, persona, adscripción, estado, detalle). */
 export function textoDeBusqueda(f: Fila): string {
   return sinAcentos(
@@ -159,8 +160,6 @@ const FUENTES_IGNORADAS = new Set<string>([
   'rowGroupChanged',
 ]);
 
-export { formatearFecha };
-
 export const pasa = (f: FilaBase): boolean => f.errores.length === 0;
 
 /** Estado de un renglón: pasa, pasa con avisos o no pasa. */
@@ -199,9 +198,6 @@ export function combinarFilas(archivos: readonly ArchivoCarga[]): Fila[] {
   }
   return salida;
 }
-
-/** Milisegundos que se espera tras la última tecla antes de filtrar. */
-const ESPERA_BUSQUEDA_MS = 300;
 
 @Component({
   selector: 'app-carga-registros',
@@ -768,7 +764,7 @@ export class CargaRegistros implements OnDestroy {
         cellRenderer: CeldaDosNiveles,
         cellRendererParams: {
           principal: (f: Fila) => f.datos?.tipoMovimiento ?? '—',
-          secundario: (f: Fila) => formatearFecha(f.datos?.fechaMovimiento),
+          secundario: (f: Fila) => formatearFechaNumerica(f.datos?.fechaMovimiento),
         },
       },
       {

@@ -5,7 +5,7 @@ import { DeteccionService } from '../../../core/services/deteccion.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Modal } from '../../modal/modal';
 import { Fecha } from '../../fecha/fecha';
-import { sinEtiquetas } from '../../utils/validadores';
+import { noVacio, sinEtiquetas } from '../../utils/validadores';
 import { abrirPdf } from '../../utils/descarga';
 import { nombreFila } from '../reportes-presentacion';
 
@@ -18,8 +18,6 @@ export function folioSinPrefijo(folio: string): string {
     ? limpio.slice(PREFIJO_OFICIO.length).trim()
     : limpio;
 }
-
-const noVacio = Validators.pattern(/\S/);
 
 /** Modal «Generar oficio» de remisión (omisos): arma el PDF y lo abre en una pestaña nueva. */
 @Component({

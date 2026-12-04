@@ -30,6 +30,7 @@ import { cerrarModalServidores } from '../servidores-navegacion';
 import { ServidoresRefresco } from '../servidores-refresco';
 import { CambiarObligado } from './cambiar-obligado';
 import { CeldaPdf, EstadoPdf } from '../../../../shared/ag-grid/celda-pdf';
+import { TablaSkeleton } from '../../../../shared/estado/tabla-skeleton';
 
 const SIN_OFICIO = 'Sin oficio';
 const SIN_ENVIO = 'SIN ENVÍO';
@@ -91,6 +92,7 @@ export function columnasVisibles(ancho: number): string[] {
   selector: 'app-servidor-movimientos',
   standalone: true,
   imports: [
+    TablaSkeleton,
     ReactiveFormsModule,
     AgGridAngular,
     Modal,

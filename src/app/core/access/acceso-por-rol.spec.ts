@@ -1,10 +1,4 @@
-import {
-  ROLES_SIMCG,
-  Seccion,
-  puedeEditarServidores,
-  puedeEliminarMovimientos,
-  puedeVer,
-} from './acceso-por-rol';
+import { ROLES_SIMCG, Seccion, puedeEditarServidores, puedeVer } from './acceso-por-rol';
 
 describe('acciones de Servidores', () => {
   it('solo Administrador y Registro editan servidores', () => {
@@ -13,14 +7,6 @@ describe('acciones de Servidores', () => {
       'Registro',
     ]);
     expect(puedeEditarServidores(null)).toBe(false);
-  });
-
-  it('solo Administrador y Consulta eliminan movimientos', () => {
-    expect(ROLES_SIMCG.filter((r) => puedeEliminarMovimientos([r]))).toEqual([
-      'Administrador',
-      'Consulta',
-    ]);
-    expect(puedeEliminarMovimientos([])).toBe(false);
   });
 });
 

@@ -6,6 +6,7 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { QueryTypes, Transaction } from 'sequelize';
+import { encontrarOFallar } from '../common/db';
 import { User } from '../database/models/user.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TipoDepartamento } from '../database/models/tipo-departamento.model';
@@ -20,13 +21,11 @@ import { TipoDireccion } from '../database/models/tipo-direccion.model';
 import { RegistroAuditoriaService } from '../auditoria/registro-auditoria.service';
 import { TIPO_USUARIO } from '../auditoria/tipos';
 import { PdfService } from '../documentos/pdf.service';
-import {
-  PlantillasService,
-  escaparHtml,
-} from '../documentos/plantillas.service';
+import { escaparHtml } from '../common/texto';
+import { PlantillasService } from '../documentos/plantillas.service';
 import { fechaLarga } from '../reportes/fechas-es';
 import { ROLES_SIMCG } from '../roles/roles.constants';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
 import { AccesoDto } from './dto/acceso.dto';
 import { nombreFicha, numeroFicha } from './ficha';
 
@@ -272,10 +271,12 @@ export class UsuariosService {
 
     let rolAnterior: string | null = null;
     await this.sequelize.transaction(async (transaction) => {
-      const user = await this.userModel.findByPk(id, { transaction });
-      if (!user) {
-        throw new NotFoundException('Usuario no encontrado');
-      }
+      const user = await encontrarOFallar(
+        this.userModel,
+        id,
+        'Usuario no encontrado',
+        { transaction },
+      );
       rolAnterior = await this.rolActual(id, transaction);
       await user.update({ verificacion: false }, { transaction });
       await this.modelHasRoleModel.destroy({

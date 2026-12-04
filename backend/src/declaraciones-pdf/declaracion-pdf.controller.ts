@@ -1,23 +1,15 @@
-import {
-  Controller,
-  Get,
-  Param,
-  ParseIntPipe,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Autenticado } from '../common/autenticado';
 import { respuestaPdf } from '../documentos/respuestas';
-import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
+import { ROLES_REPORTES } from '../common/roles-pantallas';
 import { DeclaracionPdfService, NOMBRE_PDF } from './declaracion-pdf.service';
 
 // Igual que el sistema anterior y el frontend: solo Administrador y Consulta.
-const ROLES_PDF = [ROL_ADMINISTRADOR, 'Consulta'];
 
 @Controller('servidores/:servidorId/declaraciones/:declaracionId')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(...ROLES_PDF)
+@Autenticado()
+@Roles(...ROLES_REPORTES)
 export class DeclaracionPdfController {
   constructor(private readonly servicio: DeclaracionPdfService) {}
 

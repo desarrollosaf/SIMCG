@@ -5,12 +5,9 @@ import {
   ValidationOptions,
   IsInt,
   IsOptional,
-  IsString,
-  Max,
-  MaxLength,
   Min,
 } from 'class-validator';
-import { Recortar } from '../../servidores/dto/normalizar';
+import { Buscar, Inicio, Limite } from '../../common/dto/paginacion.dto';
 
 export const TIPOS_LIBRO = ['inicial', 'modificacion', 'conclusion'] as const;
 export type TipoLibro = (typeof TIPOS_LIBRO)[number];
@@ -45,10 +42,7 @@ export class ListarDeclaracionesLibroDto extends AnioDto {
   })
   tipo!: TipoLibro;
 
-  @Recortar()
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
+  @Buscar()
   buscar?: string;
 
   @IsOptional()
@@ -61,17 +55,10 @@ export class ListarDeclaracionesLibroDto extends AnioDto {
   @IsIn(['asc', 'desc'], { message: 'El sentido debe ser asc o desc' })
   sentido?: 'asc' | 'desc';
 
-  @Type(() => Number)
-  @IsOptional()
-  @IsInt()
-  @Min(0)
+  @Inicio()
   inicio?: number = 0;
 
-  @Type(() => Number)
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @Limite()
   limite?: number = 10;
 }
 

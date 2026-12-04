@@ -170,18 +170,18 @@ describe('ReportesOmisos', () => {
     c.fechaInicio.set('2026-01-01');
     c.fechaFin.set('2026-06-30');
     c.buscar();
-    expect(c.total()).toBe(25);
-    expect(c.filasPagina().length).toBe(10);
-    c.pagina.set(2);
-    expect(c.filasPagina().length).toBe(5);
+    expect(c.tabla.total()).toBe(25);
+    expect(c.tabla.filasPagina().length).toBe(10);
+    c.tabla.pagina.set(2);
+    expect(c.tabla.filasPagina().length).toBe(5);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'N07' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'N07' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.total()).toBe(1);
-    expect(c.pagina()).toBe(0);
-    c.cambiarLimite(50);
-    expect(c.limite()).toBe(50);
+    expect(c.tabla.total()).toBe(1);
+    expect(c.tabla.pagina()).toBe(0);
+    c.tabla.cambiarLimite(50);
+    expect(c.tabla.limite()).toBe(50);
   });
 
   it('el botón de oficio abre el modal con la fila elegida', () => {

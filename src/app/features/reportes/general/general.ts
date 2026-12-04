@@ -11,9 +11,7 @@ import { BarraAcciones } from '../../../shared/barra/barra-acciones';
 import { Icono } from '../../../shared/icono/icono';
 import { RangoFechas } from '../../../shared/rango-fechas/rango-fechas';
 import { descargarBlob, nombreDeContentDisposition } from '../../../shared/utils/descarga';
-
-/** Valor del selector que pide todas las dependencias (no depende del tamaño del catálogo). */
-export const TODAS = 'TODAS';
+import { TODAS, avisarFalloCatalogo } from '../../../shared/reportes/catalogos';
 
 /** Excel general de declaraciones por dependencia, rango de fechas, movimiento y envío. */
 @Component({
@@ -51,11 +49,11 @@ export class ReportesGeneral {
   constructor() {
     this.catalogos.dependencias().subscribe({
       next: (lista) => this.dependencias.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
     this.catalogos.tiposMovimiento().subscribe({
       next: (lista) => this.tiposMovimiento.set(lista),
-      error: (err: unknown) => this.falloCatalogo(err),
+      error: (err: unknown) => avisarFalloCatalogo(this.catalogosConError, this.toast, err),
     });
   }
 
@@ -90,12 +88,5 @@ export class ReportesGeneral {
           this.toast.errorHttp(err, 'No se pudo generar el reporte.');
         },
       });
-  }
-
-  private falloCatalogo(err: unknown): void {
-    // Un solo aviso aunque fallen los dos catálogos.
-    if (this.catalogosConError()) return;
-    this.catalogosConError.set(true);
-    this.toast.errorHttp(err, 'No se pudieron cargar los catálogos.');
   }
 }

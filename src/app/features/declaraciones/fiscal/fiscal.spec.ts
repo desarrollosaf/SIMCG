@@ -112,22 +112,22 @@ describe('ReportesFiscal', () => {
       ),
     );
     const c = crear();
-    expect(c.total()).toBe(25);
-    expect(c.filasPagina().length).toBe(10);
-    c.pagina.set(2);
-    expect(c.filasPagina().length).toBe(5);
+    expect(c.tabla.total()).toBe(25);
+    expect(c.tabla.filasPagina().length).toBe(10);
+    c.tabla.pagina.set(2);
+    expect(c.tabla.filasPagina().length).toBe(5);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'n07 gomez' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'n07 gomez' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.total()).toBe(1);
-    expect(c.pagina()).toBe(0);
+    expect(c.tabla.total()).toBe(1);
+    expect(c.tabla.pagina()).toBe(0);
   });
 
   it('arranca ordenado por nombre ascendente', () => {
     servicio.fiscal.mockReturnValue(of([fila(1, { nombre: 'Beto' }), fila(2, { nombre: 'Ana' })]));
     const c = crear();
-    expect(c.filtradas().map((f: FilaFiscal) => f.id)).toEqual([2, 1]);
+    expect(c.tabla.filtradas().map((f: FilaFiscal) => f.id)).toEqual([2, 1]);
   });
 
   it('Ver documento abre el PDF en otra pestaña', () => {

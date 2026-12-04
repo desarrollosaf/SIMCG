@@ -3,6 +3,7 @@ import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { FilaReporte } from './fila-reporte';
+import { descargaArchivo } from './descarga-archivo';
 import { leerErrorDeBlob } from './leer-error-blob';
 
 /** Servidor público de la lista «Situación por servidor público». */
@@ -118,8 +119,6 @@ export class ReportesService {
   }
 
   private excelDeclaraciones(ruta: string, params: HttpParams): Observable<HttpResponse<Blob>> {
-    return this.http
-      .get(`${this.base}/${ruta}/excel`, { params, responseType: 'blob', observe: 'response' })
-      .pipe(leerErrorDeBlob());
+    return descargaArchivo(this.http, `${this.base}/${ruta}/excel`, params);
   }
 }

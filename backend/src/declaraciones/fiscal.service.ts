@@ -8,7 +8,7 @@ import {
 import { Declaracion } from '../database/models/declaracion.model';
 import { DocumentoSat } from '../database/models/documento-sat.model';
 import { TIPO_MOV_INTERESES } from '../database/models/tipo-movimiento-mcg.model';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
 import { DeclaranetService } from './declaranet.service';
 import { estatusGeneral } from '../reportes/plazos';
 import { FilaReporte, ReportesService } from '../reportes/reportes.service';

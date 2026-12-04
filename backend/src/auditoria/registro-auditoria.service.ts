@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Audit } from '../database/models/audit.model';
-import { contextoActual } from './contexto-auditoria';
-import { EventoNuevo, TIPO_USUARIO } from './tipos';
+import { filaAuditoria } from './fila-auditoria';
+import { EventoNuevo } from './tipos';
 
 export interface EntradaRegistro {
   evento: EventoNuevo;
@@ -14,9 +14,6 @@ export interface EntradaRegistro {
   anteriores?: Record<string, unknown>;
   nuevos?: Record<string, unknown>;
 }
-
-const aJson = (valores: Record<string, unknown> | undefined): string =>
-  valores && Object.keys(valores).length ? JSON.stringify(valores) : '[]';
 
 /**
  * Escribe en `audits` los movimientos que no son altas, ediciones o borrados de
@@ -31,20 +28,16 @@ export class RegistroAuditoriaService {
 
   async registrar(entrada: EntradaRegistro): Promise<void> {
     try {
-      const contexto = contextoActual();
-      const usuarioId = entrada.usuarioId ?? contexto?.usuarioId ?? null;
-      await this.auditModel.create({
-        userType: usuarioId ? TIPO_USUARIO : null,
-        userId: usuarioId,
-        event: entrada.evento,
-        auditableType: entrada.tipo,
-        auditableId: entrada.auditableId,
-        oldValues: aJson(entrada.anteriores),
-        newValues: aJson(entrada.nuevos),
-        url: contexto?.url ?? null,
-        ipAddress: contexto?.ip ?? null,
-        userAgent: contexto?.userAgent ?? null,
-      });
+      await this.auditModel.create(
+        filaAuditoria({
+          evento: entrada.evento,
+          tipo: entrada.tipo,
+          auditableId: entrada.auditableId,
+          usuarioId: entrada.usuarioId,
+          anteriores: entrada.anteriores,
+          nuevos: entrada.nuevos,
+        }),
+      );
     } catch (error) {
       this.logger.error(
         `No se pudo registrar en audits (${entrada.evento}): ${

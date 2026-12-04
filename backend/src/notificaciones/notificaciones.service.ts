@@ -19,10 +19,8 @@ import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TIPO_MOV_CONCLUSION } from '../database/models/tipo-movimiento-mcg.model';
 import { User } from '../database/models/user.model';
 import { CorreoService } from '../documentos/correo.service';
-import {
-  escaparHtml,
-  PlantillasService,
-} from '../documentos/plantillas.service';
+import { escaparHtml } from '../common/texto';
+import { PlantillasService } from '../documentos/plantillas.service';
 import {
   DestinatariosDto,
   EnviarNotificacionDto,

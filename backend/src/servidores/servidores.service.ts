@@ -3,7 +3,6 @@ import {
   ConflictException,
   Injectable,
   Logger,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
@@ -27,19 +26,19 @@ import { CrearServidorDto } from './dto/crear-servidor.dto';
 import { DatosServidorDto } from './dto/datos-servidor.dto';
 import { ListarServidoresDto } from './dto/listar-servidores.dto';
 import { validarCurpContraDatos } from '../common/curp-nombre';
+import { encontrarOFallar } from '../common/db';
+import {
+  CAMPOS_BUSQUEDA_SERVIDOR,
+  condicionPorPalabras,
+  palabrasDe,
+} from '../common/busqueda';
+import { nombreCompleto } from '../common/texto';
 import { BitacoraService } from './bitacora.service';
 import { Cambio, Valores, calcularCambios } from './servidores.cambios';
 import { permiteVersionLarga } from './movimientos.reglas';
 
 export type EstatusServidor =
   'obligado' | 'no_obligado' | 'baja' | 'sin_movimiento';
-
-const nombreCompleto = (s: ServidorPublico): string =>
-  [s.nombre, s.primerApellido, s.segundoApellido].filter(Boolean).join(' ');
-
-// Escapa los comodines de LIKE para que la búsqueda sea literal.
-const escaparLike = (texto: string): string =>
-  texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 @Injectable()
 export class ServidoresService {
@@ -65,7 +64,7 @@ export class ServidoresService {
   ) {}
 
   async listar(dto: ListarServidoresDto) {
-    const palabras = (dto.buscar ?? '').split(/\s+/).filter(Boolean);
+    const palabras = palabrasDe(dto.buscar);
     // La obligación solo tiene sentido en servidores activos: se ignora el estatus.
     const estatus =
       dto.obligado !== undefined ? 'activos' : (dto.estatus ?? 'activos');
@@ -74,22 +73,9 @@ export class ServidoresService {
 
     // Cada palabra debe aparecer en algún campo (no necesariamente el mismo).
     if (palabras.length) {
-      condiciones.push({
-        [Op.and]: palabras.map((palabra) => {
-          const like = { [Op.like]: `%${escaparLike(palabra)}%` };
-          return {
-            [Op.or]: [
-              { nombre: like },
-              { primerApellido: like },
-              { segundoApellido: like },
-              { curp: like },
-              { '$dependencia.nombre$': like },
-              { '$direccion.nombre$': like },
-              { '$departamento.nombre$': like },
-            ],
-          };
-        }),
-      });
+      condiciones.push(
+        condicionPorPalabras(palabras, CAMPOS_BUSQUEDA_SERVIDOR),
+      );
     }
     if (dto.dependenciaId) {
       condiciones.push({ tipoDependenciaId: dto.dependenciaId });
@@ -575,11 +561,11 @@ export class ServidoresService {
   }
 
   async buscarServidor(id: number): Promise<ServidorPublico> {
-    const servidor = await this.servidorModel.findByPk(id);
-    if (!servidor) {
-      throw new NotFoundException('Servidor público no encontrado');
-    }
-    return servidor;
+    return encontrarOFallar(
+      this.servidorModel,
+      id,
+      'Servidor público no encontrado',
+    );
   }
 
   atributos(dto: DatosServidorDto, extra: Partial<ServidorPublico> = {}) {

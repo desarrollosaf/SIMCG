@@ -6,7 +6,7 @@ import { EnvioCorreo } from '../database/models/envio-correo.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
 import { ExcelService } from '../documentos/excel.service';
-import { hoyMexico, sumarDias } from '../servidores/movimientos.reglas';
+import { hoyMexico, sumarDias } from '../common/fechas';
 import { ReportesService, columnasCorreo } from './reportes.service';
 
 const ENCABEZADOS_PREVENTIVO = [

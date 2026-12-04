@@ -1,4 +1,4 @@
-@use '../../../shared/ag-grid/tabla-skeleton';
+@use '../../../shared/ag-grid/tabla-cuerpo';
 @use '../../../shared/ag-grid/tabla-header';
 
 :host {
@@ -85,32 +85,6 @@
 
 .busqueda {
   margin-bottom: 1.25rem;
-}
-
-.grid {
-  display: block;
-  transition: opacity 0.15s;
-
-  &--cargando {
-    opacity: 0.55;
-  }
-}
-
-.pie-paginador {
-  display: block;
-  margin-top: 0.5rem;
-}
-
-.tabla-header__busqueda app-icono {
-  position: absolute;
-  left: 0.85rem;
-  font-size: 17px;
-  color: var(--brand-muted);
-  pointer-events: none;
-}
-
-.cuerpo {
-  position: relative;
 }
 
 .nota {

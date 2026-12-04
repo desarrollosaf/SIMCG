@@ -1,4 +1,4 @@
-@use '../../../../shared/ag-grid/tabla-skeleton';
+@use '../../../../shared/ag-grid/tabla-cuerpo';
 @use '../../../../shared/ag-grid/tabla-header';
 
 :host {
@@ -21,30 +21,12 @@
   box-shadow: var(--shadow-soft);
 }
 
-.cuerpo {
-  position: relative;
-}
-
-.grid {
-  display: block;
-  transition: opacity 0.15s;
-
-  &--cargando {
-    opacity: 0.55;
-  }
-}
-
 .tarjetas-lista {
   transition: opacity 0.15s;
 
   &.grid--cargando {
     opacity: 0.55;
   }
-}
-
-.pie-paginador {
-  display: block;
-  margin-top: 0.5rem;
 }
 
 .filtro-check {
@@ -88,14 +70,6 @@
       box-shadow: 0 0 0 3px var(--brand-primary-soft);
     }
   }
-}
-
-.tabla-header__busqueda app-icono {
-  position: absolute;
-  left: 0.85rem;
-  font-size: 17px;
-  color: var(--brand-muted);
-  pointer-events: none;
 }
 
 .limpiar-busqueda app-icono {

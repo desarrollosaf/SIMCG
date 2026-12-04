@@ -10,11 +10,9 @@ import {
 } from '../../../shared/utils/adscripcion';
 import { formatearFecha } from '../../../shared/utils/fecha';
 import { CeldaPdf, EstadoPdf } from '../../../shared/ag-grid/celda-pdf';
+import { SIN_ORDEN_LOCAL } from '../../../shared/tabla/tabla';
 
 export const SIN_REGISTRO = 'SIN REGISTRO';
-
-// El orden lo hace el servidor; el grid no debe reordenar la página.
-const SIN_ORDEN_LOCAL = () => 0;
 
 export interface OrdenLibro {
   ordenar: ColumnaOrdenLibro;

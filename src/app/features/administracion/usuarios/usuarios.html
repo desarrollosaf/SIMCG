@@ -74,7 +74,8 @@
               autocomplete="off"
               spellcheck="false"
               [attr.aria-invalid]="curpInvalida()"
-              (input)="mayusculas($event)"
+              appMayusculas
+              (input)="candidato.set(null)"
             />
             @if (curpInvalida()) {
               <small class="error">Captura una CURP válida de 18 caracteres.</small>
@@ -195,18 +196,9 @@
       } @else {
         <div class="cuerpo">
           @if (conError()) {
-            <app-estado-error
-              titulo="No se pudieron cargar los usuarios"
-              mensaje="Revisa tu conexión e intenta de nuevo."
-              (reintentar)="cargar()"
-            />
+            <app-estado-error titulo="No se pudieron cargar los usuarios" (reintentar)="cargar()" />
           } @else if (cargando()) {
-            <div class="tabla-skeleton" aria-busy="true" aria-label="Cargando usuarios">
-              <div class="tabla-skeleton__header"></div>
-              @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-                <div class="tabla-skeleton__row"></div>
-              }
-            </div>
+            <app-tabla-skeleton etiqueta="Cargando usuarios" />
           } @else if (usuarios().length === 0) {
             <app-estado-vacio
               icono="usuarios"
@@ -222,12 +214,12 @@
                 placeholder="Buscar en los resultados"
                 aria-label="Buscar en los resultados"
                 autocomplete="off"
-                [value]="textoBusqueda()"
-                (input)="alEscribir($event)"
+                [value]="tabla.textoBusqueda()"
+                (input)="tabla.alEscribir($event)"
               />
             </div>
 
-            @if (total() === 0) {
+            @if (tabla.total() === 0) {
               <app-estado-vacio
                 icono="buscar"
                 titulo="Sin resultados"
@@ -236,7 +228,7 @@
             } @else if (esMovil()) {
               <app-lista-tarjetas
                 etiqueta="Usuarios con acceso"
-                [filas]="filasPagina()"
+                [filas]="tabla.filasPagina()"
                 [acciones]="acciones"
                 [id]="idTarjeta"
                 [titulo]="tituloTarjeta"
@@ -250,7 +242,7 @@
                 [theme]="gridTheme"
                 [defaultColDef]="columnaBase"
                 [localeText]="localeText"
-                [rowData]="filasPagina()"
+                [rowData]="tabla.filasPagina()"
                 [columnDefs]="columnas"
                 [getRowId]="obtenerIdFila"
                 [rowHeight]="68"
@@ -264,15 +256,15 @@
               />
             }
 
-            @if (total() > 0) {
+            @if (tabla.total() > 0) {
               <app-paginador
                 class="pie-paginador"
-                [pagina]="pagina()"
-                [total]="total()"
-                [limite]="limite()"
-                [tamanos]="tamanosPagina"
-                (paginaCambiada)="pagina.set($event)"
-                (limiteCambiado)="cambiarLimite($event)"
+                [pagina]="tabla.pagina()"
+                [total]="tabla.total()"
+                [limite]="tabla.limite()"
+                [tamanos]="tabla.tamanosPagina"
+                (paginaCambiada)="tabla.pagina.set($event)"
+                (limiteCambiado)="tabla.cambiarLimite($event)"
               />
             }
           }

@@ -1,9 +1,9 @@
+import { normalizarTitulo } from '../common/texto';
 import {
   CAMPOS_SERVIDORES,
   camposFaltantes,
   campoDeTitulo,
   detectarMapeo,
-  normalizarTitulo,
   sugerirColumna,
 } from './columnas-servidores';
 

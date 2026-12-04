@@ -1,8 +1,8 @@
+import { encontrarOFallar } from '../common/db';
 import {
   ConflictException,
   Injectable,
   Logger,
-  NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -120,9 +120,7 @@ export class LugaresService implements OnModuleInit {
   }
 
   private async buscar(id: number): Promise<LugarIp> {
-    const lugar = await this.lugarModel.findByPk(id);
-    if (!lugar) throw new NotFoundException('El lugar no existe');
-    return lugar;
+    return encontrarOFallar(this.lugarModel, id, 'El lugar no existe');
   }
 
   private async verificarUnico(ipORango: string, excepto?: number) {

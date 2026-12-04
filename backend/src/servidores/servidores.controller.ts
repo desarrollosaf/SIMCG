@@ -10,12 +10,12 @@ import {
   Put,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { JwtAuthGuard, JwtPayload } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtPayload } from '../auth/guards/jwt-auth.guard';
+import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ROLES_REPORTES } from '../common/roles-pantallas';
 import { ROL_ADMINISTRADOR, ROLES_SIMCG } from '../roles/roles.constants';
 import { ActualizarServidorDto } from './dto/actualizar-servidor.dto';
 import { CrearMovimientoDto } from './dto/crear-movimiento.dto';
@@ -33,7 +33,7 @@ const ESCRITURA = [ROL_ADMINISTRADOR, 'Registro'];
 const actorId = (req: Request) => (req['user'] as JwtPayload).sub;
 
 @Controller('servidores')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(...ROLES_SIMCG)
 export class ServidoresController {
   constructor(
@@ -113,7 +113,7 @@ export class ServidoresController {
   }
 
   @Patch(':servidorId/movimientos/:id/obligado')
-  @Roles(ROL_ADMINISTRADOR, 'Registro')
+  @Roles(...ESCRITURA)
   obligado(
     @Param('servidorId', ParseIntPipe) servidorId: number,
     @Param('id', ParseIntPipe) id: number,
@@ -131,7 +131,7 @@ export class ServidoresController {
 
   // Igual que el sistema viejo: solo Administrador y Consulta eliminan movimientos.
   @Delete(':servidorId/movimientos/:id')
-  @Roles(ROL_ADMINISTRADOR, 'Consulta')
+  @Roles(...ROLES_REPORTES)
   eliminarMovimiento(
     @Param('servidorId', ParseIntPipe) servidorId: number,
     @Param('id', ParseIntPipe) id: number,

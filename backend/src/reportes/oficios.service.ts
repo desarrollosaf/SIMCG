@@ -9,6 +9,8 @@ import {
 import { InjectModel } from '@nestjs/sequelize';
 import { existsSync } from 'fs';
 import * as path from 'path';
+import { encontrarOFallar } from '../common/db';
+import { escaparHtml } from '../common/texto';
 import { Declaracion } from '../database/models/declaracion.model';
 import {
   EnvioCorreo,
@@ -28,7 +30,7 @@ import { User } from '../database/models/user.model';
 import { CorreoService } from '../documentos/correo.service';
 import { PdfService } from '../documentos/pdf.service';
 import { PlantillasService } from '../documentos/plantillas.service';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
 import { OficioOmisoDto, OficioPreventivoDto } from './dto/reportes.dto';
 import { fechaLarga } from './fechas-es';
 import {
@@ -92,13 +94,6 @@ export interface DatosOficioPreventivo extends DatosOficio {
   fechaOficio: string;
 }
 
-const escapar = (t: string): string =>
-  t
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 @Injectable()
 export class OficiosService {
   private readonly logger = new Logger(OficiosService.name);
@@ -133,8 +128,11 @@ export class OficiosService {
     declaracionId: number,
     tipoCorreo: number,
   ): Promise<{ noOficio: string | null }> {
-    const declaracion = await this.declaracionModel.findByPk(declaracionId);
-    if (!declaracion) throw new NotFoundException('Declaración no encontrada.');
+    await encontrarOFallar(
+      this.declaracionModel,
+      declaracionId,
+      'Declaración no encontrada.',
+    );
     const envio = await this.envioCorreoModel.findOne({
       where: { declaracionId, tipoCorreo },
       order: [['id', 'ASC']],
@@ -184,11 +182,11 @@ export class OficiosService {
     const anio = d.hoy.slice(0, 4);
     const minusculas = d.tipoMovimiento.toLowerCase();
     const numero = conNumero
-      ? `<br />Oficio preventivo núm. ${escapar(numeroOficio(d.folio, anio))}`
+      ? `<br />Oficio preventivo núm. ${escaparHtml(numeroOficio(d.folio, anio))}`
       : '';
     const encabezado =
       `<p class="encabezado">Toluca, Estado de México, ` +
-      `${escapar(fechaLarga(d.fechaOficio))}${numero}</p>`;
+      `${escaparHtml(fechaLarga(d.fechaOficio))}${numero}</p>`;
     return this.plantillas.renderizar('oficio-preventivo', {
       encabezado,
       nombre: nombreMayusculas(
@@ -435,8 +433,11 @@ export class OficiosService {
     servidorId: number;
     datos: Omit<DatosOficio, 'folio' | 'iniciales' | 'hoy'>;
   }> {
-    const declaracion = await this.declaracionModel.findByPk(declaracionId);
-    if (!declaracion) throw new NotFoundException('Declaración no encontrada.');
+    const declaracion = await encontrarOFallar(
+      this.declaracionModel,
+      declaracionId,
+      'Declaración no encontrada.',
+    );
     const [servidor, tipo] = await Promise.all([
       this.servidorModel.findByPk(declaracion.servidorPublicoId, {
         include: [TipoDependencia, TipoDireccion, TipoDepartamento],

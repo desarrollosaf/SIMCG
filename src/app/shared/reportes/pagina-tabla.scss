@@ -1,0 +1,14 @@
+@use 'reportes';
+
+:host {
+  display: block;
+}
+
+.reportes-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.busqueda {
+  margin-bottom: 1rem;
+}

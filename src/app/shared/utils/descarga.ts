@@ -40,13 +40,6 @@ export function esErrorDeRed(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { status?: unknown }).status === 0;
 }
 
-/** Formatea una fecha ISO (aaaa-mm-dd o con hora) como dd/mm/aaaa. */
-export function formatearFecha(valor: string | null | undefined): string {
-  if (!valor) return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : valor;
-}
-
 /** Abre un PDF en una pestana nueva; la URL temporal se revoca pasado un tiempo. */
 export function abrirPdf(blob: Blob): void {
   const url = URL.createObjectURL(blob);

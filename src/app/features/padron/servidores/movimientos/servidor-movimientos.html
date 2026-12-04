@@ -43,14 +43,13 @@
     <h3 class="seccion__titulo" id="titulo-historico">Histórico de movimientos</h3>
     <div class="historial">
       @if (conError()) {
-        <app-estado-error titulo="No se pudo cargar el historial" (reintentar)="cargar()" />
+        <app-estado-error
+          titulo="No se pudo cargar el historial"
+          mensaje=""
+          (reintentar)="cargar()"
+        />
       } @else if (cargando() && movimientos().length === 0) {
-        <div class="tabla-skeleton" aria-busy="true" aria-label="Cargando historial">
-          <div class="tabla-skeleton__header"></div>
-          @for (n of [1, 2, 3, 4]; track n) {
-            <div class="tabla-skeleton__row"></div>
-          }
-        </div>
+        <app-tabla-skeleton etiqueta="Cargando historial" [filas]="4" />
       } @else if (movimientos().length === 0) {
         <app-estado-vacio
           titulo="Sin movimientos"

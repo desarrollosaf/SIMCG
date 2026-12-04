@@ -74,16 +74,16 @@ describe('ReportesSituacionPadron', () => {
       ),
     );
     const c = crear();
-    expect(c.total()).toBe(25);
-    expect(c.filasPagina().length).toBe(10);
-    c.pagina.set(2);
-    expect(c.filasPagina().length).toBe(5);
+    expect(c.tabla.total()).toBe(25);
+    expect(c.tabla.filasPagina().length).toBe(10);
+    c.tabla.pagina.set(2);
+    expect(c.tabla.filasPagina().length).toBe(5);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'n07 jefa' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'n07 jefa' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.total()).toBe(1);
-    expect(c.pagina()).toBe(0);
+    expect(c.tabla.total()).toBe(1);
+    expect(c.tabla.pagina()).toBe(0);
   });
 
   it('busca también por estatus y movimiento', () => {
@@ -95,10 +95,10 @@ describe('ReportesSituacionPadron', () => {
     );
     const c = crear();
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'envio modificacion' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'envio modificacion' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([1]);
+    expect(c.tabla.filtradas().map((f: FilaReporte) => f.id)).toEqual([1]);
   });
 
   it('arranca ordenado por nombre y ordena por estado', () => {
@@ -109,10 +109,10 @@ describe('ReportesSituacionPadron', () => {
       ]),
     );
     const c = crear();
-    expect(c.orden()).toEqual({ clave: 'nombre', direccion: 'asc' });
-    expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([1, 2]);
-    c.orden.set({ clave: 'estatus', direccion: 'asc' });
-    expect(c.filtradas().map((f: FilaReporte) => f.id)).toEqual([2, 1]);
+    expect(c.tabla.orden()).toEqual({ clave: 'nombre', direccion: 'asc' });
+    expect(c.tabla.filtradas().map((f: FilaReporte) => f.id)).toEqual([1, 2]);
+    c.tabla.orden.set({ clave: 'estatus', direccion: 'asc' });
+    expect(c.tabla.filtradas().map((f: FilaReporte) => f.id)).toEqual([2, 1]);
   });
 
   it('las columnas siguen la estructura del padrón y solo ordenan nombre, envío y estado', () => {

@@ -36,10 +36,10 @@ import {
   CAMPOS_SERVIDORES,
   Mapeo,
   camposFaltantes,
-  normalizarTitulo,
   detectarMapeo,
   sugerirColumna,
 } from './columnas-servidores';
+import { normalizarTitulo, quitarAcentos } from '../common/texto';
 import { Tabla, leerTabla, parsearFechaFlexible } from './tabla';
 import {
   FilasCreadas,
@@ -1322,11 +1322,7 @@ export class CargaRegistrosService {
 
     let honorarios: number | undefined;
     if (v.honorarios !== '') {
-      const clave = v.honorarios
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .trim()
-        .toUpperCase();
+      const clave = quitarAcentos(v.honorarios).trim().toUpperCase();
       if (clave === '1' || clave === 'SI') honorarios = 1;
       else if (clave === '2' || clave === 'NO') honorarios = 2;
       else {

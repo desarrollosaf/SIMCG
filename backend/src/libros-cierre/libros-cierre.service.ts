@@ -18,11 +18,17 @@ import {
 } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import type { ArchivoSubido } from '../common/archivo-subido';
+import {
+  CAMPOS_BUSQUEDA_SERVIDOR,
+  condicionPorPalabras,
+  palabrasDe,
+} from '../common/busqueda';
+import { nombreCompleto } from '../common/texto';
 import { ArchivosService } from '../documentos/archivos.service';
 import { ExcelService } from '../documentos/excel.service';
 import { filaGeneral, ordenarPorNombre } from '../reportes/general';
 import { estatusGeneral } from '../reportes/plazos';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
 import { TipoDepartamento } from '../database/models/tipo-departamento.model';
 import { Declaracion } from '../database/models/declaracion.model';
 import { Libro } from '../database/models/libro.model';
@@ -59,13 +65,6 @@ const TIPO_DE_ACTA: Record<TipoLibro, number> = {
 };
 
 const MAX_BYTES_ACTA = 15 * 1024 * 1024;
-
-// Escapa los comodines de LIKE para que la búsqueda sea literal.
-const escaparLike = (texto: string): string =>
-  texto.replace(/[\\%_]/g, (c) => `\\${c}`);
-
-const nombreCompleto = (s: ServidorPublico): string =>
-  [s.nombre, s.primerApellido, s.segundoApellido].filter(Boolean).join(' ');
 
 // Tipo de archivo según sus primeros bytes (no se confía en el nombre).
 function extensionPorContenido(buffer: Buffer): 'pdf' | 'tif' | null {
@@ -185,28 +184,13 @@ export class LibrosCierreService {
       },
     ];
 
-    const palabras = (dto.buscar ?? '').split(/\s+/).filter(Boolean);
+    const palabras = palabrasDe(dto.buscar);
     if (palabras.length > 0) {
       // Los servidores viven en otra base: primero se buscan sus ids.
       const encontrados = await this.servidorModel.findAll({
         attributes: ['id'],
         paranoid: false,
-        where: {
-          [Op.and]: palabras.map((palabra) => {
-            const like = { [Op.like]: `%${escaparLike(palabra)}%` };
-            return {
-              [Op.or]: [
-                { nombre: like },
-                { primerApellido: like },
-                { segundoApellido: like },
-                { curp: like },
-                { '$dependencia.nombre$': like },
-                { '$direccion.nombre$': like },
-                { '$departamento.nombre$': like },
-              ],
-            };
-          }),
-        },
+        where: condicionPorPalabras(palabras, CAMPOS_BUSQUEDA_SERVIDOR),
         include: [
           {
             model: TipoDependencia,

@@ -3,6 +3,7 @@ import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { FilaReporte } from './fila-reporte';
+import { descargaArchivo } from './descarga-archivo';
 import { leerErrorDeBlob } from './leer-error-blob';
 
 export type TipoReporteCorreo = 'PREVENTIVO' | 'REMISION';
@@ -85,8 +86,6 @@ export class DeteccionService {
       .set('tipo', tipo)
       .set('fecha_inicio', fechaInicio)
       .set('fecha_fin', fechaFin);
-    return this.http
-      .get(`${this.base}/correos/excel`, { params, responseType: 'blob', observe: 'response' })
-      .pipe(leerErrorDeBlob());
+    return descargaArchivo(this.http, `${this.base}/correos/excel`, params);
   }
 }

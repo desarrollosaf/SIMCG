@@ -4,13 +4,8 @@ import type { Model, ModelStatic, Transaction } from 'sequelize';
 import { Audit } from '../database/models/audit.model';
 import { Declaracion } from '../database/models/declaracion.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
-import { contextoActual } from './contexto-auditoria';
-import {
-  EventoAuditoria,
-  TIPO_DECLARACION,
-  TIPO_SERVIDOR,
-  TIPO_USUARIO,
-} from './tipos';
+import { filaAuditoria } from './fila-auditoria';
+import { EventoAuditoria, TIPO_DECLARACION, TIPO_SERVIDOR } from './tipos';
 
 type Valores = Record<string, unknown>;
 interface OpcionesHook {
@@ -65,10 +60,6 @@ export function valoresCambiados(instancia: Model): {
   }
   return { anteriores, nuevos };
 }
-
-// Formato de owen-it: "[]" cuando no hay valores.
-const aJson = (valores: Valores): string =>
-  Object.keys(valores).length ? JSON.stringify(valores) : '[]';
 
 /**
  * Bitácora `audits` (formato owen-it/laravel-auditing, la que lee el sistema viejo):
@@ -164,7 +155,6 @@ export class AuditoriaHooksService implements OnModuleInit {
     opciones: OpcionesHook,
   ): Promise<void> {
     try {
-      const contexto = contextoActual();
       // La transacción solo sirve si es de la misma conexión que audits.
       const transaction =
         opciones?.transaction &&
@@ -173,18 +163,13 @@ export class AuditoriaHooksService implements OnModuleInit {
           ? opciones.transaction
           : undefined;
       await this.auditModel.create(
-        {
-          userType: contexto?.usuarioId ? TIPO_USUARIO : null,
-          userId: contexto?.usuarioId ?? null,
-          event: evento,
-          auditableType: tipo,
+        filaAuditoria({
+          evento,
+          tipo,
           auditableId: instancia.getDataValue('id') as number,
-          oldValues: aJson(anteriores),
-          newValues: aJson(nuevos),
-          url: contexto?.url ?? null,
-          ipAddress: contexto?.ip ?? null,
-          userAgent: contexto?.userAgent ?? null,
-        },
+          anteriores,
+          nuevos,
+        }),
         { transaction },
       );
     } catch (error) {

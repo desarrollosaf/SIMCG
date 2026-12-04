@@ -14,7 +14,7 @@ import { User } from '../database/models/user.model';
 import { CorreoService } from '../documentos/correo.service';
 import { PdfService } from '../documentos/pdf.service';
 import { PlantillasService } from '../documentos/plantillas.service';
-import { hoyMexico } from '../servidores/movimientos.reglas';
+import { hoyMexico } from '../common/fechas';
 import {
   ASUNTO_CORREO_PREVENTIVO,
   DatosOficioPreventivo,

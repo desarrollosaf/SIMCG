@@ -1,3 +1,4 @@
+import { sumarDias } from '../common/fechas';
 import {
   TIPO_MOV_CONCLUSION,
   TIPO_MOV_INGRESO,
@@ -15,28 +16,11 @@ export const ESTATUS_ENVIO_EXTEMPORANEO = 'ENVIO EXTEMPORANEO';
 // El sistema viejo devolvía 'ENVIO EN TIEMPO ' (con espacio final); aquí se recorta.
 export const ESTATUS_ENVIO_EN_TIEMPO = 'ENVIO EN TIEMPO';
 
-const ZONA_HORARIA = 'America/Mexico_City';
 const PLAZO_DIAS = 60;
 const PLAZO_MODIFICACION_DIAS = 30;
 // En 2021 se amplió el plazo de las modificaciones.
 const PLAZO_MODIFICACION_2021_DIAS = 91;
 const ANIO_PLAZO_EXTENDIDO = '2021';
-
-/** Fecha de hoy (YYYY-MM-DD) en la zona horaria de México. */
-export function hoyMexico(ahora: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: ZONA_HORARIA,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(ahora);
-}
-
-export function sumarDias(fecha: string, dias: number): string {
-  const [anio, mes, dia] = fecha.split('-').map(Number);
-  const resultado = new Date(Date.UTC(anio, mes - 1, dia + dias));
-  return resultado.toISOString().slice(0, 10);
-}
 
 export function fechaLimite(
   tipoMovimientoId: number,

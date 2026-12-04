@@ -6,18 +6,16 @@ import {
   ParseIntPipe,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Autenticado } from '../common/autenticado';
 import { respuestaExcel, respuestaPdf } from '../documentos/respuestas';
 import {
   ReporteDependenciasDto,
   ReporteGeneralDto,
   ReporteNoObligadosDto,
   SituacionServidorPdfDto,
-  TODAS_LAS_DEPENDENCIAS,
+  aDependenciaId,
   TODOS_LOS_MOVIMIENTOS,
 } from '../reportes/dto/reportes.dto';
 import { respuestaGeneralExcel } from '../reportes/reporte-general';
@@ -27,7 +25,7 @@ import { SituacionServidorService } from './situacion-servidor.service';
 
 /** Grupo «Reportes» del menú. */
 @Controller('reportes')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(...ROLES_REPORTES)
 export class ReportesController {
   constructor(
@@ -45,10 +43,7 @@ export class ReportesController {
   @Roles(...ROLES_REPORTES)
   async noObligadosExcel(@Query() query: ReporteNoObligadosDto) {
     const buffer = await this.reportes.noObligados({
-      dependenciaId:
-        query.dependencia === TODAS_LAS_DEPENDENCIAS
-          ? null
-          : Number(query.dependencia),
+      dependenciaId: aDependenciaId(query.dependencia),
       fechaInicio: query.fecha_inicio,
       fechaFin: query.fecha_fin,
       tipoMovimientoId: query.tipo_movimiento_id,
@@ -66,10 +61,7 @@ export class ReportesController {
   @Roles(...ROLES_REPORTES)
   dependencias(@Query() query: ReporteDependenciasDto) {
     return this.reportes.dependencias({
-      dependenciaId:
-        query.dependencia === TODAS_LAS_DEPENDENCIAS
-          ? null
-          : Number(query.dependencia),
+      dependenciaId: aDependenciaId(query.dependencia),
       fechaInicio: query.fecha_inicio,
       fechaFin: query.fecha_fin,
       tipoMovimientoId:

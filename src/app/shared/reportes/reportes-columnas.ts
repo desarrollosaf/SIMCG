@@ -15,9 +15,7 @@ import {
   nombreFila,
   textoFila,
 } from './reportes-presentacion';
-
-// El orden lo hace el componente sobre todas las filas; el grid no debe reordenar la página.
-const SIN_ORDEN_LOCAL = () => 0;
+import { SIN_ORDEN_LOCAL } from '../tabla/tabla';
 
 const ordenable = (col: ColDef<FilaReporte>): ColDef<FilaReporte> => ({
   ...col,

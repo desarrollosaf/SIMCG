@@ -184,10 +184,10 @@ describe('Usuarios', () => {
     const otro = { ...usuario, id: 8, nombre: 'BEATRIZ RUIZ', roles: ['Registro'] };
     servicio.listar.mockReturnValue(of([otro, usuario]));
     c.cargar();
-    expect(c.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([7, 8]);
+    expect(c.tabla.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([7, 8]);
 
-    c.textoBusqueda.set('ruiz registro');
-    expect(c.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([8]);
+    c.tabla.textoBusqueda.set('ruiz registro');
+    expect(c.tabla.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([8]);
   });
 
   it('busca por dirección y departamento aunque no se vean, sin acentos', () => {
@@ -195,10 +195,10 @@ describe('Usuarios', () => {
     const otro = { ...usuario, id: 8, direccion: null, departamento: null };
     servicio.listar.mockReturnValue(of([usuario, otro]));
     c.cargar();
-    c.textoBusqueda.set('JURIDICA');
-    expect(c.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([7]);
-    c.textoBusqueda.set('enlace');
-    expect(c.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([7]);
+    c.tabla.textoBusqueda.set('JURIDICA');
+    expect(c.tabla.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([7]);
+    c.tabla.textoBusqueda.set('enlace');
+    expect(c.tabla.filtradas().map((u: UsuarioAcceso) => u.id)).toEqual([7]);
   });
 
   it('la columna de adscripción pone dirección · departamento y el correo pasa al usuario', () => {

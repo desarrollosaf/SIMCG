@@ -5,8 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { ToastService } from '../../core/services/toast.service';
-
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+import { EMAIL } from '../../shared/utils/validadores';
 
 @Component({
   selector: 'app-login',
@@ -39,7 +38,7 @@ export class Login {
     const route = inject(ActivatedRoute);
 
     this.form = this.fb.group({
-      email: ['', [Validators.required, Validators.pattern(EMAIL_REGEX)]],
+      email: ['', [Validators.required, Validators.pattern(EMAIL)]],
       password: ['', [Validators.required]],
     });
 

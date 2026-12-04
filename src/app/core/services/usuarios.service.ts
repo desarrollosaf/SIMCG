@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { descargaBlob } from './descarga-archivo';
 
 export interface UsuarioAcceso {
   id: number;
@@ -62,7 +63,7 @@ export class UsuariosService {
 
   /** Ficha de registro de usuario (PDF); si no tiene folio, el backend lo crea. */
   ficha(id: number): Observable<Blob> {
-    return this.http.get(`${environment.apiUrl}/usuarios/${id}/ficha`, { responseType: 'blob' });
+    return descargaBlob(this.http, `${environment.apiUrl}/usuarios/${id}/ficha`);
   }
 
   baja(id: number): Observable<{ mensaje: string }> {

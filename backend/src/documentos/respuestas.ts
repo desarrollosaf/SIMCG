@@ -1,8 +1,31 @@
 import { StreamableFile } from '@nestjs/common';
-import { dispositionDe } from './archivos.service';
+import * as path from 'path';
 
 export const TIPO_XLSX =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const CONTENT_TYPES: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.tif': 'image/tiff',
+  '.tiff': 'image/tiff',
+  '.xlsx': TIPO_XLSX,
+};
+
+export function contentTypeDe(nombre: string): string {
+  return (
+    CONTENT_TYPES[path.extname(nombre).toLowerCase()] ??
+    'application/octet-stream'
+  );
+}
+
+/** Valor del encabezado Content-Disposition con filename y filename* (UTF-8). */
+export function dispositionDe(
+  nombre: string,
+  tipo: 'attachment' | 'inline',
+): string {
+  const respaldo = nombre.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `${tipo}; filename="${respaldo}"; filename*=UTF-8''${encodeURIComponent(nombre)}`;
+}
 
 /** PDF listo para devolver desde un controlador (inline por omisión). */
 export function respuestaPdf(

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx-js-style';
+import type { ArchivoSubido } from '../common/archivo-subido';
 import {
   MAX_BYTES_CSV,
   MAX_FILAS_CSV,
@@ -22,7 +23,9 @@ export interface Tabla {
 }
 
 // Lo mínimo que se necesita del archivo subido.
-type Archivo = { buffer: Buffer; originalname: string };
+type Archivo = Pick<ArchivoSubido, 'buffer' | 'originalname'>;
+
+const MENSAJE_ARCHIVO_VACIO = 'El archivo está vacío';
 
 const aTexto = (valor: unknown): string => {
   if (valor === null || valor === undefined) return '';
@@ -39,7 +42,7 @@ function tablaDeRegistros(
   formato: Tabla['formato'],
 ): Tabla {
   if (registros.length === 0) {
-    throw new BadRequestException('El archivo está vacío');
+    throw new BadRequestException(MENSAJE_ARCHIVO_VACIO);
   }
   const [encabezado, ...datos] = registros;
   if (datos.length === 0) {
@@ -68,7 +71,7 @@ function leerExcel(buffer: Buffer): Tabla {
   }
   const hoja = libro.Sheets[libro.SheetNames[0]];
   if (!hoja || !hoja['!ref']) {
-    throw new BadRequestException('El archivo está vacío');
+    throw new BadRequestException(MENSAJE_ARCHIVO_VACIO);
   }
   const primerRenglon = XLSX.utils.decode_range(hoja['!ref']).s.r;
   const matriz = XLSX.utils.sheet_to_json<unknown[]>(hoja, {
@@ -109,7 +112,7 @@ export function leerTabla(archivo: Archivo | undefined): Tabla {
     );
   }
   if (archivo.buffer.length === 0) {
-    throw new BadRequestException('El archivo está vacío');
+    throw new BadRequestException(MENSAJE_ARCHIVO_VACIO);
   }
   if (archivo.buffer.length > MAX_BYTES_CSV) {
     throw new BadRequestException('El archivo excede el tamaño máximo de 5 MB');

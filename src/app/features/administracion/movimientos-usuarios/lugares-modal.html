@@ -62,11 +62,7 @@
   </form>
 
   @if (conError()) {
-    <app-estado-error
-      titulo="No se pudo consultar el catálogo"
-      mensaje="Revisa tu conexión e intenta de nuevo."
-      (reintentar)="cargar()"
-    />
+    <app-estado-error titulo="No se pudo consultar el catálogo" (reintentar)="cargar()" />
   } @else if (cargando()) {
     <p class="nota" aria-busy="true">Cargando lugares…</p>
   } @else if (lugares().length === 0) {

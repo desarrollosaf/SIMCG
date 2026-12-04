@@ -5,6 +5,7 @@ import { Sequelize } from 'sequelize-typescript';
 import { QueryTypes } from 'sequelize';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { ZONA_MEXICO } from '../common/fechas';
 import { User } from '../database/models/user.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import {
@@ -60,8 +61,7 @@ export class AuthService {
         dia: this.configService.get<number>('auth.jwtCaducaDia') ?? 5,
         hora: this.configService.get<number>('auth.jwtCaducaHora') ?? 22,
         zona:
-          this.configService.get<string>('auth.jwtZonaHoraria') ??
-          'America/Mexico_City',
+          this.configService.get<string>('auth.jwtZonaHoraria') ?? ZONA_MEXICO,
       }),
     });
 

@@ -1,6 +1,5 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Controller, Get, Query } from '@nestjs/common';
+import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { respuestaExcel } from '../documentos/respuestas';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
@@ -11,7 +10,7 @@ import {
 } from './dto/movimientos-usuarios.dto';
 
 @Controller('movimientos-usuarios')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(ROL_ADMINISTRADOR)
 export class MovimientosUsuariosController {
   constructor(

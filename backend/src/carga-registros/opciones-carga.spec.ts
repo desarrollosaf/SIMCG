@@ -1,32 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  parsearMapeos,
-  parsearOpciones,
-  parsearSeleccion,
-} from './opciones-carga';
-
-describe('parsearOpciones', () => {
-  it('sin datos devuelve opciones vacías', () => {
-    expect(parsearOpciones()).toEqual({});
-  });
-
-  it('lee los renglones seleccionados sin repetidos', () => {
-    expect(parsearOpciones(undefined, '[2,3,3]').renglones).toEqual([2, 3]);
-  });
-
-  it('acepta una lista vacía de renglones', () => {
-    expect(parsearOpciones(undefined, '[]').renglones).toEqual([]);
-  });
-
-  it.each(['{"a":1}', '["2"]', '[0]', '[-1]', '[1.5]', 'no-json'])(
-    'rechaza renglones inválidos: %s',
-    (valor) => {
-      expect(() => parsearOpciones(undefined, valor)).toThrow(
-        BadRequestException,
-      );
-    },
-  );
-});
+import { parsearMapeos, parsearSeleccion } from './opciones-carga';
 
 describe('parsearMapeos', () => {
   it('sin datos devuelve opciones vacías por archivo', () => {

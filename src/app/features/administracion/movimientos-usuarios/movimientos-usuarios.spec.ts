@@ -16,7 +16,6 @@ import {
   horaMovimiento,
   lugarConIp,
   textoCambio,
-  textoCambios,
 } from './movimientos-usuarios-presentacion';
 import { MovimientoDetalle } from './movimiento-detalle';
 
@@ -65,9 +64,6 @@ describe('presentación de la bitácora', () => {
     );
     expect(textoCambio({ campo: 'Cargo', antes: null, despues: 'AUDITOR' })).toBe('Cargo: AUDITOR');
     expect(textoCambio({ campo: 'RFC', antes: 'X', despues: null })).toBe('RFC: X');
-    expect(textoCambios(fila(1))).toBe(
-      'Nivel del cargo: 01-1 → 02-3\nDependencia: FINANZAS → SALUD',
-    );
   });
 
   it('el lugar siempre va con su IP', () => {

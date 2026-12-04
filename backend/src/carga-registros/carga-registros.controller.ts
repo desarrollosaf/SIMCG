@@ -5,13 +5,12 @@ import {
   Post,
   Req,
   UploadedFiles,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
-import { JwtAuthGuard, JwtPayload } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { JwtPayload } from '../auth/guards/jwt-auth.guard';
+import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { ArchivoSubido } from '../common/archivo-subido';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
@@ -41,7 +40,7 @@ const exigirArchivos = (
 };
 
 @Controller('carga-registros')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 export class CargaRegistrosController {
   constructor(private readonly servidores: CargaRegistrosService) {}
 

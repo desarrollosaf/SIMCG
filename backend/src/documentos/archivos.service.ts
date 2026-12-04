@@ -3,29 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createReadStream } from 'fs';
 import { mkdir, stat, unlink, writeFile } from 'fs/promises';
 import * as path from 'path';
-
-const CONTENT_TYPES: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-};
-
-export function contentTypeDe(nombre: string): string {
-  return (
-    CONTENT_TYPES[path.extname(nombre).toLowerCase()] ??
-    'application/octet-stream'
-  );
-}
-
-/** Valor del encabezado Content-Disposition con filename y filename* (UTF-8). */
-export function dispositionDe(
-  nombre: string,
-  tipo: 'attachment' | 'inline',
-): string {
-  const respaldo = nombre.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return `${tipo}; filename="${respaldo}"; filename*=UTF-8''${encodeURIComponent(nombre)}`;
-}
+import { contentTypeDe, dispositionDe } from './respuestas';
 
 @Injectable()
 export class ArchivosService {

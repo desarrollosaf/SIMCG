@@ -9,6 +9,8 @@ import {
   Op,
   WhereOptions,
 } from 'sequelize';
+import { condicionPorPalabras, contiene, palabrasDe } from '../common/busqueda';
+import { ZONA_MEXICO } from '../common/fechas';
 import { ActivityLog } from '../database/models/activity-log.model';
 import { Audit } from '../database/models/audit.model';
 import { Declaracion } from '../database/models/declaracion.model';
@@ -68,15 +70,8 @@ const COLUMNAS_EXCEL = [
   { encabezado: 'IP', campo: 'ip', ancho: 16 },
 ];
 
-// Escapa los comodines de LIKE para que la búsqueda sea literal.
-const escaparLike = (texto: string): string =>
-  texto.replace(/[\\%_]/g, (c) => `\\${c}`);
-
 const textoDe = (valor: unknown): string =>
   typeof valor === 'string' || typeof valor === 'number' ? String(valor) : '';
-
-const palabrasDe = (texto: string | undefined): string[] =>
-  (texto ?? '').split(/\s+/).filter(Boolean);
 
 /** «18/11/2026 00:23:06» en hora de México (la misma que ve el usuario en pantalla). */
 export function fechaHoraExcel(iso: string | null): string {
@@ -84,7 +79,7 @@ export function fechaHoraExcel(iso: string | null): string {
   const f = new Date(iso);
   if (Number.isNaN(f.getTime())) return '';
   const partes = new Intl.DateTimeFormat('es-MX', {
-    timeZone: 'America/Mexico_City',
+    timeZone: ZONA_MEXICO,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -197,7 +192,7 @@ export class MovimientosUsuariosService {
 
     // Cada palabra debe aparecer en algún campo (no necesariamente el mismo).
     for (const palabra of palabrasDe(dto.buscar)) {
-      const like = { [Op.like]: `%${escaparLike(palabra)}%` };
+      const like = contiene(palabra);
       const usuarios = await this.usuariosConNombre(palabra);
       const alternativas: WhereOptions[] = [
         { oldValues: like },
@@ -215,16 +210,12 @@ export class MovimientosUsuariosService {
 
   /** Ids de usuario cuyo servidor público tiene la palabra en su nombre. */
   private async usuariosConNombre(palabra: string): Promise<number[]> {
-    const like = { [Op.like]: `%${escaparLike(palabra)}%` };
     const servidores = await this.servidorModel.findAll({
       attributes: ['id'],
-      where: {
-        [Op.or]: [
-          { nombre: like },
-          { primerApellido: like },
-          { segundoApellido: like },
-        ],
-      },
+      where: condicionPorPalabras(
+        [palabra],
+        ['nombre', 'primerApellido', 'segundoApellido'],
+      ),
       paranoid: false,
       limit: MAX_SERVIDORES_FILTRO,
     });
@@ -248,19 +239,12 @@ export class MovimientosUsuariosService {
 
     const servidores = await this.servidorModel.findAll({
       attributes: ['id'],
-      where: {
-        [Op.and]: palabras.map((palabra) => {
-          const like = { [Op.like]: `%${escaparLike(palabra)}%` };
-          return {
-            [Op.or]: [
-              { nombre: like },
-              { primerApellido: like },
-              { segundoApellido: like },
-              { curp: like },
-            ],
-          };
-        }),
-      },
+      where: condicionPorPalabras(palabras, [
+        'nombre',
+        'primerApellido',
+        'segundoApellido',
+        'curp',
+      ]),
       paranoid: false,
       limit: MAX_SERVIDORES_FILTRO,
     });

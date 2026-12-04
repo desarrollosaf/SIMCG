@@ -5,7 +5,7 @@ import { DeteccionService } from '../../../core/services/deteccion.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Modal } from '../../modal/modal';
 import { Fecha } from '../../fecha/fecha';
-import { sinEtiquetas } from '../../utils/validadores';
+import { noVacio, sinEtiquetas } from '../../utils/validadores';
 import { abrirPdf } from '../../utils/descarga';
 import { nombreFila } from '../reportes-presentacion';
 import { PREFIJO_OFICIO, folioSinPrefijo } from './oficio-omiso-modal';
@@ -33,10 +33,7 @@ export class OficioPreventivoModal implements OnInit {
   protected readonly prefijo = PREFIJO_OFICIO;
 
   protected readonly form = this.fb.nonNullable.group({
-    folio: [
-      '',
-      [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100), sinEtiquetas],
-    ],
+    folio: ['', [Validators.required, noVacio, Validators.maxLength(100), sinEtiquetas]],
     fechaOficio: ['', Validators.required],
   });
 

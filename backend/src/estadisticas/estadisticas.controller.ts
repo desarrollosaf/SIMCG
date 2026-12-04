@@ -1,7 +1,6 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
+import { Autenticado } from '../common/autenticado';
 import {
   EstadisticasDto,
   ReporteGeneralDto,
@@ -13,7 +12,7 @@ import { ROLES_ESTADISTICAS } from '../common/roles-pantallas';
 
 /** Grupo «Estadísticas» del menú. */
 @Controller('estadisticas')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@Autenticado()
 @Roles(...ROLES_ESTADISTICAS)
 export class EstadisticasController {
   constructor(

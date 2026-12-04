@@ -85,16 +85,16 @@ describe('ReportesSituacionServidor', () => {
       ),
     );
     const c = crear();
-    expect(c.total()).toBe(25);
-    expect(c.filasPagina().length).toBe(10);
-    c.pagina.set(2);
-    expect(c.filasPagina().length).toBe(5);
+    expect(c.tabla.total()).toBe(25);
+    expect(c.tabla.filasPagina().length).toBe(10);
+    c.tabla.pagina.set(2);
+    expect(c.tabla.filasPagina().length).toBe(5);
     vi.useFakeTimers();
-    c.alEscribir({ target: { value: 'n07 asuntos' } } as unknown as Event);
+    c.tabla.alEscribir({ target: { value: 'n07 asuntos' } } as unknown as Event);
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    expect(c.total()).toBe(1);
-    expect(c.pagina()).toBe(0);
+    expect(c.tabla.total()).toBe(1);
+    expect(c.tabla.pagina()).toBe(0);
   });
 
   it('las columnas son de dos niveles y solo «Servidor público» ordena', () => {

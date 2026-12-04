@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TipoMovimiento } from './catalogos.service';
-import { leerErrorDeBlob } from './leer-error-blob';
+import { descargaBlob } from './descarga-archivo';
 
 export type EstatusServidor = 'obligado' | 'no_obligado' | 'baja' | 'sin_movimiento';
 
@@ -184,11 +184,10 @@ export class ServidoresService {
   /** PDF de la declaración (pública o privada) del movimiento, para abrirlo en una pestaña. */
   pdfDeclaracion(servidorId: number, declaracionId: number, privada: boolean): Observable<Blob> {
     const ruta = privada ? 'pdf-privada' : 'pdf';
-    return this.http
-      .get(`${this.base}/${servidorId}/declaraciones/${declaracionId}/${ruta}`, {
-        responseType: 'blob',
-      })
-      .pipe(leerErrorDeBlob());
+    return descargaBlob(
+      this.http,
+      `${this.base}/${servidorId}/declaraciones/${declaracionId}/${ruta}`,
+    );
   }
 
   eliminarMovimiento(servidorId: number, movimientoId: number): Observable<{ mensaje: string }> {

@@ -1,9 +1,6 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community';
-import { map } from 'rxjs';
 import { ROL_ADMINISTRADOR } from '../../../core/access/acceso-por-rol';
 import {
   AccionAuditoria,
@@ -38,11 +35,8 @@ import {
 import { CeldaMovimiento } from './celda-movimiento';
 import { LugaresModal } from './lugares-modal';
 import { MovimientoDetalle } from './movimiento-detalle';
-
-const ESPERA_BUSQUEDA_MS = 350;
-const CONSULTA_MOVIL = '(max-width: 767.98px)';
-const CONSULTA_MEDIA = '(max-width: 1100px)';
-const TAMANOS_PAGINA = [10, 20, 50, 100];
+import { ESPERA_BUSQUEDA_MS, TAMANOS_PAGINA, esMedio, esMovil } from '../../../shared/tabla/tabla';
+import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 
 /** Tipos de acción del filtro, con el nombre que ve el usuario. */
 export const ACCIONES: { valor: AccionAuditoria; etiqueta: string }[] = [
@@ -62,6 +56,7 @@ export const ACCIONES: { valor: AccionAuditoria; etiqueta: string }[] = [
   selector: 'app-movimientos-usuarios',
   standalone: true,
   imports: [
+    TablaSkeleton,
     AgGridAngular,
     Ayuda,
     BarraAcciones,
@@ -82,7 +77,6 @@ export class MovimientosUsuarios implements OnDestroy {
   private readonly auditoria = inject(MovimientosUsuariosService);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
-  private readonly breakpoints = inject(BreakpointObserver);
   private api: GridApi<FilaAuditoria> | null = null;
   private temporizador: ReturnType<typeof setTimeout> | undefined;
   private temporizadorServidor: ReturnType<typeof setTimeout> | undefined;
@@ -125,14 +119,8 @@ export class MovimientosUsuarios implements OnDestroy {
   );
   protected readonly hayFiltros = computed(() => this.buscar() !== '' || this.filtros() > 0);
 
-  protected readonly esMovil = toSignal(
-    this.breakpoints.observe(CONSULTA_MOVIL).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
-  protected readonly esMedio = toSignal(
-    this.breakpoints.observe(CONSULTA_MEDIA).pipe(map((r) => r.matches)),
-    { initialValue: false },
-  );
+  protected readonly esMovil = esMovil();
+  protected readonly esMedio = esMedio();
 
   protected readonly gridTheme = simcgGridTheme;
   protected readonly localeText = AG_GRID_LOCALE;
