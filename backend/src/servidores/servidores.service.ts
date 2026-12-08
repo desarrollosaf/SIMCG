@@ -33,6 +33,7 @@ import {
   palabrasDe,
 } from '../common/busqueda';
 import { nombreCompleto } from '../common/texto';
+import { hoyMexico } from '../common/fechas';
 import { BitacoraService } from './bitacora.service';
 import { Cambio, Valores, calcularCambios } from './servidores.cambios';
 import { permiteVersionLarga } from './movimientos.reglas';
@@ -437,7 +438,9 @@ export class ServidoresService {
   }
 
   /**
-   * Copia cargo, nivel y honorarios a las declaraciones no enviadas del servidor.
+   * Copia cargo, nivel y honorarios a las declaraciones no enviadas del servidor
+   * del año en curso: cada declaración sale con el último cargo que tuvo en su
+   * año, así que las de años anteriores (p. ej. omisas) conservan su cargo.
    * declaranet no comparte transacción, así que se hace después de confirmar el
    * cambio del servidor; si falla solo se registra (el servidor ya quedó guardado).
    */
@@ -447,11 +450,13 @@ export class ServidoresService {
     actorId: number,
   ) {
     try {
+      const anio = hoyMexico().slice(0, 4);
       const pendientes = await this.declaracionModel.findAll({
         where: {
           servidorPublicoId: servidorId,
           fechaEnvio: null,
           tipoMovimientoId: { [Op.ne]: TIPO_MOV_INTERESES },
+          fechaDeclaracion: { [Op.gte]: `${anio}-01-01` },
         },
       });
       if (pendientes.length === 0) return;

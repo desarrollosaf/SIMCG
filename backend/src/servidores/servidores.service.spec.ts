@@ -16,6 +16,7 @@ import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model'
 import { User } from '../database/models/user.model';
 import { ActualizarServidorDto } from './dto/actualizar-servidor.dto';
 import { CrearServidorDto } from './dto/crear-servidor.dto';
+import { hoyMexico } from '../common/fechas';
 import { BitacoraService } from './bitacora.service';
 import { ServidoresService } from './servidores.service';
 
@@ -700,7 +701,7 @@ describe('ServidoresService', () => {
       expect(datos).not.toHaveProperty('presentaVersionLarga');
     });
 
-    it('copia cargo, nivel y honorarios a las declaraciones no enviadas', async () => {
+    it('copia cargo, nivel y honorarios solo a las no enviadas del año en curso', async () => {
       const servidor = servidorActual();
       servidorModel.findByPk.mockResolvedValue(servidor);
       userModel.findOne.mockResolvedValue(null);
@@ -709,10 +710,20 @@ describe('ServidoresService', () => {
       await service.actualizar(1, dtoActualizar, 2);
 
       const [consulta] = declaracionModel.findAll.mock.calls[0] as [
-        { where: { servidorPublicoId: number; fechaEnvio: null } },
+        {
+          where: {
+            servidorPublicoId: number;
+            fechaEnvio: null;
+            fechaDeclaracion: Record<symbol, string>;
+          };
+        },
       ];
       expect(consulta.where.servidorPublicoId).toBe(1);
       expect(consulta.where.fechaEnvio).toBeNull();
+      // Las de años anteriores (omisas) conservan el cargo que tenían.
+      expect(consulta.where.fechaDeclaracion[Op.gte]).toBe(
+        `${hoyMexico().slice(0, 4)}-01-01`,
+      );
       expect(declaracionModel.update).toHaveBeenCalledWith(
         { cargo: 'ANALISTA', nivelCargo: '25-1', honorarios: 2 },
         { where: { id: [11, 12] } },
