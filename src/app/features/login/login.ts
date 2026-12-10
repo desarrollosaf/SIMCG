@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -27,15 +27,16 @@ export class Login {
   protected readonly authMessage = signal('');
   private shakeTimer?: ReturnType<typeof setTimeout>;
   protected readonly success = signal(false);
-  protected readonly temaService = inject(ThemeService);
-  protected readonly etiquetaTema = computed(() =>
-    this.temaService.tema() === 'oscuro' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro',
-  );
 
   protected readonly form;
 
   constructor() {
     const route = inject(ActivatedRoute);
+
+    // El login siempre es claro; el tema elegido por la persona se aplica al entrar.
+    const temaService = inject(ThemeService);
+    temaService.soloClaro.set(true);
+    inject(DestroyRef).onDestroy(() => temaService.soloClaro.set(false));
 
     this.form = this.fb.group({
       email: ['', [Validators.required, Validators.pattern(EMAIL)]],

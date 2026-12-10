@@ -18,10 +18,12 @@ function leerGuardado(): Tema | null {
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
 
-  readonly tema = signal<Tema>(leerGuardado() ?? this.preferenciaSistema());
+  readonly tema = signal<Tema>(leerGuardado() ?? 'claro');
+  /** Muestra la pantalla en claro sin cambiar el tema elegido (login). */
+  readonly soloClaro = signal(false);
 
   constructor() {
-    effect(() => this.aplicar(this.tema()));
+    effect(() => this.aplicar(this.soloClaro() ? 'claro' : this.tema()));
   }
 
   alternar(): void {
@@ -42,13 +44,5 @@ export class ThemeService {
     raiz.setAttribute('data-bs-theme', tema === 'oscuro' ? 'dark' : 'light');
     raiz.classList.toggle('tema-oscuro', tema === 'oscuro');
     raiz.classList.toggle('tema-claro', tema === 'claro');
-  }
-
-  private preferenciaSistema(): Tema {
-    try {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
-    } catch {
-      return 'claro';
-    }
   }
 }

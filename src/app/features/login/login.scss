@@ -28,38 +28,6 @@
   }
 }
 
-.tema {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  cursor: pointer;
-  transition: background 0.15s;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.24);
-  }
-
-  &:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
-  }
-
-  svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-
 .card {
   width: 100%;
   max-width: 400px;
@@ -124,32 +92,6 @@
       width: 100%;
       height: auto;
     }
-  }
-
-  &__logo-text {
-    display: none;
-    position: absolute;
-    inset: 0;
-    background: #e8457f;
-    -webkit-mask: url('/assets/congreso-edomex-logo.png') center / contain no-repeat;
-    mask: url('/assets/congreso-edomex-logo.png') center / contain no-repeat;
-    clip-path: inset(0 0 60% 38%);
-
-    &--white {
-      background: #fff;
-      clip-path: inset(40% 0 0 38%);
-    }
-  }
-}
-
-:host-context(:root[data-bs-theme='dark']) .brand__logo {
-  img {
-    filter: invert(1) brightness(2.6);
-    mix-blend-mode: screen;
-    clip-path: inset(0 62% 0 0);
-  }
-  .brand__logo-text {
-    display: block;
   }
 }
 
@@ -384,9 +326,4 @@ form {
   .stage {
     padding: 2rem 1rem;
   }
-}
-
-:host-context(:root[data-bs-theme='dark']) .card__wordmark {
-  background: none;
-  color: #e8457f;
 }

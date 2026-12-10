@@ -19,7 +19,22 @@ describe('ThemeService', () => {
   it('ignora valores guardados inválidos', () => {
     localStorage.setItem(CLAVE_TEMA, 'rojo');
     const servicio = TestBed.inject(ThemeService);
-    expect(['claro', 'oscuro']).toContain(servicio.tema());
+    expect(servicio.tema()).toBe('claro');
+  });
+
+  it('soloClaro muestra claro sin perder el tema elegido', () => {
+    localStorage.setItem(CLAVE_TEMA, 'oscuro');
+    const servicio = TestBed.inject(ThemeService);
+    const raiz = document.documentElement;
+
+    servicio.soloClaro.set(true);
+    TestBed.tick();
+    expect(raiz.getAttribute('data-bs-theme')).toBe('light');
+    expect(localStorage.getItem(CLAVE_TEMA)).toBe('oscuro');
+
+    servicio.soloClaro.set(false);
+    TestBed.tick();
+    expect(raiz.getAttribute('data-bs-theme')).toBe('dark');
   });
 
   it('alterna, aplica el atributo en <html> y persiste', () => {
