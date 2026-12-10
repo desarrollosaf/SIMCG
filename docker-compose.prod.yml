@@ -6,7 +6,8 @@ services:
       context: .
       dockerfile: DockerFile
       args:
-        BASE_HREF: ${BASE_HREF:-/}
+        # Prefijo con el que se publica la app. Debe empezar y terminar con "/".
+        BASE_HREF: ${BASE_HREF:-/MCG/}
     container_name: simcg-frontend
     ports:
       - "8094:8080"
