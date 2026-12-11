@@ -44,12 +44,14 @@
       [attr.aria-describedby]="errorTexto() ? idError : null"
       [value]="texto()"
       [disabled]="inactivo()"
+      (click)="abrirDesdeCampo()"
       (input)="alEscribir($event)"
       (keydown.enter)="alPulsarEnter($event)"
       (blur)="alSalirDelCampo()"
     />
     <svg
       class="flecha"
+      (click)="alternar()"
       width="16"
       height="16"
       viewBox="0 0 24 24"

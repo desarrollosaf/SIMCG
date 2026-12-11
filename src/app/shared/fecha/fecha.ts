@@ -172,6 +172,12 @@ export class Fecha implements ControlValueAccessor {
     campo.setSelectionRange(enmascarado.length, enmascarado.length);
     this.texto.set(enmascarado);
     this.errorTexto.set('');
+    // Con el calendario abierto, lo escrito se marca en él al momento.
+    const iso = this.abierto() ? parsearFechaEscrita(enmascarado) : null;
+    if (iso) {
+      this.borrador.set(iso);
+      this.mesInicial.set(iso);
+    }
   }
 
   protected alPulsarEnter(evento: Event): void {
@@ -212,6 +218,7 @@ export class Fecha implements ControlValueAccessor {
     }
     this.errorTexto.set('');
     this.texto.set(formatearFechaEscrita(iso));
+    if (this.abierto()) this.borrador.set(iso);
     if (iso !== this.valor()) this.fijar(iso);
   }
 
@@ -222,6 +229,11 @@ export class Fecha implements ControlValueAccessor {
   }
 
   // --- Apertura y cierre ---
+  /** Clic en el texto: abre el calendario y deja seguir escribiendo. */
+  protected abrirDesdeCampo(): void {
+    if (!this.abierto()) this.abrir();
+  }
+
   protected alternar(): void {
     if (this.abierto()) this.cerrar(false);
     else this.abrir();

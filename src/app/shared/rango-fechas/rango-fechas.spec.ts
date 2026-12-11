@@ -496,6 +496,16 @@ describe('RangoFechas', () => {
   });
 
   describe('escritura a mano', () => {
+    it('clic en el texto abre el calendario y lo tecleado se marca en él', () => {
+      const { c, clic, campo, teclear, el } = crear({ permitirFuturos: true });
+      clic(campo());
+      expect(el.querySelector('.pop')).not.toBeNull();
+      teclear('180826111226');
+      expect(c['borradorInicio']()).toBe('2026-08-18');
+      expect(c['borradorFin']()).toBe('2026-12-11');
+      expect(el.querySelector('.pop')).not.toBeNull();
+    });
+
     it('«18-08-26 11-12-26» + Enter aplica y emite rangoCambiado', () => {
       const { c, pegar, enter, campo } = crear({ permitirFuturos: true });
       const emitir = vi.fn();

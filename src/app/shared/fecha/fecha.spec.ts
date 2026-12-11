@@ -211,6 +211,15 @@ describe('Fecha', () => {
   });
 
   describe('escritura a mano', () => {
+    it('clic en el texto abre el calendario y lo tecleado se marca en él', () => {
+      const { c, clic, campo, teclear, el } = crear();
+      clic(campo());
+      expect(el.querySelector('.pop')).not.toBeNull();
+      teclear('180826');
+      expect(c['borrador']()).toBe('2026-08-18');
+      expect(el.querySelector('.pop')).not.toBeNull();
+    });
+
     it('«18-08-26» + salir fija 2026-08-18, emite y muestra dd-mm-aaaa', () => {
       const { c, pegar, salir, campo } = crear();
       const cambios: (string | null)[] = [];

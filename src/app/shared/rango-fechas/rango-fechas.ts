@@ -18,6 +18,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import {
   enmascararFecha,
   formatearFechaEscrita,
+  parsearFechaEscrita,
   parsearRangoEscrito,
 } from '../fecha/parsear-fecha-escrita';
 import { CalendarioMes, aIso, hoyIso, largo, partes } from './calendario-mes';
@@ -181,6 +182,22 @@ export class RangoFechas implements ControlValueAccessor {
     campo.setSelectionRange(enmascarado.length, enmascarado.length);
     this.texto.set(enmascarado);
     this.errorTexto.set('');
+    if (this.abierto()) this.marcarEnCalendario(enmascarado);
+  }
+
+  /** Con el calendario abierto, marca en él cada fecha escrita en cuanto está completa. */
+  private marcarEnCalendario(texto: string): void {
+    const [primera, segunda] = texto.split(/\s+-\s*/);
+    const ini = parsearFechaEscrita(primera);
+    const fin = segunda ? parsearFechaEscrita(segunda) : null;
+    if (ini) {
+      this.borradorInicio.set(ini);
+      this.mesInicialInicio.set(ini);
+    }
+    if (fin) {
+      this.borradorFin.set(fin);
+      this.mesInicialFin.set(fin);
+    }
   }
 
   protected alPulsarEnter(evento: Event): void {
@@ -233,6 +250,11 @@ export class RangoFechas implements ControlValueAccessor {
   }
 
   // --- Apertura y cierre ---
+  /** Clic en el texto: abre el calendario y deja seguir escribiendo. */
+  protected abrirDesdeCampo(): void {
+    if (!this.abierto()) this.abrir();
+  }
+
   protected alternar(): void {
     if (this.abierto()) this.cerrar(false);
     else this.abrir();
