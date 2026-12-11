@@ -44,12 +44,20 @@ export function puedeVer(roles: readonly string[] | null | undefined, seccion: S
   return !!roles?.some((rol) => permitidos.includes(rol));
 }
 
-// Acciones dentro de Servidores (el backend las vuelve a validar).
-const ESCRIBE_SERVIDORES: readonly string[] = [ROL_ADMINISTRADOR, 'Registro'];
+// Acciones dentro de Servidores (el backend las vuelve a validar). Como el sistema
+// viejo: todos los roles del padrón dan de alta, editan y cambian el obligado.
+const ESCRIBE_SERVIDORES: readonly string[] = ROLES_SIMCG;
+// Estadistica tiene el permiso No_edit del viejo: no registra movimientos.
+const REGISTRA_MOVIMIENTOS: readonly string[] = ROLES_SIMCG.filter((rol) => rol !== 'Estadistica');
 
-/** Alta, edición y baja de servidores; alta de movimientos y cambio de obligado. */
+/** Alta y edición de servidores y cambio de obligado. */
 export function puedeEditarServidores(roles: readonly string[] | null | undefined): boolean {
   return !!roles?.some((rol) => ESCRIBE_SERVIDORES.includes(rol));
+}
+
+/** Registro de un movimiento nuevo desde la ventana de movimientos. */
+export function puedeRegistrarMovimientos(roles: readonly string[] | null | undefined): boolean {
+  return !!roles?.some((rol) => REGISTRA_MOVIMIENTOS.includes(rol));
 }
 
 // Igual que el sistema viejo: solo estos roles ven los PDF de la declaración.

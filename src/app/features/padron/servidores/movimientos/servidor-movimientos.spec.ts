@@ -154,8 +154,8 @@ describe('ServidorMovimientos', () => {
     ).not.toContain('Cerrar');
   });
 
-  it('un rol de solo lectura no ve el registro de movimientos', () => {
-    const el: HTMLElement = crear(['Consulta']).nativeElement;
+  it('Estadistica (No_edit en el viejo) no ve el registro de movimientos', () => {
+    const el: HTMLElement = crear(['Estadistica']).nativeElement;
     expect(el.querySelector('#form-movimiento')).toBeNull();
     expect(el.textContent).toContain('Histórico de movimientos');
   });

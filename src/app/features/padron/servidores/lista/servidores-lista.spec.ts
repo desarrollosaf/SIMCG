@@ -442,8 +442,12 @@ describe('ServidoresLista', () => {
       expect(visibles(admin, 'baja')).toEqual([]);
 
       TestBed.resetTestingModule();
-      const lector: any = crear({}, ['Consulta']).componentInstance;
-      expect(visibles(lector, 'obligado')).toEqual(['Ver movimientos']);
+      const consulta: any = crear({}, ['Consulta']).componentInstance;
+      expect(visibles(consulta, 'obligado')).toEqual(['Ver movimientos', 'Editar']);
+
+      TestBed.resetTestingModule();
+      const ajeno: any = crear({}, ['Otro']).componentInstance;
+      expect(visibles(ajeno, 'obligado')).toEqual(['Ver movimientos']);
     });
   });
 });

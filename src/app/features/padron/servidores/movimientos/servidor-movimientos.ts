@@ -3,7 +3,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent, GridSizeChangedEvent } from 'ag-grid-community';
-import { puedeEditarServidores, puedeVerPdf } from '../../../../core/access/acceso-por-rol';
+import {
+  puedeEditarServidores,
+  puedeRegistrarMovimientos,
+  puedeVerPdf,
+} from '../../../../core/access/acceso-por-rol';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CatalogosService, TipoMovimiento } from '../../../../core/services/catalogos.service';
 import {
@@ -132,6 +136,9 @@ export class ServidorMovimientos {
 
   protected readonly puedeEditar = computed(() =>
     puedeEditarServidores(this.authService.currentUser()?.roles),
+  );
+  protected readonly puedeRegistrar = computed(() =>
+    puedeRegistrarMovimientos(this.authService.currentUser()?.roles),
   );
   protected readonly puedeVerPdf = computed(() =>
     puedeVerPdf(this.authService.currentUser()?.roles),

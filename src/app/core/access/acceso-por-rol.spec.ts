@@ -1,12 +1,26 @@
-import { ROLES_SIMCG, Seccion, puedeEditarServidores, puedeVer } from './acceso-por-rol';
+import {
+  ROLES_SIMCG,
+  Seccion,
+  puedeEditarServidores,
+  puedeRegistrarMovimientos,
+  puedeVer,
+} from './acceso-por-rol';
 
 describe('acciones de Servidores', () => {
-  it('solo Administrador y Registro editan servidores', () => {
-    expect(ROLES_SIMCG.filter((r) => puedeEditarServidores([r]))).toEqual([
+  it('como el sistema viejo, todos los roles del padrón editan servidores', () => {
+    expect(ROLES_SIMCG.filter((r) => puedeEditarServidores([r]))).toEqual([...ROLES_SIMCG]);
+    expect(puedeEditarServidores(['Otro'])).toBe(false);
+    expect(puedeEditarServidores(null)).toBe(false);
+  });
+
+  it('Estadistica (No_edit en el viejo) no registra movimientos', () => {
+    expect(ROLES_SIMCG.filter((r) => puedeRegistrarMovimientos([r]))).toEqual([
       'Administrador',
       'Registro',
+      'Consulta',
+      'Estadistica2',
     ]);
-    expect(puedeEditarServidores(null)).toBe(false);
+    expect(puedeRegistrarMovimientos(null)).toBe(false);
   });
 });
 

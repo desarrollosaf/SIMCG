@@ -30,6 +30,7 @@
   --shadow-header: 0 2px 14px rgba(0, 0, 0, 0.06);
   --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.08);
   --overlay: rgba(20, 20, 25, 0.25);
+  --modal-border: var(--brand-border);
   --success-bg: #eef7e4;
   --success-ink: #3c5a1c;
   --success-strong: #1a8a4a;
@@ -73,7 +74,9 @@
   --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.35);
   --shadow-header: 0 2px 14px rgba(0, 0, 0, 0.5);
   --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --overlay: rgba(0, 0, 0, 0.55);
+  /* Fondo de las ventanas más oscuro y borde visible: la ventana se separa de la página. */
+  --overlay: rgba(0, 0, 0, 0.72);
+  --modal-border: #4a4a54;
   --success-bg: #1d2a14;
   --success-ink: #b5dc8a;
   --success-strong: #5fcf8a;
@@ -86,7 +89,7 @@
   --warning-bg: #3a2a12;
   --warning-ink: #f0b45a;
   --skeleton-shine: #2c2c33;
-  --placeholder: #6f6f78;
+  --placeholder: #92929b;
   /* Logos con texto de color sobre transparente: se pasan a blanco monocromo. */
   --logo-filter: grayscale(1) invert(1) contrast(2) brightness(1.6) drop-shadow(0 0 0.5px #fff);
   --logo-blend: screen;

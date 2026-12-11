@@ -105,7 +105,7 @@ export class ReportesPreventivos {
 
   protected readonly columnas: ColDef<FilaReporte>[] = [
     ...columnasReporte(true),
-    // Generar oficio y enviar correo van en el menú ⋮, como en el Padrón.
+    // Generar oficio y enviar correo van como botones en la columna Acciones, como en el Padrón.
     columnaAcciones(this.acciones),
   ];
 

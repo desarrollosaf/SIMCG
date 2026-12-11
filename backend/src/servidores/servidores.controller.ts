@@ -16,7 +16,7 @@ import { JwtPayload } from '../auth/guards/jwt-auth.guard';
 import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ROLES_REPORTES } from '../common/roles-pantallas';
-import { ROL_ADMINISTRADOR, ROLES_SIMCG } from '../roles/roles.constants';
+import { ROLES_SIMCG } from '../roles/roles.constants';
 import { ActualizarServidorDto } from './dto/actualizar-servidor.dto';
 import { CrearMovimientoDto } from './dto/crear-movimiento.dto';
 import { CrearServidorDto } from './dto/crear-servidor.dto';
@@ -27,8 +27,10 @@ import { VersionLargaDto } from './dto/version-larga.dto';
 import { MovimientosService } from './movimientos.service';
 import { ServidoresService } from './servidores.service';
 
-// Quienes pueden dar de alta, editar servidores y sus movimientos.
-const ESCRITURA = [ROL_ADMINISTRADOR, 'Registro'];
+// Como el sistema viejo: todos los roles del padrón dan de alta, editan y
+// cambian el obligado; Estadistica (permiso No_edit) no registra movimientos.
+const ESCRITURA = ROLES_SIMCG;
+const MOVIMIENTOS = ROLES_SIMCG.filter((rol) => rol !== 'Estadistica');
 
 const actorId = (req: Request) => (req['user'] as JwtPayload).sub;
 
@@ -99,7 +101,7 @@ export class ServidoresController {
   }
 
   @Post(':id/movimientos')
-  @Roles(...ESCRITURA)
+  @Roles(...MOVIMIENTOS)
   crearMovimiento(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: CrearMovimientoDto,

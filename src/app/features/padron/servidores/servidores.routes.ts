@@ -5,7 +5,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { sinCambiosPendientesGuard } from './servidores-navegacion';
 import { ServidoresRefresco } from './servidores-refresco';
 
-// Alta y edición solo para Administrador y Registro (el backend también lo valida).
+// Alta y edición para los roles que pueden editar el padrón (el backend también lo valida).
 const puedeEditarGuard: CanActivateFn = () =>
   puedeEditarServidores(inject(AuthService).currentUser()?.roles) ||
   inject(Router).parseUrl('/padron/servidores');
