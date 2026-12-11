@@ -19,6 +19,7 @@ import { MovimientoDetalle } from './movimiento-detalle';
     :host {
       display: block;
       min-width: 0;
+      text-align: center;
     }
   `,
 })

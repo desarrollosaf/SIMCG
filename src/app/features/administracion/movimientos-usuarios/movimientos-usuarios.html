@@ -13,7 +13,7 @@
         <input
           type="text"
           maxlength="100"
-          placeholder="Buscar usuario, folio o dato"
+          placeholder="Buscar usuario, nombre o CURP"
           aria-label="Buscar en los movimientos"
           autocomplete="off"
           [value]="textoBusqueda()"
@@ -33,39 +33,18 @@
 
       <app-filtros-popover barra-acciones [activos]="filtros()" (limpiar)="limpiarFiltros()">
         <app-rango-fechas
-          etiqueta="Periodo"
+          etiqueta="Fecha"
           [requerido]="false"
           [inicio]="desde()"
           [fin]="hasta()"
           (rangoCambiado)="cambiarRango($event)"
         />
         <label class="filtro-campo">
-          <span>Servidor público afectado</span>
-          <input
-            type="text"
-            maxlength="100"
-            placeholder="Nombre o CURP"
-            aria-label="Filtrar por servidor público afectado"
-            autocomplete="off"
-            [value]="textoServidor()"
-            (input)="escribirServidor($event)"
-          />
-        </label>
-        <label class="filtro-campo">
-          <span>Tipo de acción</span>
-          <select aria-label="Filtrar por tipo de acción" (change)="cambiarAccion($event)">
+          <span>Acción</span>
+          <select aria-label="Filtrar por acción" (change)="cambiarAccion($event)">
             <option value="" [selected]="accion() === ''">Todas</option>
             @for (a of acciones; track a.valor) {
               <option [value]="a.valor" [selected]="a.valor === accion()">{{ a.etiqueta }}</option>
-            }
-          </select>
-        </label>
-        <label class="filtro-campo">
-          <span>Usuario</span>
-          <select aria-label="Filtrar por usuario" (change)="cambiarUsuario($event)">
-            <option value="" [selected]="usuarioId() === null">Todos los usuarios</option>
-            @for (u of usuarios(); track u.id) {
-              <option [value]="u.id" [selected]="u.id === usuarioId()">{{ u.nombre }}</option>
             }
           </select>
         </label>
@@ -91,12 +70,10 @@
         </p>
         <ol>
           <li>
-            Escribe en el buscador un usuario, un folio o un dato para filtrar los movimientos.
+            Escribe en el buscador un usuario, el nombre o la CURP de un servidor público, o un
+            dato.
           </li>
-          <li>
-            Abre «Filtros» para acotar por periodo, servidor público afectado (nombre o CURP), tipo
-            de acción o usuario; «Limpiar» quita los filtros.
-          </li>
+          <li>Abre «Filtros» para acotar por fecha o acción; «Limpiar filtros» los quita.</li>
           <li>
             Revisa la tabla y cambia de página o el número de renglones con el paginador de abajo.
           </li>

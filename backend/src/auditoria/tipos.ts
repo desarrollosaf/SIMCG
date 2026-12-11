@@ -29,8 +29,9 @@ export type EventoAuditoria = EventoHeredado | EventoNuevo;
 
 /** Tipo de acción que se filtra en la pantalla -> eventos que incluye. */
 export const ACCIONES_FILTRO = {
-  cambios: ['updated', 'deleted'],
+  cambios: ['updated'],
   altas: ['created'],
+  bajas: ['deleted'],
   sesiones: ['login', 'login_failed'],
   accesos: ['access_granted', 'access_revoked', 'role_changed'],
   documentos: ['acta_uploaded', 'oficio_generated', 'notification_sent'],

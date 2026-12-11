@@ -22,11 +22,6 @@ export class MovimientosUsuariosController {
     return this.movimientosUsuariosService.listar(dto);
   }
 
-  @Get('usuarios')
-  usuarios() {
-    return this.movimientosUsuariosService.usuarios();
-  }
-
   @Get('excel')
   async excel(@Query() dto: FiltrosAuditoriaDto) {
     return respuestaExcel(

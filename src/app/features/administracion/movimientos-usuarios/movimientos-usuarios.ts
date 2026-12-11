@@ -5,7 +5,6 @@ import {
   AccionAuditoria,
   MovimientosUsuariosService,
   FilaAuditoria,
-  UsuarioAuditoria,
 } from '../../../core/services/movimientos-usuarios.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
@@ -34,6 +33,7 @@ import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
 export const ACCIONES: { valor: AccionAuditoria; etiqueta: string }[] = [
   { valor: 'cambios', etiqueta: 'Cambios' },
   { valor: 'altas', etiqueta: 'Altas' },
+  { valor: 'bajas', etiqueta: 'Bajas' },
   { valor: 'sesiones', etiqueta: 'Inicios de sesión' },
   { valor: 'accesos', etiqueta: 'Accesos y roles' },
   { valor: 'documentos', etiqueta: 'Actas, oficios y notificaciones' },
@@ -69,7 +69,6 @@ export class MovimientosUsuarios implements OnDestroy {
   private readonly toast = inject(ToastService);
   private api: GridApi<FilaAuditoria> | null = null;
   private temporizador: ReturnType<typeof setTimeout> | undefined;
-  private temporizadorServidor: ReturnType<typeof setTimeout> | undefined;
   private peticion = 0;
 
   protected readonly filas = signal<FilaAuditoria[]>([]);
@@ -77,7 +76,6 @@ export class MovimientosUsuarios implements OnDestroy {
   protected readonly cargando = signal(true);
   protected readonly yaCargo = signal(false);
   protected readonly conError = signal(false);
-  protected readonly usuarios = signal<UsuarioAuditoria[]>([]);
 
   /** Texto del buscador (se aplica con espera) y filtros del panel. */
   protected readonly textoBusqueda = signal('');
@@ -85,10 +83,6 @@ export class MovimientosUsuarios implements OnDestroy {
   protected readonly desde = signal('');
   protected readonly hasta = signal('');
   protected readonly accion = signal<AccionAuditoria | ''>('');
-  protected readonly usuarioId = signal<number | null>(null);
-  /** Servidor público afectado (nombre o CURP): lo que se escribe y lo que ya se aplicó. */
-  protected readonly textoServidor = signal('');
-  protected readonly servidor = signal('');
   protected readonly pagina = signal(0);
   protected readonly limite = signal(TAMANOS_PAGINA[0]);
   protected readonly tamanosPagina = TAMANOS_PAGINA;
@@ -96,10 +90,7 @@ export class MovimientosUsuarios implements OnDestroy {
   protected readonly exportando = signal(false);
 
   protected readonly filtros = computed(
-    () =>
-      [this.desde() || this.hasta(), this.accion(), this.servidor(), this.usuarioId()].filter(
-        (v) => v !== '' && v !== null,
-      ).length,
+    () => [this.desde() || this.hasta(), this.accion()].filter((v) => v !== '').length,
   );
   protected readonly hayFiltros = computed(() => this.buscar() !== '' || this.filtros() > 0);
 
@@ -127,6 +118,7 @@ export class MovimientosUsuarios implements OnDestroy {
       cellRendererParams: {
         principal: fechaMovimiento,
         secundario: horaMovimiento,
+        centrado: true,
       },
     },
     {
@@ -142,6 +134,7 @@ export class MovimientosUsuarios implements OnDestroy {
     {
       colId: 'movimiento',
       headerName: 'Movimiento',
+      cellClass: 'celda-centrada',
       minWidth: 260,
       flex: 4,
       sortable: false,
@@ -153,17 +146,11 @@ export class MovimientosUsuarios implements OnDestroy {
   constructor() {
     // Entre 768 y 1100 px se oculta la etiqueta de acción (la frase ya lo dice) para no hacer scroll.
     effect(() => this.api?.setColumnsVisible(['accion'], !this.esMedio()));
-    this.auditoria.usuarios().subscribe({
-      next: (lista) => this.usuarios.set(lista),
-      // El filtro por usuario es opcional: sin la lista la pantalla sigue funcionando.
-      error: () => this.usuarios.set([]),
-    });
     this.cargar();
   }
 
   ngOnDestroy(): void {
     clearTimeout(this.temporizador);
-    clearTimeout(this.temporizadorServidor);
   }
 
   protected cargar(): void {
@@ -178,8 +165,6 @@ export class MovimientosUsuarios implements OnDestroy {
         desde: this.desde(),
         hasta: this.hasta(),
         accion: this.accion(),
-        usuarioId: this.usuarioId(),
-        servidor: this.servidor(),
       })
       .subscribe({
         next: (pagina) => {
@@ -238,37 +223,16 @@ export class MovimientosUsuarios implements OnDestroy {
     );
   }
 
-  /** El servidor público afectado se aplica al terminar de escribir, igual que el buscador. */
-  protected escribirServidor(evento: Event): void {
-    const texto = (evento.target as HTMLInputElement).value;
-    this.textoServidor.set(texto);
-    clearTimeout(this.temporizadorServidor);
-    this.temporizadorServidor = setTimeout(() => {
-      this.temporizadorServidor = undefined;
-      this.aplicar(() => this.servidor.set(texto.trim()));
-    }, ESPERA_BUSQUEDA_MS);
-  }
-
-  protected cambiarUsuario(evento: Event): void {
-    const id = Number.parseInt((evento.target as HTMLSelectElement).value, 10);
-    this.aplicar(() => this.usuarioId.set(Number.isFinite(id) ? id : null));
-  }
-
   /** Quita búsqueda y filtros. */
   protected limpiarFiltros(): void {
     clearTimeout(this.temporizador);
-    clearTimeout(this.temporizadorServidor);
     this.temporizador = undefined;
-    this.temporizadorServidor = undefined;
     this.textoBusqueda.set('');
-    this.textoServidor.set('');
     this.aplicar(() => {
       this.buscar.set('');
       this.desde.set('');
       this.hasta.set('');
       this.accion.set('');
-      this.servidor.set('');
-      this.usuarioId.set(null);
     });
   }
 
@@ -282,8 +246,6 @@ export class MovimientosUsuarios implements OnDestroy {
         desde: this.desde(),
         hasta: this.hasta(),
         accion: this.accion(),
-        usuarioId: this.usuarioId(),
-        servidor: this.servidor(),
       })
       .subscribe({
         next: (respuesta) => {

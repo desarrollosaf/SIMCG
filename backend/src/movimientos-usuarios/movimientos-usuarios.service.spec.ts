@@ -212,40 +212,47 @@ describe('MovimientosUsuariosService', () => {
     expect(consulta.limit).toBe(10);
   });
 
-  it('aplica periodo, tipo de acción y usuario', async () => {
+  it('aplica periodo y tipo de acción', async () => {
     simularBitacora([], []);
     await servicio.listar({
       desde: '2026-11-01',
       hasta: '2026-11-30',
       accion: 'accesos',
-      usuarioId: 4,
     });
     expect(consultaDeGrupos().where[Op.and]).toEqual(
       expect.arrayContaining([
-        { createdAt: { [Op.gte]: '2026-11-01 00:00:00' } },
-        { createdAt: { [Op.lte]: '2026-11-30 23:59:59' } },
+        // Días en hora de México (UTC-6).
+        { createdAt: { [Op.gte]: new Date('2026-11-01T06:00:00Z') } },
+        { createdAt: { [Op.lt]: new Date('2026-12-01T06:00:00Z') } },
         { event: ['access_granted', 'access_revoked', 'role_changed'] },
-        { userId: 4 },
       ]),
     );
+  });
+
+  it('las bajas se filtran aparte de los cambios', async () => {
+    simularBitacora([], []);
+    await servicio.listar({ accion: 'bajas' });
+    expect(consultaDeGrupos().where[Op.and]).toContainEqual({
+      event: ['deleted'],
+    });
   });
 
   it('la búsqueda numérica incluye el folio', async () => {
     simularBitacora([], []);
     await servicio.listar({ buscar: '25551' });
     const condiciones = consultaDeGrupos().where[Op.and];
-    const busqueda = condiciones[1][Op.or];
+    const busqueda = condiciones[1][Op.and][0][Op.or];
     expect(busqueda).toEqual(expect.arrayContaining([{ auditableId: 25551 }]));
   });
 
-  it('filtra por servidor público afectado: su registro, sus declaraciones y su usuario', async () => {
+  it('el buscador encuentra al servidor público afectado: su registro, sus declaraciones y su usuario', async () => {
     simularBitacora([], []);
     servidorModel.findAll.mockResolvedValue([{ id: 30 }]);
     declaracionModel.findAll.mockResolvedValue([{ id: 99 }, { id: 100 }]);
     userModel.findAll.mockResolvedValue([{ id: 8 }]);
-    await servicio.listar({ servidor: 'lopez' });
+    await servicio.listar({ buscar: 'lopez' });
     const condiciones = consultaDeGrupos().where[Op.and];
-    expect(condiciones[1]).toEqual({
+    expect(condiciones[1][Op.or][1]).toEqual({
       [Op.or]: [
         { auditableType: TIPO_SERVIDOR, auditableId: [30] },
         { auditableType: TIPO_DECLARACION, auditableId: [99, 100] },
@@ -254,11 +261,12 @@ describe('MovimientosUsuariosService', () => {
     });
   });
 
-  it('un servidor público que no existe no deja pasar ningún movimiento', async () => {
+  it('si no hay servidor público con ese texto busca solo en los datos', async () => {
     simularBitacora([], []);
-    servidorModel.findAll.mockResolvedValue([]);
-    await servicio.listar({ servidor: 'nadie' });
-    expect(consultaDeGrupos().where[Op.and][1]).toEqual({ id: 0 });
+    await servicio.listar({ buscar: 'nadie' });
+    const busqueda = consultaDeGrupos().where[Op.and][1];
+    expect(busqueda[Op.or]).toBeUndefined();
+    expect(busqueda[Op.and]).toHaveLength(1);
   });
 
   it('excel: una fila por movimiento con servidor, CURP y cambios', async () => {
@@ -290,18 +298,6 @@ describe('MovimientosUsuariosService', () => {
       cambios: 'Cargo: A → B\nDependencia: Clave 2 → Clave 3',
     });
   });
-
-  it('usuarios: lista alfabética con nombre del servidor público', async () => {
-    auditModel.findAll.mockResolvedValue([{ userId: 3 }, { userId: 2 }]);
-    userModel.findAll.mockResolvedValue([
-      { id: 3, name: 'z', servidor: { nombre: 'ZOE', primerApellido: 'RUIZ' } },
-      { id: 2, name: 'ana@x', servidor: null },
-    ]);
-    await expect(servicio.usuarios()).resolves.toEqual([
-      { id: 2, nombre: 'ana@x' },
-      { id: 3, nombre: 'ZOE RUIZ' },
-    ]);
-  });
 });
 
 describe('textoCambios y fechaHoraExcel', () => {
@@ -332,20 +328,16 @@ describe('FiltrosAuditoriaDto / ListarAuditoriaDto', () => {
         limite: '25',
         desde: '2026-11-01',
         accion: 'documentos',
-        usuarioId: '5',
-        servidor: 'JUAN LOPEZ',
       }),
     ).resolves.toHaveLength(0);
   });
 
-  it.each([
-    { desde: '01/11/2026' },
-    { accion: 'otro' },
-    { limite: '500' },
-    { usuarioId: '0' },
-  ])('rechaza %j', async (datos) => {
-    expect((await validar(datos)).length).toBeGreaterThan(0);
-  });
+  it.each([{ desde: '01/11/2026' }, { accion: 'otro' }, { limite: '500' }])(
+    'rechaza %j',
+    async (datos) => {
+      expect((await validar(datos)).length).toBeGreaterThan(0);
+    },
+  );
 
   it('la exportación no pide paginación', async () => {
     const errores = await validate(

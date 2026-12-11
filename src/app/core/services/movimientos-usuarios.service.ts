@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { descargaArchivo } from './descarga-archivo';
 
 /** Tipo de acción que se filtra en la pantalla. */
-export type AccionAuditoria = 'cambios' | 'altas' | 'sesiones' | 'accesos' | 'documentos';
+export type AccionAuditoria = 'cambios' | 'altas' | 'bajas' | 'sesiones' | 'accesos' | 'documentos';
 
 export interface CambioAuditado {
   /** Nombre legible del dato («Nivel del cargo»). */
@@ -46,11 +46,6 @@ export interface AuditoriaPagina {
   filas: FilaAuditoria[];
 }
 
-export interface UsuarioAuditoria {
-  id: number;
-  nombre: string;
-}
-
 export interface FiltrosAuditoria {
   buscar?: string;
   /** YYYY-MM-DD */
@@ -58,9 +53,6 @@ export interface FiltrosAuditoria {
   /** YYYY-MM-DD */
   hasta?: string;
   accion?: AccionAuditoria | '';
-  usuarioId?: number | null;
-  /** Servidor público afectado (nombre o CURP). */
-  servidor?: string;
 }
 
 export interface ConsultaAuditoria extends FiltrosAuditoria {
@@ -79,8 +71,6 @@ export class MovimientosUsuariosService {
     if (consulta.desde) params = params.set('desde', consulta.desde);
     if (consulta.hasta) params = params.set('hasta', consulta.hasta);
     if (consulta.accion) params = params.set('accion', consulta.accion);
-    if (consulta.usuarioId) params = params.set('usuarioId', consulta.usuarioId);
-    if (consulta.servidor) params = params.set('servidor', consulta.servidor);
     return params;
   }
 
@@ -90,11 +80,6 @@ export class MovimientosUsuariosService {
       .set('inicio', consulta.inicio)
       .set('limite', consulta.limite);
     return this.http.get<AuditoriaPagina>(this.base, { params });
-  }
-
-  /** Usuarios que tienen movimientos (para el filtro). */
-  usuarios(): Observable<UsuarioAuditoria[]> {
-    return this.http.get<UsuarioAuditoria[]>(`${this.base}/usuarios`);
   }
 
   /** Excel con todo lo que cumple los filtros (sin paginar). */

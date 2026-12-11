@@ -438,7 +438,9 @@ body,
   justify-content: center;
 }
 
-.ag-cell.celda-centrada .ag-cell-wrapper {
+.ag-cell.celda-centrada .ag-cell-wrapper,
+.ag-cell.celda-centrada .ag-cell-value {
+  display: flex;
   justify-content: center;
   width: 100%;
 }

@@ -98,7 +98,7 @@ describe('MovimientoDetalle', () => {
 });
 
 describe('MovimientosUsuarios', () => {
-  const servicio = { listar: vi.fn(), usuarios: vi.fn(), excel: vi.fn() };
+  const servicio = { listar: vi.fn(), excel: vi.fn() };
   const toast = { success: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
 
   const crear = (): any => {
@@ -109,7 +109,6 @@ describe('MovimientosUsuarios', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     servicio.listar.mockReturnValue(of({ total: 0, filas: [] }));
-    servicio.usuarios.mockReturnValue(of([{ id: 8, nombre: 'ANA PÉREZ' }]));
     TestBed.configureTestingModule({
       providers: [
         { provide: MovimientosUsuariosService, useValue: servicio },
@@ -118,7 +117,7 @@ describe('MovimientosUsuarios', () => {
     });
   });
 
-  it('al abrir carga la primera página y la lista de usuarios', () => {
+  it('al abrir carga la primera página', () => {
     servicio.listar.mockReturnValue(of({ total: 25, filas: [fila(1), fila(2)] }));
     const c = crear();
     expect(servicio.listar).toHaveBeenCalledWith(
@@ -127,7 +126,6 @@ describe('MovimientosUsuarios', () => {
     expect(c.total()).toBe(25);
     expect(c.filas().length).toBe(2);
     expect(c.yaCargo()).toBe(true);
-    expect(c.usuarios()).toEqual([{ id: 8, nombre: 'ANA PÉREZ' }]);
   });
 
   it('si falla muestra el error del servidor y permite reintentar', () => {
@@ -153,40 +151,21 @@ describe('MovimientosUsuarios', () => {
     );
   });
 
-  it('los filtros (periodo, acción, usuario) se mandan al servidor y regresan a la primera página', () => {
+  it('los filtros (fecha y acción) se mandan al servidor y regresan a la primera página', () => {
     const c = crear();
     c.irAPagina(3);
     c.cambiarRango({ inicio: '2026-11-01', fin: '2026-11-30' });
     c.cambiarAccion({ target: { value: 'accesos' } } as unknown as Event);
-    c.cambiarUsuario({ target: { value: '8' } } as unknown as Event);
     expect(c.pagina()).toBe(0);
-    expect(c.filtros()).toBe(3);
+    expect(c.filtros()).toBe(2);
     expect(servicio.listar).toHaveBeenLastCalledWith(
       expect.objectContaining({
         inicio: 0,
         desde: '2026-11-01',
         hasta: '2026-11-30',
         accion: 'accesos',
-        usuarioId: 8,
       }),
     );
-  });
-
-  it('el servidor público afectado espera a que termine de escribir', () => {
-    vi.useFakeTimers();
-    try {
-      const c = crear();
-      servicio.listar.mockClear();
-      c.escribirServidor({ target: { value: ' LOGJ8001 ' } } as unknown as Event);
-      expect(servicio.listar).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(400);
-      expect(servicio.listar).toHaveBeenCalledWith(
-        expect.objectContaining({ servidor: 'LOGJ8001' }),
-      );
-      expect(c.filtros()).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('la búsqueda espera a que termine de escribir', () => {
@@ -203,23 +182,15 @@ describe('MovimientosUsuarios', () => {
     }
   });
 
-  it('limpiar filtros quita búsqueda y filtros, incluido el servidor público', () => {
-    vi.useFakeTimers();
-    try {
-      const c = crear();
-      c.cambiarAccion({ target: { value: 'altas' } } as unknown as Event);
-      c.escribirServidor({ target: { value: 'ana' } } as unknown as Event);
-      vi.advanceTimersByTime(400);
-      c.limpiarFiltros();
-      expect(c.filtros()).toBe(0);
-      expect(c.hayFiltros()).toBe(false);
-      expect(c.textoServidor()).toBe('');
-      expect(servicio.listar).toHaveBeenLastCalledWith(
-        expect.objectContaining({ accion: '', servidor: '' }),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
+  it('limpiar filtros quita búsqueda y filtros', () => {
+    const c = crear();
+    c.cambiarAccion({ target: { value: 'altas' } } as unknown as Event);
+    c.limpiarFiltros();
+    expect(c.filtros()).toBe(0);
+    expect(c.hayFiltros()).toBe(false);
+    expect(servicio.listar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accion: '', desde: '', buscar: '' }),
+    );
   });
 
   it('una respuesta vieja no pisa a la más reciente', () => {

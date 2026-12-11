@@ -10,7 +10,7 @@ import {
   WhereOptions,
 } from 'sequelize';
 import { condicionPorPalabras, contiene, palabrasDe } from '../common/busqueda';
-import { ZONA_MEXICO } from '../common/fechas';
+import { ZONA_MEXICO, inicioDelDiaMexico, sumarDias } from '../common/fechas';
 import { ActivityLog } from '../database/models/activity-log.model';
 import { Audit } from '../database/models/audit.model';
 import { Declaracion } from '../database/models/declaracion.model';
@@ -166,20 +166,20 @@ export class MovimientosUsuariosService {
     ];
 
     if (dto.desde) {
-      condiciones.push({ createdAt: { [Op.gte]: `${dto.desde} 00:00:00` } });
+      condiciones.push({
+        createdAt: { [Op.gte]: inicioDelDiaMexico(dto.desde) },
+      });
     }
     if (dto.hasta) {
-      condiciones.push({ createdAt: { [Op.lte]: `${dto.hasta} 23:59:59` } });
+      condiciones.push({
+        createdAt: { [Op.lt]: inicioDelDiaMexico(sumarDias(dto.hasta, 1)) },
+      });
     }
     if (dto.accion) {
       condiciones.push({ event: [...ACCIONES_FILTRO[dto.accion]] });
     }
-    if (dto.usuarioId) condiciones.push({ userId: dto.usuarioId });
-
-    const servidor = await this.condicionServidor(dto.servidor);
-    if (servidor) condiciones.push(servidor);
-
     // Cada palabra debe aparecer en algún campo (no necesariamente el mismo).
+    const porPalabra: WhereOptions[] = [];
     for (const palabra of palabrasDe(dto.buscar)) {
       const like = contiene(palabra);
       const usuarios = await this.usuariosConNombre(palabra);
@@ -191,7 +191,13 @@ export class MovimientosUsuariosService {
       if (/^\d+$/.test(palabra)) {
         alternativas.push({ auditableId: Number(palabra) });
       }
-      condiciones.push({ [Op.or]: alternativas });
+      porPalabra.push({ [Op.or]: alternativas });
+    }
+    if (porPalabra.length) {
+      // O bien el texto es el nombre o la CURP del servidor público afectado.
+      const servidor = await this.condicionServidor(dto.buscar);
+      const datos: WhereOptions = { [Op.and]: porPalabra };
+      condiciones.push(servidor ? { [Op.or]: [datos, servidor] } : datos);
     }
 
     return { [Op.and]: condiciones };
@@ -238,8 +244,7 @@ export class MovimientosUsuariosService {
       limit: MAX_SERVIDORES_FILTRO,
     });
     const ids = servidores.map((s) => s.id);
-    // Sin coincidencias: ningún movimiento.
-    if (!ids.length) return { id: 0 };
+    if (!ids.length) return null;
 
     const [declaraciones, usuarios] = await Promise.all([
       this.declaracionModel.findAll({
@@ -527,34 +532,5 @@ export class MovimientosUsuariosService {
       });
     }
     return motivos;
-  }
-
-  /** Usuarios con movimientos en la bitácora, para el filtro por usuario. */
-  async usuarios(): Promise<{ id: number; nombre: string }[]> {
-    const ids = await this.auditModel.findAll({
-      attributes: ['userId'],
-      where: {
-        userId: {
-          [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: USUARIO_EXCLUIDO }],
-        },
-      },
-      group: ['userId'],
-      raw: true,
-    });
-    const usuarios = await this.userModel.findAll({
-      where: {
-        id: ids.map((a) => a.userId).filter((id): id is number => id !== null),
-      },
-      include: [{ model: ServidorPublico, as: 'servidor', paranoid: false }],
-    });
-    return usuarios
-      .map((u) => ({
-        id: u.id,
-        nombre:
-          [u.servidor?.nombre, u.servidor?.primerApellido]
-            .filter(Boolean)
-            .join(' ') || u.name,
-      }))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
 }

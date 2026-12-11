@@ -20,6 +20,8 @@ export interface CeldaDosNivelesParams<T = unknown> extends ICellRendererParams<
   monoSecundario?: boolean;
   /** Muestra todo el texto en varias líneas, sin recortar (usar con autoHeight en la columna). */
   completo?: boolean;
+  /** Los dos niveles al centro de la columna. */
+  centrado?: boolean;
 }
 
 interface Contenido {
@@ -35,6 +37,7 @@ interface Contenido {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AvatarIniciales],
+  host: { '[class.centrado]': 'centrado()' },
   template: `
     @if (avatar()) {
       <app-avatar-iniciales [nombre]="contenido().principal" [iniciales]="contenido().iniciales" />
@@ -64,6 +67,11 @@ interface Contenido {
       width: 100%;
       overflow: hidden;
       padding: 8px 0;
+    }
+
+    :host(.centrado) {
+      justify-content: center;
+      text-align: center;
     }
 
     .textos {
@@ -124,6 +132,7 @@ export class CeldaDosNiveles<T = unknown> implements ICellRendererAngularComp {
   protected readonly mono = signal(false);
   protected readonly igual = signal(false);
   protected readonly completo = signal(false);
+  protected readonly centrado = signal(false);
 
   agInit(params: CeldaDosNivelesParams<T>): void {
     this.refresh(params);
@@ -135,6 +144,7 @@ export class CeldaDosNiveles<T = unknown> implements ICellRendererAngularComp {
     this.mono.set(!!params.monoSecundario);
     this.igual.set(!!params.mismoEstilo);
     this.completo.set(!!params.completo);
+    this.centrado.set(!!params.centrado);
     this.contenido.set(
       fila
         ? {
