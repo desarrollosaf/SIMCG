@@ -1,7 +1,7 @@
 import type { NombreIcono } from '../../shared/icono/icono';
 import { Seccion, puedeVer } from './acceso-por-rol';
 
-// Única fuente de verdad del menú lateral y del buscador global.
+// Única fuente de verdad del menú lateral.
 export interface MenuHoja {
   etiqueta: string;
   ruta: string;
@@ -192,7 +192,7 @@ export interface MenuHojaConGrupo extends MenuHoja {
   grupo: string | null;
 }
 
-/** Lista plana de destinos (para el buscador global). */
+/** Lista plana de destinos de módulos. */
 export function aplanarMenu(entradas: readonly MenuEntrada[]): MenuHojaConGrupo[] {
   return entradas.flatMap((e): MenuHojaConGrupo[] =>
     esGrupo(e) ? e.hijos.map((h) => ({ ...h, grupo: e.etiqueta })) : [{ ...e, grupo: null }],

@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
+import { BuscadorServidores } from './buscador-servidores/buscador-servidores';
 
 function saludoDe(hora: number): string {
   if (hora >= 5 && hora < 12) return 'Buenos días';
@@ -10,10 +11,11 @@ function conMayuscula(texto: string): string {
   return texto.charAt(0).toLocaleUpperCase('es-MX') + texto.slice(1);
 }
 
-/** Portada: saludo, fecha y logo del Congreso. */
+/** Portada: saludo, fecha y buscador de servidores públicos. */
 @Component({
   selector: 'app-home',
   standalone: true,
+  imports: [BuscadorServidores],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

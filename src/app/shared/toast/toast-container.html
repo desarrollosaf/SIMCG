@@ -1,4 +1,12 @@
 <div class="toast-stack">
+  <div class="generando" role="status">
+    @if (generando.activo()) {
+      <div class="toast toast--generando" data-tipo="info">
+        <span class="giro" aria-hidden="true"></span>
+        <span class="toast__mensaje">Generando archivo… Puede tardar unos segundos.</span>
+      </div>
+    }
+  </div>
   @for (toast of toastService.toasts(); track toast.id) {
     <div
       class="toast"

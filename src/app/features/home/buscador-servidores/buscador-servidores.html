@@ -1,0 +1,115 @@
+<div class="buscador">
+  <div class="barra" [class.busca]="cargando()">
+    <input
+      #entrada
+      class="bs-entrada"
+      id="bs-entrada"
+      type="text"
+      maxlength="100"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-haspopup="listbox"
+      aria-label="Buscar servidor público por nombre o CURP"
+      aria-controls="bs-listbox"
+      [attr.aria-expanded]="abierto()"
+      [attr.aria-activedescendant]="activoId()"
+      placeholder="Buscar por nombre o CURP"
+      autocomplete="off"
+      spellcheck="false"
+      [value]="texto()"
+      (input)="escribir($any($event.target).value)"
+      (keydown)="teclado($event)"
+      (focus)="alEnfocar()"
+      (blur)="alDesenfocar()"
+    />
+    <button
+      type="button"
+      class="bs-lupa"
+      aria-label="Buscar"
+      (mousedown)="$event.preventDefault()"
+      (click)="verTodos()"
+    >
+      <app-icono nombre="buscar" />
+    </button>
+  </div>
+
+  @if (abierto()) {
+    <div
+      class="panel"
+      id="bs-listbox"
+      role="listbox"
+      aria-label="Resultados de búsqueda"
+      tabindex="-1"
+      (mousedown)="$event.preventDefault()"
+    >
+      @for (r of resultados(); track r.id; let i = $index) {
+        <div
+          class="op"
+          [id]="r.id"
+          role="option"
+          tabindex="-1"
+          [attr.aria-selected]="i === seleccion()"
+          [class.sel]="i === seleccion()"
+          [style.animation-delay.ms]="i * 40"
+          (click)="ir(r)"
+          (keydown.enter)="ir(r)"
+          (mousemove)="seleccion.set(i)"
+        >
+          <span class="av" aria-hidden="true"><app-icono nombre="usuario" /></span>
+          <span class="tx">
+            <span class="nom">
+              @for (s of r.nombre; track $index) {
+                @if (s.resaltado) {
+                  <mark [textContent]="s.texto"></mark>
+                } @else {
+                  <span [textContent]="s.texto"></span>
+                }
+              }
+            </span>
+            <small class="det">
+              @for (s of r.curp; track $index) {
+                @if (s.resaltado) {
+                  <mark [textContent]="s.texto"></mark>
+                } @else {
+                  <span [textContent]="s.texto"></span>
+                }
+              }
+              @if (r.dependencia.length) {
+                <span aria-hidden="true"> · </span>
+                @for (s of r.dependencia; track $index) {
+                  @if (s.resaltado) {
+                    <mark [textContent]="s.texto"></mark>
+                  } @else {
+                    <span [textContent]="s.texto"></span>
+                  }
+                }
+              }
+            </small>
+          </span>
+        </div>
+      }
+
+      @if (cargando()) {
+        <span class="solo-lector" role="status">Buscando servidores públicos…</span>
+        @for (n of [0, 1, 2]; track n) {
+          <div class="esq" aria-hidden="true">
+            <span class="esq-av"></span>
+            <span class="esq-tx"><span class="esq-l1"></span><span class="esq-l2"></span></span>
+          </div>
+        }
+      } @else if (pocosCaracteres()) {
+        <div class="est" role="status">Escribe al menos 3 caracteres</div>
+      } @else if (error()) {
+        <div class="est" role="alert">No se pudo buscar. Intenta de nuevo.</div>
+      } @else if (sinResultados()) {
+        <div class="est" role="status">Sin resultados</div>
+      }
+
+      @if (hayMas()) {
+        <button type="button" class="mas" tabindex="-1" (click)="verTodos()">
+          Ver los {{ total() }} resultados
+        </button>
+      }
+    </div>
+  }
+</div>

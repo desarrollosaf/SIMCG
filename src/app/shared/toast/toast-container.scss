@@ -130,12 +130,38 @@
   }
 }
 
+// Región vacía (sin archivo en proceso): no deja hueco en la pila.
+.generando:empty {
+  margin-bottom: -0.6rem;
+}
+
+// Espera un poco antes de aparecer: si el archivo sale rápido, no parpadea.
+.toast--generando {
+  animation: toast-in 0.2s 0.3s ease-out both;
+}
+
+.giro {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 3px solid color-mix(in srgb, var(--brand-primary) 20%, transparent);
+  border-top-color: var(--accent-text);
+  border-radius: 50%;
+  animation: gira 0.8s linear infinite;
+}
+
 .toast-entrada {
   animation: toast-in 0.2s ease-out;
 }
 
 .toast-salida {
   animation: toast-out 0.16s ease-in forwards;
+}
+
+@keyframes gira {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes toast-in {
@@ -154,6 +180,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .toast-entrada,
+  .toast--generando,
   .toast-salida {
     animation: none;
   }

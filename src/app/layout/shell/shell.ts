@@ -22,7 +22,6 @@ import {
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { Icono, NombreIcono } from '../../shared/icono/icono';
-import { BuscadorGlobal } from '../buscador-global/buscador-global';
 
 const CLAVE_COLAPSADO = 'simcg.menu.colapsado';
 const ANCHO_ANGOSTO = 980;
@@ -45,7 +44,7 @@ function leerColapsado(): boolean {
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterLink, RouterOutlet, BuscadorGlobal, Icono],
+  imports: [RouterLink, RouterOutlet, Icono],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -177,6 +176,18 @@ export class Shell {
 
   @HostListener('document:keydown', ['$event'])
   protected teclado(evento: KeyboardEvent): void {
+    if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'k') {
+      // No se pierde un formulario a medias: solo se va al inicio si el foco no está en un campo.
+      const el = document.activeElement as HTMLElement | null;
+      const enCampo = !!el?.closest(
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+      );
+      if (!enCampo && this.router.url.split(/[?#]/)[0] !== '/home') {
+        evento.preventDefault();
+        void this.router.navigateByUrl('/home');
+      }
+      return;
+    }
     if (evento.key === 'Escape' && (this.panelGrupo() || this.usuarioAbierto())) {
       this.cerrarPaneles();
     }

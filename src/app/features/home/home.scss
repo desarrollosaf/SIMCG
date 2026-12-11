@@ -1,23 +1,7 @@
+// Sin tarjeta: el saludo y la barra van directo sobre el fondo de la página.
 .portada {
-  display: grid;
-  grid-template-columns: 1fr 1.1fr;
-  align-items: center;
-  gap: 40px;
-  padding: 52px 48px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  box-shadow: var(--shadow-soft);
-
-  img {
-    justify-self: end;
-    width: 100%;
-    max-width: 540px;
-    height: auto;
-    filter: var(--logo-filter);
-    opacity: var(--logo-opacity, 1);
-    mix-blend-mode: var(--logo-blend, normal);
-  }
+  padding: clamp(32px, 11vh, 120px) 0 48px;
+  text-align: center;
 
   h1 {
     margin: 0;
@@ -36,27 +20,22 @@
 }
 
 .portada__sistema {
-  max-width: 34ch;
   margin: 14px 0 0;
   font-size: 1.02rem;
   line-height: 1.5;
   color: var(--muted);
+  text-wrap: balance;
+}
+
+app-buscador-servidores {
+  display: block;
+  max-width: 860px;
+  margin: 36px auto 0;
+  text-align: left;
 }
 
 @media (max-width: 1000px) {
-  .portada {
-    grid-template-columns: 1fr;
-    gap: 28px;
-    padding: 32px 24px;
-
-    img {
-      grid-row: 1;
-      justify-self: start;
-      max-width: 360px;
-    }
-
-    h1 {
-      font-size: 2rem;
-    }
+  .portada h1 {
+    font-size: 2rem;
   }
 }
