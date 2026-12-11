@@ -17,7 +17,6 @@ import {
   ESTATUS_DECLARACION_INICIAL,
   MOTIVO_NO_OBLIGADO_OTRO,
 } from '../database/models/declaracion.model';
-import { EquivalenciaAdscripcion } from '../database/models/equivalencia-adscripcion.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TipoDepartamento } from '../database/models/tipo-departamento.model';
 import { TipoDependencia } from '../database/models/tipo-dependencia.model';
@@ -26,12 +25,7 @@ import { TIPO_MOV_INTERESES } from '../database/models/tipo-movimiento-mcg.model
 import { CrearServidorDto } from '../servidores/dto/crear-servidor.dto';
 import { ServidoresService } from '../servidores/servidores.service';
 import type { ArchivoSubido } from '../common/archivo-subido';
-import {
-  Catalogos,
-  ResolutorAdscripcion,
-  SalidaFila,
-  llaveDe,
-} from './adscripcion';
+import { Catalogos, ResolutorAdscripcion, SalidaFila } from './adscripcion';
 import {
   CAMPOS_SERVIDORES,
   Mapeo,
@@ -265,8 +259,6 @@ export class CargaRegistrosService {
     private readonly direccionModel: typeof TipoDireccion,
     @InjectModel(TipoDepartamento)
     private readonly departamentoModel: typeof TipoDepartamento,
-    @InjectModel(EquivalenciaAdscripcion)
-    private readonly equivalenciaModel: typeof EquivalenciaAdscripcion,
   ) {}
 
   async previsualizar(
@@ -725,26 +717,6 @@ export class CargaRegistrosService {
     };
   }
 
-  // Resolutor con las equivalencias que ya estaban guardadas (ya no se piden nuevas).
-  private async crearResolutor(
-    catalogos: Catalogos,
-  ): Promise<ResolutorAdscripcion> {
-    const guardadas = await this.equivalenciaModel.findAll();
-    const mapa = new Map<string, number>();
-    for (const g of guardadas) {
-      mapa.set(
-        llaveDe({
-          nivel: g.nivel,
-          claveArchivo: g.claveArchivo,
-          nombreArchivo: g.nombreArchivo,
-          contexto: g.contexto,
-        }),
-        Number(g.catalogoId),
-      );
-    }
-    return new ResolutorAdscripcion(catalogos, mapa);
-  }
-
   // Lee el archivo (Excel o CSV), reconoce las columnas por su título e identifica
   // a cada persona por CURP para decidir si el renglón es alta o movimiento.
   async analizar(
@@ -888,10 +860,8 @@ export class CargaRegistrosService {
       const unicos = (campo: string) => [
         ...new Set(todos.map((r) => mayus(r.valores[campo])).filter(Boolean)),
       ];
-      const [resolutor, padron] = await Promise.all([
-        this.crearResolutor(catalogos),
-        this.cargarPadron(unicos('curp'), unicos('rfc')),
-      ]);
+      const resolutor = new ResolutorAdscripcion(catalogos);
+      const padron = await this.cargarPadron(unicos('curp'), unicos('rfc'));
       const registrados = await this.cargarMovimientosRegistrados(
         [...padron.porCurp.values()].map((sp) => Number(sp.id)),
       );

@@ -4,7 +4,6 @@ import {
   EntradaFila,
   ResolutorAdscripcion,
   formaComparable,
-  llaveEquivalencia,
   puntaje,
 } from './adscripcion';
 
@@ -51,8 +50,7 @@ const fila = (sobre: Partial<EntradaFila>): EntradaFila => ({
   ...sobre,
 });
 
-const resolutor = (guardadas: [string, number][] = []) =>
-  new ResolutorAdscripcion(catalogos, new Map(guardadas));
+const resolutor = () => new ResolutorAdscripcion(catalogos);
 
 const actual = (
   dependenciaId: number | null,
@@ -269,59 +267,6 @@ describe('ResolutorAdscripcion', () => {
       departamentoId: null,
     });
     expect(s.avisos[0]).toContain('no pertenece a la dependencia');
-  });
-
-  it('usa las equivalencias guardadas (clave + nombre)', () => {
-    const llave = llaveEquivalencia(
-      'dependencia',
-      '77',
-      'MARCIANOS UNIDOS',
-      '',
-    );
-    const r = resolutor([[llave, 8]]);
-    const s = r.resolverFila(
-      fila({ cveDependencia: '77', dependencia: 'MARCIANOS UNIDOS' }),
-      null,
-    );
-    expect(s).toMatchObject({ dependenciaId: 8, avisos: [] });
-    // Con otra clave ya no coincide.
-    expect(
-      r.resolverFila(
-        fila({ cveDependencia: '78', dependencia: 'MARCIANOS UNIDOS' }),
-        null,
-      ).dependencia,
-    ).toBe('no_encontrada');
-  });
-
-  it('una equivalencia guardada puede ser "sin departamento" (0)', () => {
-    const llave = llaveEquivalencia(
-      'departamento',
-      '',
-      'OFICINA X',
-      'LEGISLATURA>GRUPO PARLAMENTARIO DEL P. T.',
-    );
-    const s = resolutor([[llave, 0]]).resolverFila(
-      fila({
-        dependencia: 'LEGISLATURA',
-        direccion: 'GRUPO PARLAMENTARIO DEL P. T.',
-        departamento: 'OFICINA X',
-      }),
-      null,
-    );
-    expect(s).toMatchObject({
-      direccionId: 54,
-      departamentoId: null,
-      avisos: [],
-    });
-  });
-
-  it('descarta una equivalencia guardada cuyo id ya no existe en el catálogo', () => {
-    const llave = llaveEquivalencia('dependencia', '', 'LEGISLATURA', '');
-    const s = resolutor([[llave, 999]]).resolverFila(
-      fila({ dependencia: 'LEGISLATURA' }),
-      null,
-    );
-    expect(s.dependenciaId).toBe(8);
   });
 
   it('dos opciones iguales en el catálogo son ambiguas: no se encuentra', () => {

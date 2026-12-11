@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import { Op } from 'sequelize';
 import * as XLSX from 'xlsx-js-style';
 import { Declaracion } from '../database/models/declaracion.model';
-import { EquivalenciaAdscripcion } from '../database/models/equivalencia-adscripcion.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
 import { TipoDepartamento } from '../database/models/tipo-departamento.model';
 import { TipoDependencia } from '../database/models/tipo-dependencia.model';
@@ -103,7 +102,6 @@ describe('CargaRegistrosService', () => {
   const dependenciaModel = modeloCatalogo();
   const direccionModel = modeloCatalogo();
   const departamentoModel = modeloCatalogo();
-  const equivalenciaModel = modeloCatalogo();
 
   // Servidor público que ya está en el padrón (misma persona del renglón base).
   const existente = (sobre: Record<string, unknown> = {}) => ({
@@ -150,12 +148,7 @@ describe('CargaRegistrosService', () => {
     servidorModel.findAll.mockResolvedValue([]);
     declaracionModel.findAll.mockResolvedValue([]);
     declaracionModel.count.mockResolvedValue(0);
-    for (const m of [
-      dependenciaModel,
-      direccionModel,
-      departamentoModel,
-      equivalenciaModel,
-    ]) {
+    for (const m of [dependenciaModel, direccionModel, departamentoModel]) {
       m.findAll.mockResolvedValue([]);
       m.findOne.mockResolvedValue(null);
     }
@@ -184,10 +177,6 @@ describe('CargaRegistrosService', () => {
         {
           provide: getModelToken(TipoDepartamento),
           useValue: departamentoModel,
-        },
-        {
-          provide: getModelToken(EquivalenciaAdscripcion),
-          useValue: equivalenciaModel,
         },
       ],
     }).compile();
@@ -1401,24 +1390,6 @@ describe('CargaRegistrosService', () => {
       expect(r.filas[0].datos?.direccion).toBe(
         'DIRECCION DE RECURSOS MATERIALES',
       );
-    });
-
-    it('las equivalencias guardadas antes se siguen aplicando sin aviso', async () => {
-      catalogos();
-      equivalenciaModel.findAll.mockResolvedValue([
-        {
-          nivel: 'direccion',
-          claveArchivo: '20001',
-          nombreArchivo: 'DIRECCION RARISIMA',
-          contexto: 'SECRETARIA DE ASUNTOS PARLAMENTARIOS',
-          catalogoId: 11,
-        },
-      ]);
-      const r = await service.previsualizar(
-        excel([DATOS({ 13: 'DIRECCION RARISIMA' })]),
-      );
-      expect(r.validas).toBe(1);
-      expect(r.filas[0].avisos).toEqual([]);
     });
 
     it('si falta una columna obligatoria avisa y permite elegir la columna a mano', async () => {

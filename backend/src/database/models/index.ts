@@ -3,7 +3,6 @@ import { ActivityLog } from './activity-log.model';
 import { Declaracion } from './declaracion.model';
 import { DocumentoSat } from './documento-sat.model';
 import { EnvioCorreo } from './envio-correo.model';
-import { EquivalenciaAdscripcion } from './equivalencia-adscripcion.model';
 import { EstatusDeclaracion } from './estatus-declaracion.model';
 import { Folio } from './folio.model';
 import { Libro } from './libro.model';
@@ -47,7 +46,6 @@ export const MODELOS_SERVIDORES = [
   EnvioCorreo,
   Libro,
   ActivityLog,
-  EquivalenciaAdscripcion,
   LugarIp,
 ];
 

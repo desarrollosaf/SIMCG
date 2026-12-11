@@ -1,8 +1,7 @@
-import type { NivelAdscripcion } from '../database/models/equivalencia-adscripcion.model';
 import { normalizarTitulo } from '../common/texto';
 import { parecido } from './columnas-servidores';
 
-export type { NivelAdscripcion };
+export type NivelAdscripcion = 'dependencia' | 'direccion' | 'departamento';
 
 export interface ItemCatalogo {
   id: number;
@@ -102,39 +101,6 @@ export function puntaje(a: string, b: string): number {
 // Puntaje mínimo para aceptar sola una coincidencia aproximada.
 export const UMBRAL_APROXIMADO = 0.7;
 
-const recortar = (texto: string, max: number) => texto.slice(0, max);
-
-export const normalizarClave = (clave: string) =>
-  recortar(normalizarTitulo(clave), 60);
-
-// Componentes normalizados de una equivalencia (tal como se guardan en la tabla).
-export function camposLlave(
-  nivel: NivelAdscripcion,
-  clave: string,
-  nombre: string,
-  contexto: string,
-) {
-  return {
-    nivel,
-    claveArchivo: normalizarClave(clave),
-    nombreArchivo: recortar(normalizarTitulo(nombre), 191),
-    contexto: recortar(normalizarTitulo(contexto), 191),
-  };
-}
-
-export function llaveDe(c: ReturnType<typeof camposLlave>): string {
-  return [c.nivel, c.claveArchivo, c.nombreArchivo, c.contexto].join('|');
-}
-
-export function llaveEquivalencia(
-  nivel: NivelAdscripcion,
-  clave: string,
-  nombre: string,
-  contexto: string,
-): string {
-  return llaveDe(camposLlave(nivel, clave, nombre, contexto));
-}
-
 export interface EntradaFila {
   // Texto del archivo (vacío si no hay columna o dato).
   idDependencia: string;
@@ -178,9 +144,7 @@ interface Hallazgo {
 interface ParametrosBusqueda {
   nivel: NivelAdscripcion;
   idTexto: string;
-  clave: string;
   nombre: string;
-  contexto: string;
   candidatos: ItemCatalogo[];
   amplios?: ItemCatalogo[];
   igualA?: string;
@@ -205,11 +169,7 @@ const sinNulos = (n: number | null | undefined) => n ?? null;
  * umbral y no hay empate) y deja un aviso cuando fue aproximada o no se encontró.
  */
 export class ResolutorAdscripcion {
-  constructor(
-    private readonly catalogos: Catalogos,
-    // llave -> id del catálogo (0 = ninguno), de la tabla de equivalencias ya guardadas.
-    private readonly guardadas: Map<string, number> = new Map(),
-  ) {}
+  constructor(private readonly catalogos: Catalogos) {}
 
   resolverFila(e: EntradaFila, actual: AdscripcionActual | null): SalidaFila {
     const avisos: string[] = [];
@@ -217,9 +177,7 @@ export class ResolutorAdscripcion {
     const dep = this.hallar({
       nivel: 'dependencia',
       idTexto: e.idDependencia,
-      clave: e.cveDependencia,
       nombre: e.dependencia,
-      contexto: '',
       candidatos: this.catalogos.dependencias,
     });
 
@@ -254,9 +212,7 @@ export class ResolutorAdscripcion {
       const dir = this.hallar({
         nivel: 'direccion',
         idTexto: e.idDireccion,
-        clave: e.cveDireccion,
         nombre: e.direccion,
-        contexto: dep.texto,
         candidatos: this.catalogos.direcciones.filter(
           (d) => dependenciaId === null || d.dependenciaId === dependenciaId,
         ),
@@ -284,16 +240,13 @@ export class ResolutorAdscripcion {
       }
 
       // --- Departamento
-      const textoDireccion = e.direccion || e.idDireccion;
       const enDependencia = this.catalogos.departamentos.filter(
         (d) => dependenciaId === null || d.dependenciaId === dependenciaId,
       );
       const depto = this.hallar({
         nivel: 'departamento',
         idTexto: e.idDepartamento,
-        clave: e.cveDepartamento,
         nombre: e.departamento,
-        contexto: `${dep.texto}>${textoDireccion}`,
         candidatos: enDependencia.filter(
           (d) => !direccionId || d.direccionId === direccionId,
         ),
@@ -408,27 +361,14 @@ export class ResolutorAdscripcion {
       texto: p.nombre,
     });
 
-    // 1. Lo que se confirmó en cargas anteriores.
-    const guardada = this.guardadas.get(
-      llaveEquivalencia(p.nivel, p.clave, p.nombre, p.contexto),
-    );
-    if (guardada !== undefined) {
-      if (guardada === 0 && p.nivel !== 'dependencia') {
-        return encontrado(null, false);
-      }
-      if (guardada > 0 && this.lista(p.nivel).some((c) => c.id === guardada)) {
-        return encontrado(guardada, false);
-      }
-    }
-
-    // 2. Mismo nombre que en el catálogo (dentro de lo que le corresponde).
+    // 1. Mismo nombre que en el catálogo (dentro de lo que le corresponde).
     const exactas = p.candidatos.filter(
       (c) => puntaje(c.nombre, p.nombre) === 1,
     );
     if (exactas.length === 1) return encontrado(exactas[0].id, false);
     if (exactas.length > 1) return noEncontrado; // ambiguo
 
-    // 3. Mismo nombre, pero en otra dirección de la misma dependencia.
+    // 2. Mismo nombre, pero en otra dirección de la misma dependencia.
     const ids = new Set(p.candidatos.map((c) => c.id));
     const fuera = (p.amplios ?? []).filter(
       (c) => !ids.has(c.id) && puntaje(c.nombre, p.nombre) === 1,
@@ -438,7 +378,7 @@ export class ResolutorAdscripcion {
     }
     if (fuera.length > 1) return noEncontrado;
 
-    // 4. Departamento que se llama igual que su dirección y el catálogo no tiene departamentos.
+    // 3. Departamento que se llama igual que su dirección y el catálogo no tiene departamentos.
     if (
       p.nivel === 'departamento' &&
       p.candidatos.length === 0 &&
@@ -448,7 +388,7 @@ export class ResolutorAdscripcion {
       return encontrado(null, false);
     }
 
-    // 5. Lo más parecido, si supera el umbral y no hay empate.
+    // 4. Lo más parecido, si supera el umbral y no hay empate.
     const puntuados = [
       ...p.candidatos,
       ...(p.amplios ?? []).filter((c) => !ids.has(c.id)),
