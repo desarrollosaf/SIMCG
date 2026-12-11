@@ -16,7 +16,11 @@ import {
   TIPO_CORREO_PREVENTIVO,
   TIPO_CORREO_REMISION,
 } from '../database/models/envio-correo.model';
-import { respuestaExcel, respuestaPdf } from '../documentos/respuestas';
+import {
+  nombreExcel,
+  respuestaExcel,
+  respuestaPdf,
+} from '../documentos/respuestas';
 import {
   OficioOmisoDto,
   OficioPreventivoDto,
@@ -80,13 +84,6 @@ export class DeteccionController {
     return respuestaPdf(pdf.buffer, pdf.nombre);
   }
 
-  /** Si los correos salen de verdad o se quedan en desarrollo (para avisar antes de enviar). */
-  @Get('envios/modo')
-  @Roles(...ROLES_DETECCION)
-  modoEnvios() {
-    return this.oficios.modoEnvios();
-  }
-
   @Post('preventivos/:declaracionId/correo')
   @Roles(...ROLES_DETECCION)
   async correoPreventivo(
@@ -108,6 +105,11 @@ export class DeteccionController {
       query.fecha_inicio,
       query.fecha_fin,
     );
-    return respuestaExcel(buffer, 'correo.xlsx');
+    const reporte =
+      query.tipo === 'PREVENTIVO' ? 'oficios-preventivos' : 'oficios-omisos';
+    return respuestaExcel(
+      buffer,
+      nombreExcel(reporte, query.fecha_inicio, query.fecha_fin),
+    );
   }
 }

@@ -118,7 +118,7 @@ describe('modales de reportes', () => {
         fechaPadron: '2026-11-15',
         soporte: 'Padrón',
       });
-      expect(abrir).toHaveBeenCalledWith('blob:prueba', '_blank');
+      expect(abrir).toHaveBeenCalledWith('', '_blank');
       expect(cerrado).toHaveBeenCalled();
     });
 
@@ -165,7 +165,7 @@ describe('modales de reportes', () => {
         folio: '0200',
         fechaOficio: '2026-11-25',
       });
-      expect(abrir).toHaveBeenCalledWith('blob:prueba', '_blank');
+      expect(abrir).toHaveBeenCalledWith('', '_blank');
     });
   });
 

@@ -3,13 +3,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-/** real: salen a los correos reales; pruebas: quedan en el buzón local; apagado: no sale nada. */
-export type ModoEnvio = 'real' | 'pruebas' | 'apagado';
-
 export interface ResumenDestinatarios {
   total: number;
   omitidosConclusion: number;
-  modo: ModoEnvio;
 }
 
 export interface EstadoEnvio {
@@ -20,7 +16,8 @@ export interface EstadoEnvio {
   enviados: number;
   fallidos: number;
   errores: string[];
-  modo: ModoEnvio;
+  /** Mensaje del primer fallo. */
+  motivo: string | null;
   inicio: string;
   fin: string | null;
 }

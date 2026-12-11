@@ -1,6 +1,16 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { AuthService } from '../../core/services/auth.service';
 
+function saludoDe(hora: number): string {
+  if (hora >= 5 && hora < 12) return 'Buenos días';
+  return hora >= 12 && hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+}
+
+function conMayuscula(texto: string): string {
+  return texto.charAt(0).toLocaleUpperCase('es-MX') + texto.slice(1);
+}
+
+/** Portada: saludo, fecha y logo del Congreso. */
 @Component({
   selector: 'app-home',
   standalone: true,
@@ -8,11 +18,26 @@ import { AuthService } from '../../core/services/auth.service';
   styleUrl: './home.scss',
 })
 export class Home {
-  protected readonly user;
+  private readonly user = inject(AuthService).currentUser;
+  private readonly ahora = new Date();
 
-  constructor() {
-    const authService = inject(AuthService);
+  protected readonly saludo = saludoDe(this.ahora.getHours());
 
-    this.user = authService.currentUser;
-  }
+  /** «Jueves 10 de diciembre de 2026». */
+  protected readonly fecha = conMayuscula(
+    new Intl.DateTimeFormat('es-MX', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+      .format(this.ahora)
+      .replace(',', ''),
+  );
+
+  /** Primer nombre, con mayúscula inicial (en la base viene todo en mayúsculas). */
+  protected readonly nombre = computed(() => {
+    const [primero = ''] = (this.user()?.nombre ?? '').trim().split(/\s+/);
+    return conMayuscula(primero.toLocaleLowerCase('es-MX'));
+  });
 }

@@ -258,7 +258,7 @@ export class ReportesAclaraciones {
     this.servidores.pdfDeclaracion(fila.servidorId, fila.id, false).subscribe({
       next: (blob) => {
         this.terminarPdf();
-        abrirPdf(blob);
+        abrirPdf(blob, `declaracion-publica-${fila.id}.pdf`);
       },
       error: (err: unknown) => {
         this.terminarPdf();

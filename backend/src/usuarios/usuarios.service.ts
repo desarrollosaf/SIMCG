@@ -260,7 +260,7 @@ export class UsuariosService {
     });
     return this.pdf.generar(html, {
       formato: 'A4',
-      margenes: { top: '3cm', right: '2cm', bottom: '2cm', left: '2cm' },
+      margenes: { top: '3cm', right: '2cm', bottom: '1cm', left: '2cm' },
     });
   }
 

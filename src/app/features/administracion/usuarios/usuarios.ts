@@ -321,12 +321,12 @@ export class Usuarios {
   /** Abre la ficha en una pestaña nueva; si no tiene folio, el backend lo crea. */
   protected verFicha(usuario: UsuarioAcceso): void {
     this.usuariosService.ficha(usuario.id).subscribe({
-      next: (blob) => abrirPdf(blob),
+      next: (blob) => abrirPdf(blob, `ficha-${usuario.curp ?? usuario.id}.pdf`),
       error: (err: HttpErrorResponse) => this.errorFicha(err),
     });
   }
 
-  /** Tras dar acceso se ofrece bajar la ficha (ficha.pdf), como hacía el sistema viejo. */
+  /** Tras dar acceso se ofrece bajar la ficha (ficha-CURP.pdf), como hacía el sistema viejo. */
   protected async ofrecerFicha(usuario: UsuarioAcceso): Promise<void> {
     const aceptado = await this.confirmacion.confirmar({
       tipo: 'exito',
@@ -338,7 +338,7 @@ export class Usuarios {
     if (!aceptado) return;
 
     this.usuariosService.ficha(usuario.id).subscribe({
-      next: (blob) => descargarBlob(blob, 'ficha.pdf'),
+      next: (blob) => descargarBlob(blob, `ficha-${usuario.curp ?? usuario.id}.pdf`),
       error: (err: HttpErrorResponse) => this.errorFicha(err),
     });
   }

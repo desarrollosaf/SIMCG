@@ -32,7 +32,7 @@ describe('ReportesController', () => {
     }
   });
 
-  it('GET general/excel usa el servicio general y se llama general.xlsx', async () => {
+  it('GET general/excel usa el servicio general y lleva el periodo en el nombre', async () => {
     const reportes = { general: jest.fn().mockResolvedValue(Buffer.from('x')) };
     const controlador = new ReportesController(reportes as never, {} as never);
     const r = await controlador.generalExcel({
@@ -43,6 +43,8 @@ describe('ReportesController', () => {
       enviados: 1,
     });
     expect(reportes.general).toHaveBeenCalledTimes(1);
-    expect(r.getHeaders().disposition).toContain('filename="general.xlsx"');
+    expect(r.getHeaders().disposition).toContain(
+      'filename="reporte-general-2026-01-01-a-2026-12-31.xlsx"',
+    );
   });
 });

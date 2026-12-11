@@ -1,7 +1,9 @@
 import {
+  BadGatewayException,
   Injectable,
   Logger,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
@@ -24,12 +26,34 @@ export interface MensajeCorreo {
   adjuntos?: AdjuntoCorreo[];
 }
 
+interface SentInfo {
+  messageId?: string;
+  accepted?: unknown[];
+  rejected?: unknown[];
+  response?: string;
+}
+
 export interface ResultadoEnvio {
-  /** true: ENVIOS_HABILITADOS está apagado y no salió nada a nadie. */
+  /** true: solo con envíos apagados y captura local; no salió a nadie. */
   simulado: boolean;
   /** true: con envíos apagados, el correo quedó en el buzón local de pruebas (Mailpit). */
   capturado?: boolean;
 }
+
+const TIEMPO_CONEXION_MS = 15_000;
+const TIEMPO_SOCKET_MS = 30_000;
+const CODIGOS_SIN_CONEXION = [
+  'ECONNECTION',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ESOCKET',
+  'EDNS',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+];
 
 /** Solo el valor «true» enciende los envíos; ausente o cualquier otro = apagado. */
 export const enviosHabilitados = (config: ConfigService): boolean =>
@@ -47,7 +71,9 @@ export class CorreoService {
   private obtenerTransporte(): Transporter {
     const host = this.config.get<string>('MAIL_HOST');
     if (!host) {
-      throw new ServiceUnavailableException('El correo no está configurado');
+      throw new ServiceUnavailableException(
+        'No se pudo enviar el correo: el correo no está configurado en el sistema. Contacta al administrador.',
+      );
     }
     if (!this.transporte) {
       const puerto = Number(this.config.get<string>('MAIL_PORT') || 587);
@@ -61,6 +87,9 @@ export class CorreoService {
         auth: usuario
           ? { user: usuario, pass: this.config.get<string>('MAIL_PASSWORD') }
           : undefined,
+        connectionTimeout: TIEMPO_CONEXION_MS,
+        greetingTimeout: TIEMPO_CONEXION_MS,
+        socketTimeout: TIEMPO_SOCKET_MS,
       });
     }
     return this.transporte;
@@ -76,18 +105,12 @@ export class CorreoService {
         host,
         port: Number(puerto || 1025),
         secure: false,
+        connectionTimeout: TIEMPO_CONEXION_MS,
+        greetingTimeout: TIEMPO_CONEXION_MS,
+        socketTimeout: TIEMPO_SOCKET_MS,
       });
     }
     return this.captura;
-  }
-
-  /** habilitados: salen al destinatario real; capturados: con envíos apagados van a Mailpit. */
-  modo(): { habilitados: boolean; capturados: boolean } {
-    const habilitados = enviosHabilitados(this.config);
-    const captura = (
-      this.config.get<string>('CORREO_CAPTURA_HOST') ?? ''
-    ).trim();
-    return { habilitados, capturados: !habilitados && captura !== '' };
   }
 
   async enviar(mensaje: MensajeCorreo): Promise<ResultadoEnvio> {
@@ -112,17 +135,72 @@ export class CorreoService {
       this.logger.warn(
         `[ENVIOS_HABILITADOS=false] Correo NO enviado. Para: ${para} | Asunto: ${mensaje.asunto} | Adjuntos: ${adjuntos.join(', ') || 'ninguno'}`,
       );
-      return { simulado: true, capturado: false };
+      throw new ServiceUnavailableException(
+        'No se pudo enviar el correo: el envío de correos no está activado en el sistema. Contacta al administrador.',
+      );
     }
     const transporte = this.obtenerTransporte();
-    const info = (await transporte.sendMail({
-      from: this.config.get<string>('MAIL_FROM') || undefined,
-      to: mensaje.para,
-      subject: mensaje.asunto,
-      html: mensaje.html,
-      attachments: mensaje.adjuntos,
-    })) as { messageId?: string };
+    const destinatarios = ([] as string[]).concat(mensaje.para);
+    let info: SentInfo;
+    try {
+      info = await transporte.sendMail({
+        from: this.config.get<string>('MAIL_FROM') || undefined,
+        to: mensaje.para,
+        subject: mensaje.asunto,
+        html: mensaje.html,
+        attachments: mensaje.adjuntos,
+      });
+    } catch (error) {
+      throw this.falloEnvio(error, destinatarios);
+    }
+    const aceptados = info?.accepted ?? [];
+    const rechazados = info?.rejected ?? [];
+    const normal = (x: unknown) =>
+      (typeof x === 'string' ? x : '').trim().toLowerCase();
+    const rechazadoDestino = destinatarios.some((d) =>
+      rechazados.some((r) => normal(r) === normal(d)),
+    );
+    if (aceptados.length === 0 || rechazadoDestino) {
+      this.logger.error(
+        `El servidor de correo no aceptó el mensaje. Para: ${destinatarios.join(', ')} | aceptados: ${aceptados.length} | rechazados: ${rechazados.join(', ')} | respuesta: ${info?.response ?? ''}`,
+      );
+      throw new UnprocessableEntityException(
+        'No se pudo enviar el correo: el servidor de correo rechazó al destinatario. Revisa que la dirección sea correcta.',
+      );
+    }
     this.logger.log(`Correo enviado (${info.messageId ?? 's/id'})`);
     return { simulado: false, capturado: false };
+  }
+
+  /** Registra el detalle técnico (sin contraseñas) y arma el error claro para la pantalla. */
+  private falloEnvio(error: unknown, destinatarios: string[]): Error {
+    const e = (error ?? {}) as {
+      code?: string;
+      responseCode?: number;
+      response?: string;
+      command?: string;
+    };
+    this.logger.error(
+      `Falló el envío de correo. Para: ${destinatarios.join(', ')} | código: ${e.code ?? 's/c'} | comando: ${e.command ?? 's/c'} | respuesta SMTP: ${e.responseCode ?? ''} ${e.response ?? ''}`.trim(),
+    );
+    const codigo = e.code ?? '';
+    if (codigo === 'EENVELOPE') {
+      return new UnprocessableEntityException(
+        'No se pudo enviar el correo: la dirección del destinatario no es válida o fue rechazada. Revísala e inténtalo de nuevo.',
+      );
+    }
+    if (codigo === 'EAUTH') {
+      return new BadGatewayException(
+        'No se pudo enviar el correo: el usuario o la contraseña de la cuenta de correo del sistema no son válidos. Contacta al administrador.',
+      );
+    }
+    if (CODIGOS_SIN_CONEXION.includes(codigo)) {
+      return new BadGatewayException(
+        'No se pudo enviar el correo: no hay conexión con el servidor de correo. Inténtalo más tarde o contacta al administrador.',
+      );
+    }
+    return new BadGatewayException(
+      'No se pudo enviar el correo. Inténtalo más tarde o contacta al administrador.',
+    );
   }
 }

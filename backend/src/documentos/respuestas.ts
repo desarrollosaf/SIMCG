@@ -1,5 +1,6 @@
 import { StreamableFile } from '@nestjs/common';
 import * as path from 'path';
+import { hoyMexico } from '../common/fechas';
 
 export const TIPO_XLSX =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -38,6 +39,16 @@ export function respuestaPdf(
     disposition: dispositionDe(nombre, inline ? 'inline' : 'attachment'),
     length: buffer.length,
   });
+}
+
+/** Nombre de Excel que dice qué es y de cuándo: del periodo si lo hay, si no del día de hoy. */
+export function nombreExcel(
+  reporte: string,
+  inicio?: string,
+  fin?: string,
+): string {
+  const fecha = inicio && fin ? `${inicio}-a-${fin}` : hoyMexico();
+  return `${reporte}-${fecha}.xlsx`;
 }
 
 /** Excel (.xlsx) listo para descargar desde un controlador. */

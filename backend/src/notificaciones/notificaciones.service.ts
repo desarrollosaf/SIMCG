@@ -38,15 +38,11 @@ export interface Destinatario {
   nombre: string;
 }
 
-/** real: salen a los correos reales; pruebas: quedan en Mailpit; apagado: solo log. */
-export type ModoEnvio = 'real' | 'pruebas' | 'apagado';
-
 export interface ResumenDestinatarios {
   /** Quienes recibirán el correo. */
   total: number;
   /** Se omiten: su última declaración es la conclusión. */
   omitidosConclusion: number;
-  modo: ModoEnvio;
 }
 
 export interface EstadoEnvio {
@@ -58,7 +54,8 @@ export interface EstadoEnvio {
   fallidos: number;
   /** Correos que fallaron (los primeros). */
   errores: string[];
-  modo: ModoEnvio;
+  /** Mensaje del primer fallo, para mostrarlo en pantalla. */
+  motivo: string | null;
   inicio: string;
   fin: string | null;
 }
@@ -83,11 +80,6 @@ export class NotificacionesService {
     private readonly config: ConfigService,
     private readonly registroAuditoria: RegistroAuditoriaService,
   ) {}
-
-  private modo(): ModoEnvio {
-    const { habilitados, capturados } = this.correo.modo();
-    return habilitados ? 'real' : capturados ? 'pruebas' : 'apagado';
-  }
 
   /** Usuarios con correo de la dependencia (y dirección) y los omitidos por conclusión. */
   private async buscar(filtro: DestinatariosDto): Promise<{
@@ -172,7 +164,6 @@ export class NotificacionesService {
     return {
       total: destinatarios.length,
       omitidosConclusion,
-      modo: this.modo(),
     };
   }
 
@@ -219,7 +210,7 @@ export class NotificacionesService {
       enviados: 0,
       fallidos: 0,
       errores: [],
-      modo: this.modo(),
+      motivo: null,
       inicio: new Date().toISOString(),
       fin: null,
     };
@@ -229,7 +220,7 @@ export class NotificacionesService {
       this.envios.delete(primero);
     }
     this.logger.log(
-      `Notificación "${dto.encabezado}" iniciada por el usuario ${actorId}: ${envio.total} destinatarios (modo ${envio.modo})`,
+      `Notificación "${dto.encabezado}" iniciada por el usuario ${actorId}: ${envio.total} destinatarios`,
     );
 
     void this.procesar(envio, destinatarios, dto, adjunto, actorId);
@@ -272,7 +263,8 @@ export class NotificacionesService {
           ),
         );
         resultados.forEach((r, j) => {
-          if (r.status === 'fulfilled') {
+          // Un resultado simulado (envíos apagados) no salió a nadie: cuenta como fallido.
+          if (r.status === 'fulfilled' && !r.value?.simulado) {
             envio.enviados++;
             return;
           }
@@ -280,7 +272,13 @@ export class NotificacionesService {
           if (envio.errores.length < MAX_ERRORES_VISIBLES) {
             envio.errores.push(lote[j].correo);
           }
-          const motivo = r.reason instanceof Error ? r.reason.message : '';
+          const motivo =
+            r.status === 'rejected'
+              ? r.reason instanceof Error
+                ? r.reason.message
+                : ''
+              : 'No se pudo enviar el correo: el envío de correos no está activado en el sistema. Contacta al administrador.';
+          envio.motivo ??= motivo || 'No se pudo enviar el correo.';
           this.logger.warn(`No se pudo enviar a ${lote[j].correo}: ${motivo}`);
         });
       }
@@ -289,6 +287,7 @@ export class NotificacionesService {
         `El envío ${envio.id} se interrumpió: ${error instanceof Error ? error.message : ''}`,
       );
       envio.fallidos = envio.total - envio.enviados;
+      envio.motivo ??= 'El envío se interrumpió.';
     } finally {
       envio.estado = 'terminado';
       envio.fin = new Date().toISOString();
@@ -302,7 +301,6 @@ export class NotificacionesService {
           total: envio.total,
           enviados: envio.enviados,
           fallidos: envio.fallidos,
-          modo: envio.modo,
         },
       });
       this.logger.log(

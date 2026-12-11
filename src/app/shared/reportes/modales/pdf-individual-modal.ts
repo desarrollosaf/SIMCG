@@ -57,7 +57,7 @@ export class PdfIndividualModal {
       .subscribe({
         next: (pdf) => {
           this.guardando.set(false);
-          abrirPdf(pdf);
+          abrirPdf(pdf, `situacion-servidor-publico-${this.servidor().curp}.pdf`);
           this.cerrar.emit();
         },
         error: (err: unknown) => {

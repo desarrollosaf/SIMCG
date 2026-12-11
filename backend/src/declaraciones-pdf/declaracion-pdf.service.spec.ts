@@ -48,15 +48,14 @@ describe('encabezado y pie', () => {
     expect(html).toContain('left:16mm;top:10mm;width:270mm');
   });
 
-  it('el pie es "Página X/Y" en helvetica 8 centrado a 282 mm y a 10 mm del margen', () => {
+  it('el pie es "Página X/Y" en helvetica 8, alineado a la izquierda a 762.7 pt', () => {
     const html = pieHtml();
     expect(html).toContain(
       'Página <span class="pageNumber"></span>/<span class="totalPages"></span>',
     );
     expect(html).toContain('font-size:8pt');
-    expect(html).toContain('text-align:center');
-    // 267 mm + 30 mm / 2 = 282 mm.
-    expect(html).toContain('margin:10mm 0 0 267mm;width:30mm');
+    expect(html).toContain('text-align:left');
+    expect(html).toContain('margin:calc(10mm + 0.6pt) 0 0 762.7pt;width:80pt');
   });
 
   it('el documento lleva el título con el año', () => {
@@ -202,7 +201,12 @@ describe('DeclaracionPdfService', () => {
     expect(opciones).toMatchObject({
       formato: 'A4',
       horizontal: true,
-      margenes: { top: '40mm', right: '15mm', bottom: '25mm', left: '8mm' },
+      margenes: {
+        top: '40.39mm',
+        right: '15mm',
+        bottom: '25.23mm',
+        left: '8mm',
+      },
     });
     expect(opciones.pieHtml).toContain('totalPages');
 

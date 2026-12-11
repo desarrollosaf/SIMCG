@@ -59,7 +59,7 @@ describe('DeclaracionesController', () => {
       expect(await controlador.fiscalAclaraciones()).toBe(filas);
     });
 
-    it('los Excel se llaman fiscal.xlsx y aclaraciones-fiscal.xlsx', async () => {
+    it('los Excel llevan el reporte y la fecha en el nombre', async () => {
       const fiscal = {
         excelFiscal: jest.fn().mockResolvedValue(Buffer.from('x')),
         excelAclaraciones: jest.fn().mockResolvedValue(Buffer.from('x')),
@@ -67,9 +67,11 @@ describe('DeclaracionesController', () => {
       const controlador = crear(fiscal);
       const a = await controlador.fiscalExcel();
       const b = await controlador.fiscalAclaracionesExcel();
-      expect(a.getHeaders().disposition).toContain('filename="fiscal.xlsx"');
+      expect(a.getHeaders().disposition).toMatch(
+        /filename="comprobante-fiscal-\d{4}-\d\d-\d\d\.xlsx"/,
+      );
       expect(b.getHeaders().disposition).toContain(
-        'filename="aclaraciones-fiscal.xlsx"',
+        'filename="aclaraciones-fiscal-2',
       );
     });
 

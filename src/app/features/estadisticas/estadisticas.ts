@@ -145,7 +145,7 @@ export class EstadisticasPagina {
         next: (respuesta) => {
           this.exportando.set(false);
           if (respuesta.body) {
-            descargarBlob(respuesta.body, nombreDeContentDisposition(respuesta) ?? 'general.xlsx');
+            descargarBlob(respuesta.body, nombreDeContentDisposition(respuesta) ?? 'reporte-general.xlsx');
           }
         },
         error: (err: unknown) => {

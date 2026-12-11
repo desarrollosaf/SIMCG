@@ -8,6 +8,7 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 import { routes } from './app.routes';
 import { alCrearTransicion } from './core/router/transiciones';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { generandoInterceptor } from './core/interceptors/generando.interceptor';
 import './shared/ag-grid/ag-grid-setup';
 
 export const appConfig: ApplicationConfig = {
@@ -22,6 +23,6 @@ export const appConfig: ApplicationConfig = {
         onViewTransitionCreated: alCrearTransicion,
       }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, generandoInterceptor])),
   ],
 };

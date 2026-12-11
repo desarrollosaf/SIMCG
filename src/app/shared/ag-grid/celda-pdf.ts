@@ -23,6 +23,12 @@ export const TEXTO_SIN_PDF: Record<Exclude<EstadoPdf, 'disponible'>, string> = {
   'sin-permiso': 'SIN PERMISO',
 };
 
+/** `declaracion-publica-123.pdf`, con el número de la declaración de la fila. */
+function nombrePdf(fila: unknown, privada: boolean): string {
+  const id = (fila as { id?: number }).id;
+  return ['declaracion', privada ? 'privada' : 'publica', id].filter(Boolean).join('-') + '.pdf';
+}
+
 /** PDF de la declaración pública y PDF de la declaración privada, en una pestaña nueva. */
 @Component({
   selector: 'app-celda-pdf',
@@ -113,7 +119,7 @@ export class CeldaPdf<T = unknown> implements ICellRendererAngularComp {
     params.pdf(params.data, privada).subscribe({
       next: (blob) => {
         this.generando.set(null);
-        abrirPdf(blob);
+        abrirPdf(blob, nombrePdf(params.data, privada));
       },
       error: (err: unknown) => {
         this.generando.set(null);

@@ -1,41 +1,42 @@
 <style>
+  /* Medidas tomadas del oficio del sistema anterior (DomPDF, Times):
+     texto a 9.8 pt, destinatario a 8.7 pt y c.c.p. a 5.8 pt, interlineado 1.19. */
   .oficio {
-    display: flex;
-    flex-direction: column;
-    min-height: 22.4cm;
+    padding-top: 10.7pt;
   }
   .oficio p {
     margin: 0;
     text-align: justify;
+    word-spacing: 0.15pt;
   }
   .oficio .encabezado {
-    margin: 0 0 1.4em;
+    margin: 0 0 30.9pt;
     text-align: right;
   }
   .oficio .destinatario {
-    margin: 0 0 1em;
-    font-size: 13px;
+    margin: 0 0 10.2pt;
+    font-size: 8.7pt;
     font-weight: bold;
     text-align: left;
   }
   .oficio .espacio {
-    margin-top: 1.1em;
+    margin-top: 1.22em;
+  }
+  .oficio .apartado {
+    margin-top: 22.3pt;
   }
   .oficio .soporte {
     white-space: pre-line;
   }
-  .oficio .cierre {
-    margin-top: auto;
-    break-inside: avoid;
-  }
   .oficio .firma {
-    margin-top: 2.2em;
+    margin-top: 23.4pt;
     text-align: center;
     font-weight: bold;
     break-inside: avoid;
   }
   .oficio .copias {
-    margin-top: 1.6em;
+    margin-top: 9.8pt;
+    font-size: 5.8pt;
     text-align: left;
     break-inside: avoid;
   }
@@ -91,14 +92,14 @@
   </p>
   <p class="espacio soporte">{{ soporte }}</p>
 
-  <p class="espacio">
+  <p class="apartado">
     Lo que hago de su conocimiento con el fin de que, en el ámbito de su
     competencia, se aboque al conocimiento de los hechos, en términos de los
     numerales 34, fracción {{ fraccionFinal }} 94, 95 fracción I y 99 de la Ley
     de Responsabilidades Administrativas del Estado de México y Municipios.
   </p>
 
-  <p class="espacio">
+  <p class="apartado" style="margin-top: 20.8pt">
     Sin otro particular, estoy a sus órdenes para cualquier aclaración al
     respecto.
   </p>

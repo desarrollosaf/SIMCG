@@ -1,4 +1,4 @@
-import { respuestaExcel } from '../documentos/respuestas';
+import { nombreExcel, respuestaExcel } from '../documentos/respuestas';
 import { ReporteGeneralDto, aDependenciaId } from './dto/reportes.dto';
 import { ReportesService } from './reportes.service';
 
@@ -14,5 +14,8 @@ export async function respuestaGeneralExcel(
     tipoMovimientoId: query.tipo_movimiento_id,
     enviados: query.enviados === 1,
   });
-  return respuestaExcel(buffer, 'general.xlsx');
+  return respuestaExcel(
+    buffer,
+    nombreExcel('reporte-general', query.fecha_inicio, query.fecha_fin),
+  );
 }

@@ -6,7 +6,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { Modal } from '../../modal/modal';
 import { Fecha } from '../../fecha/fecha';
 import { noVacio, sinEtiquetas } from '../../utils/validadores';
-import { abrirPdf } from '../../utils/descarga';
+import { abrirPdf, parteDeNombre } from '../../utils/descarga';
 import { nombreFila } from '../reportes-presentacion';
 import { PREFIJO_OFICIO, folioSinPrefijo } from './oficio-omiso-modal';
 
@@ -67,7 +67,7 @@ export class OficioPreventivoModal implements OnInit {
       .subscribe({
         next: (pdf) => {
           this.guardando.set(false);
-          abrirPdf(pdf);
+          abrirPdf(pdf, `oficio-preventivo-${parteDeNombre(v.folio)}.pdf`);
           this.toast.success('Oficio generado.');
           this.cerrar.emit();
         },

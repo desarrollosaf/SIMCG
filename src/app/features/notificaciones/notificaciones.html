@@ -132,15 +132,6 @@
             {{ r.total === 1 ? 'servidor público' : 'servidores públicos' }}{{ textoOmitidos(r) }}.
           </span>
         </p>
-        @if (r.modo !== 'real') {
-          <p class="aviso-modo" role="note">
-            {{
-              r.modo === 'pruebas'
-                ? 'Envíos desactivados: los correos solo llegan al buzón de pruebas.'
-                : 'Envíos desactivados: no sale ningún correo.'
-            }}
-          </p>
-        }
       }
 
       <div class="acciones">
@@ -184,6 +175,9 @@
         </p>
         @if (e.errores.length) {
           <p class="envio__errores">No se pudo enviar a: {{ e.errores.join(', ') }}</p>
+        }
+        @if (e.motivo) {
+          <p class="envio__errores">{{ e.motivo }}</p>
         }
       </div>
     }

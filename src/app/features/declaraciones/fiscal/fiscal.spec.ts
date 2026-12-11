@@ -137,7 +137,7 @@ describe('ReportesFiscal', () => {
     const c = crear('aclaraciones');
     c.verDocumento(fila(3));
     expect(servicio.documentoFiscal).toHaveBeenCalledWith('aclaraciones', 300);
-    expect(abrir).toHaveBeenCalledWith('blob:pdf', '_blank');
+    expect(abrir).toHaveBeenCalledWith('', '_blank');
     expect(c.abriendo()).toBeNull();
   });
 
@@ -174,11 +174,11 @@ describe('ReportesFiscal', () => {
       });
     });
 
-    it('fiscal: archivo de respaldo fiscal.xlsx', () => {
+    it('fiscal: archivo de respaldo comprobante-fiscal.xlsx', () => {
       servicio.excelFiscal.mockReturnValue(of(respuesta(null)));
       crear('fiscal').exportar();
       expect(servicio.excelFiscal).toHaveBeenCalledWith('fiscal');
-      expect(nombres).toEqual(['fiscal.xlsx']);
+      expect(nombres).toEqual(['comprobante-fiscal.xlsx']);
     });
 
     it('aclaraciones: archivo de respaldo aclaraciones-fiscal.xlsx', () => {

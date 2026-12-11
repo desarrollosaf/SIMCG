@@ -12,7 +12,7 @@ describe('Notificaciones', () => {
   const toast = { success: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
   const confirmacion = { confirmar: vi.fn() };
 
-  const resumen = { total: 3, omitidosConclusion: 1, modo: 'pruebas' as const };
+  const resumen = { total: 3, omitidosConclusion: 1 };
   const estado = {
     id: 'abc',
     estado: 'enviando' as const,
@@ -21,7 +21,7 @@ describe('Notificaciones', () => {
     enviados: 0,
     fallidos: 0,
     errores: [],
-    modo: 'pruebas' as const,
+    motivo: null,
     inicio: '2026-12-01T00:00:00Z',
     fin: null,
   };
@@ -113,6 +113,51 @@ describe('Notificaciones', () => {
       expect(c.envio().estado).toBe('terminado');
       expect(toast.success).toHaveBeenCalled();
       expect(c.encabezado()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('si no se envió ninguno avisa que no se pudo enviar, con el motivo', async () => {
+    vi.useFakeTimers();
+    try {
+      const c = crear();
+      llenar(c);
+      confirmacion.confirmar.mockImplementation((o: any) => o.alConfirmar().then(() => true));
+      servicio.estado.mockReturnValue(
+        of({
+          ...estado,
+          estado: 'terminado',
+          enviados: 0,
+          fallidos: 3,
+          motivo: 'No se pudo enviar el correo: no hay conexión.',
+        }),
+      );
+      await c.enviar();
+      vi.advanceTimersByTime(2100);
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo enviar la notificación. No se pudo enviar el correo: no hay conexión.',
+      );
+      expect(toast.success).not.toHaveBeenCalledWith(
+        expect.stringContaining('Notificación enviada'),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('con envíos parciales muestra cuántos se enviaron y cuántos fallaron', async () => {
+    vi.useFakeTimers();
+    try {
+      const c = crear();
+      llenar(c);
+      confirmacion.confirmar.mockImplementation((o: any) => o.alConfirmar().then(() => true));
+      servicio.estado.mockReturnValue(
+        of({ ...estado, estado: 'terminado', enviados: 2, fallidos: 1 }),
+      );
+      await c.enviar();
+      vi.advanceTimersByTime(2100);
+      expect(toast.error).toHaveBeenCalledWith('Se enviaron 2 y fallaron 1.');
     } finally {
       vi.useRealTimers();
     }

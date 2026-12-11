@@ -1,7 +1,11 @@
 import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Autenticado } from '../common/autenticado';
-import { respuestaExcel, respuestaPdf } from '../documentos/respuestas';
+import {
+  nombreExcel,
+  respuestaExcel,
+  respuestaPdf,
+} from '../documentos/respuestas';
 import { FiscalService } from './fiscal.service';
 import { ReportesService } from '../reportes/reportes.service';
 import { ROLES_DECLARACIONES } from '../common/roles-pantallas';
@@ -31,7 +35,10 @@ export class DeclaracionesController {
   @Get('fiscal/excel')
   @Roles(...ROLES_DECLARACIONES)
   async fiscalExcel() {
-    return respuestaExcel(await this.fiscal.excelFiscal(), 'fiscal.xlsx');
+    return respuestaExcel(
+      await this.fiscal.excelFiscal(),
+      nombreExcel('comprobante-fiscal'),
+    );
   }
 
   @Get('fiscal/documento/:documentoSatId')
@@ -54,7 +61,7 @@ export class DeclaracionesController {
   async fiscalAclaracionesExcel() {
     return respuestaExcel(
       await this.fiscal.excelAclaraciones(),
-      'aclaraciones-fiscal.xlsx',
+      nombreExcel('aclaraciones-fiscal'),
     );
   }
 

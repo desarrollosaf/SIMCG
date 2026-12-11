@@ -324,7 +324,8 @@ export class LibrosCierre implements OnDestroy {
 
   private abrirPdfDeclaracion(fila: DeclaracionLibro, privada: boolean): void {
     this.pdfDeclaracion(fila, privada).subscribe({
-      next: (blob) => abrirPdf(blob),
+      next: (blob) =>
+        abrirPdf(blob, `declaracion-${privada ? 'privada' : 'publica'}-${fila.id}.pdf`),
       error: (err: unknown) =>
         this.toastService.errorHttp(err, 'No se pudo generar el PDF de la declaración.'),
     });

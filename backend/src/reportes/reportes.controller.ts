@@ -9,7 +9,11 @@ import {
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Autenticado } from '../common/autenticado';
-import { respuestaExcel, respuestaPdf } from '../documentos/respuestas';
+import {
+  nombreExcel,
+  respuestaExcel,
+  respuestaPdf,
+} from '../documentos/respuestas';
 import {
   ReporteDependenciasDto,
   ReporteGeneralDto,
@@ -48,7 +52,10 @@ export class ReportesController {
       fechaFin: query.fecha_fin,
       tipoMovimientoId: query.tipo_movimiento_id,
     });
-    return respuestaExcel(buffer, 'no-obligados.xlsx');
+    return respuestaExcel(
+      buffer,
+      nombreExcel('no-obligados', query.fecha_inicio, query.fecha_fin),
+    );
   }
 
   @Get('situacion-padron')

@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { Autenticado } from '../common/autenticado';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { respuestaExcel } from '../documentos/respuestas';
+import { nombreExcel, respuestaExcel } from '../documentos/respuestas';
 import { ROL_ADMINISTRADOR } from '../roles/roles.constants';
 import { MovimientosUsuariosService } from './movimientos-usuarios.service';
 import {
@@ -31,7 +31,7 @@ export class MovimientosUsuariosController {
   async excel(@Query() dto: FiltrosAuditoriaDto) {
     return respuestaExcel(
       await this.movimientosUsuariosService.excel(dto),
-      'movimientos-de-usuarios.xlsx',
+      nombreExcel('movimientos-de-usuarios'),
     );
   }
 }

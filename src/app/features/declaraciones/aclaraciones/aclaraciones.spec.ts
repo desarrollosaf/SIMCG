@@ -166,7 +166,7 @@ describe('ReportesAclaraciones', () => {
     c.verPdf(fila(3));
     expect(servidores.pdfDeclaracion).toHaveBeenCalledWith(30, 3, false);
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
-    expect(abrir).toHaveBeenCalledWith('blob:pdf', '_blank');
+    expect(abrir).toHaveBeenCalledWith('', '_blank');
     expect(c.generando()).toBeNull();
   });
 

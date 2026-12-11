@@ -155,7 +155,7 @@ export class ReportesOmisos {
       next: (respuesta) => {
         this.exportando.set(false);
         if (respuesta.body) {
-          descargarBlob(respuesta.body, nombreDeContentDisposition(respuesta) ?? 'correo.xlsx');
+          descargarBlob(respuesta.body, nombreDeContentDisposition(respuesta) ?? 'oficios-omisos.xlsx');
         }
       },
       error: (err: unknown) => {

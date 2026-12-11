@@ -51,12 +51,12 @@ export function encabezadoHtml(imagenUri: string): string {
 }
 
 /**
- * Pie de TCPDF: helvetica 8, "Página X/Y" en una celda de 548 mm que arranca en el
- * margen izquierdo (8 mm), por lo que el centro queda a 282 mm del borde izquierdo;
- * a 15 mm del borde inferior, con la celda de 10 mm de alto centrada.
+ * Pie de TCPDF: helvetica 8, "Página X/Y" alineado a la izquierda a 762.7 pt del borde (el
+ * texto de TCPDF siempre arranca ahí, sin importar cuántos dígitos tenga la página), con la
+ * línea base a 569.8 pt del borde superior.
  */
 export function pieHtml(): string {
-  return `<div style="margin:10mm 0 0 267mm;width:30mm;height:10mm;line-height:10mm;white-space:nowrap;text-align:center;font-family:${FUENTE};font-size:8pt;font-weight:normal;padding:0;">Página <span class="pageNumber"></span>/<span class="totalPages"></span></div>`;
+  return `<div style="margin:calc(10mm + 0.6pt) 0 0 762.7pt;width:80pt;height:10mm;line-height:10mm;white-space:nowrap;text-align:left;font-family:${FUENTE};font-size:8pt;font-weight:normal;padding:0;">Página <span class="pageNumber"></span>/<span class="totalPages"></span></div>`;
 }
 
 export function documentoHtml(cuerpo: string, anio: number): string {
@@ -99,7 +99,12 @@ export class DeclaracionPdfService {
       formato: 'A4',
       horizontal: true,
       // SetMargins(8, 40, 15) y SetAutoPageBreak(TRUE, PDF_MARGIN_BOTTOM = 25).
-      margenes: { top: '40mm', right: '15mm', bottom: '25mm', left: '8mm' },
+      margenes: {
+        top: '40.39mm',
+        right: '15mm',
+        bottom: '25.23mm',
+        left: '8mm',
+      },
       encabezadoHtml: encabezadoHtml(imagen),
       pieHtml: pieHtml(),
     });
@@ -121,9 +126,10 @@ export class DeclaracionPdfService {
     const vista = elegirVista(filas[0].nivel_cargo, privada);
     const { nodos, arboles } = this.compilar(vista);
 
+    // El estatus decide el texto "entregada/pendiente" de cada folio; ya no lo usa la plantilla.
     const arbolDeclaracion = unirArboles(
-      structuredClone(arboles['declaracion']),
-      arbolAclaraciones(),
+      unirArboles(structuredClone(arboles['declaracion']), arbolAclaraciones()),
+      { estatus_declaracion: {} },
     );
     const declaracion = await this.cargador.buscar(
       'Declaracion',

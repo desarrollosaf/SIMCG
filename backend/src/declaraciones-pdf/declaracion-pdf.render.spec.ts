@@ -802,12 +802,9 @@ describe('correcciones de errores del sistema anterior', () => {
     });
   });
 
-  it('5. la cadena original en base64 sale cuando la declaración está Enviada', () => {
-    expect(texto(render('index', declaracion(1)))).toContain(
-      'Cadena Original: fHwgSU5JQ0lBTDoxMjM',
-    );
-    for (const vista of ['indexc', 'indexp', 'indexcp'] as const) {
-      expect(texto(render(vista, declaracion(1)))).toContain(
+  it('5. la caja con la cadena original en base64 ya no sale (el anterior no la imprimía)', () => {
+    for (const vista of ['index', 'indexc', 'indexp', 'indexcp'] as const) {
+      expect(texto(render(vista, declaracion(1)))).not.toContain(
         'Cadena Original:',
       );
     }
@@ -978,11 +975,13 @@ describe('correcciones de errores del sistema anterior', () => {
 
 describe('cadena original (texto y base64 de la misma fuente)', () => {
   const decodificada = (html: string) => {
-    const m = /Cadena Original:<\/strong><br>([A-Za-z0-9+/=]+)/.exec(html);
-    return m ? Buffer.from(m[1], 'base64').toString('utf8') : null;
+    const m = /CADENA ORIGINAL (\|\|.*?) Fecha de entrega/.exec(
+      textoPlano(html),
+    );
+    return m ? m[1] : null;
   };
 
-  it('el base64 decodifica exactamente la cadena impresa, en las 4 vistas', () => {
+  it('la cadena impresa trae los datos esperados, en las 4 vistas', () => {
     for (const vista of ['index', 'indexc', 'indexp', 'indexcp'] as const) {
       const html = render(
         vista,
@@ -1007,7 +1006,7 @@ describe('cadena original (texto y base64 de la misma fuente)', () => {
     }
   });
 
-  it('la variante de intereses lleva el folio de intereses en el texto y en el base64', () => {
+  it('la variante de intereses lleva el folio de intereses en el texto', () => {
     const html = render(
       'index',
       declaracion(5, {
@@ -1022,7 +1021,7 @@ describe('cadena original (texto y base64 de la misma fuente)', () => {
     expect(textoPlano(html)).toContain(`CADENA ORIGINAL ${cadena}`);
   });
 
-  it('el base64 es UTF-8 (acentos y eñes) y no sale si la declaración no está Enviada', () => {
+  it('la cadena conserva acentos y eñes y sale aunque la declaración no esté Enviada', () => {
     const html = render('index', declaracion(1));
     expect(decodificada(html)).toContain('DIRECCIÓN: DIRECCION X');
     const pendiente = declaracion(1);
@@ -1030,7 +1029,7 @@ describe('cadena original (texto y base64 de la misma fuente)', () => {
       'estatus_declaracion',
       modelo('EstatusDeclaracion', { estatus: 'Terminada' }),
     );
-    expect(decodificada(render('index', pendiente))).toBeNull();
+    expect(decodificada(render('index', pendiente))).not.toBeNull();
     // El texto de la cadena sigue imprimiéndose.
     expect(texto(render('index', pendiente))).toContain('|| INICIAL:123 |');
   });

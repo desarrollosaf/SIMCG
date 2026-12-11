@@ -57,7 +57,7 @@ export const TEXTOS_FISCAL: Record<ModoFiscal, TextosFiscal> = {
   fiscal: {
     titulo: 'Reporte de Comprobante Fiscal',
     subtitulo: 'Declaraciones con documento SAT pendiente de evidencia',
-    archivo: 'fiscal.xlsx',
+    archivo: 'comprobante-fiscal.xlsx',
   },
   aclaraciones: {
     titulo: 'Comprobante Fiscal - Aclaraciones',
@@ -217,7 +217,10 @@ export class ReportesFiscal {
       next: (blob) => {
         this.abriendo.set(null);
         this.api?.refreshCells({ force: true });
-        abrirPdf(blob);
+        abrirPdf(
+          blob,
+          `${this.modo === 'fiscal' ? 'comprobante' : 'aclaracion'}-fiscal-${documentoId}.pdf`,
+        );
       },
       error: (err: unknown) => {
         this.abriendo.set(null);

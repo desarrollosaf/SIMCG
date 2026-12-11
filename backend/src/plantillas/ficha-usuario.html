@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <style>
+      /* Medidas del PDF del sistema anterior (DomPDF, Times). */
       @page {
         size: A4;
-        margin: 3cm 2cm 2cm 2cm;
+        margin: 3cm 2cm 1cm 2cm;
       }
       html,
       body {
@@ -13,71 +14,72 @@
         padding: 0;
       }
       body {
-        font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
-        font-size: 13px;
+        position: relative;
+        width: 481.4pt;
+        margin-left: -0.3pt;
+        font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+        font-size: 5.775pt;
+        line-height: 1.19;
+        font-kerning: none;
+        font-variant-ligatures: none;
         color: #000;
       }
-      .ficha {
-        display: flex;
-        flex-direction: column;
-        min-height: 24.3cm;
-      }
-      .ficha p {
-        margin: 0 0 1.2em;
-        text-align: justify;
-        line-height: 1.5;
-      }
-      .ficha .encabezado {
-        margin: 0 0 2em;
-        text-align: right;
+      h2 {
+        font-size: 8.6625pt;
         font-weight: bold;
-        font-size: 14px;
-        line-height: 1.5;
-      }
-      .ficha .fecha {
-        text-transform: capitalize;
-      }
-      .ficha .destinatario {
-        margin: 0 0 1.6em;
-        font-size: 14px;
-        font-weight: bold;
-        text-align: left;
-        line-height: 1.5;
       }
       table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 0.6em 0 1.6em;
+        border-collapse: separate;
+        border-spacing: 1.5pt;
+        table-layout: fixed;
       }
       th,
       td {
-        width: 25%;
-        padding: 7px 6px;
-        border: 1px solid #999;
+        padding: 0.75pt;
         text-align: center;
-        font-size: 12px;
-        overflow-wrap: anywhere;
+        vertical-align: middle;
+        overflow-wrap: break-word;
       }
       th {
-        background: #d2d3d5;
+        background-color: #d2d3d5;
+        font-weight: bold;
       }
-      .firmas {
-        margin-top: auto;
+      tr {
         break-inside: avoid;
       }
-      .firmas table {
+      p {
         margin: 0;
+        font-size: 9.8175pt;
+        text-align: justify;
+      }
+      .encabezado {
+        margin: 7.3pt 0 28.2pt;
+        font-size: 6.757pt;
+        font-weight: bold;
+        text-align: right;
+      }
+      .fecha {
+        margin-bottom: 6.8pt;
+        text-transform: capitalize;
+      }
+      .destinatario {
+        margin: 0 0 23.9pt;
+        line-height: 10.38pt;
+        text-align: left;
+      }
+      .datos {
+        width: 481.9pt;
+        margin: 37.4pt 0 23.9pt;
+        font-size: 6.93pt;
+      }
+      .firmas {
+        position: absolute;
+        top: 674.3pt;
+        left: 0;
+        width: 447.5pt;
       }
       .firmas th {
-        width: 33%;
-        padding: 8px 6px;
-        border: none;
-        font-size: 11px;
-      }
-      .firmas .linea {
-        display: block;
-        margin: 2.4cm 0 6px;
-        border-bottom: 1px solid #000;
+        white-space: nowrap;
       }
     </style>
   </head>
@@ -109,7 +111,7 @@
         los recuadros siguiente:
       </p>
 
-      <table>
+      <table class="datos">
         <thead>
           <tr>
             <th>NOMBRE</th>
@@ -142,25 +144,20 @@
         carácter administrativo, civil y en su caso penal.
       </p>
 
-      <div class="firmas">
-        <table>
-          <thead>
-            <tr>
-              <th>
-                C. <span class="linea"></span>USUARIO ADSCRITO A LA DIRECCIÓN DE
-                SITUACIÓN
-              </th>
-              <th>
-                C. <span class="linea"></span>JEFE DEL DEPARTAMENTO DE SITUACIÓN
-                PATRIMONIAL
-              </th>
-              <th>
-                C. <span class="linea"></span>DIRECTOR DE SITUACIÓN PATRIMONIAL
-              </th>
-            </tr>
-          </thead>
-        </table>
-      </div>
+      <table class="firmas">
+        <colgroup>
+          <col style="width: 153.9pt" />
+          <col style="width: 167.5pt" />
+          <col style="width: 120.1pt" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>C. <br /><br /><br />_______________________________________ <br />USUARIO ADSCRITO A LA DIRECCIÓN DE SITUACIÓN</th>
+            <th>C. <br /><br /><br />_______________________________________ <br />JEFE DEL DEPARTAMENTO DE SITUACIÓN PATRIMONIAL</th>
+            <th>C. <br /><br /><br />_______________________________________ <br />DIRECTOR DE SITUACIÓN PATRIMONIAL</th>
+          </tr>
+        </thead>
+      </table>
     </div>
   </body>
 </html>

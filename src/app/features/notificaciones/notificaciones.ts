@@ -147,21 +147,14 @@ export class Notificaciones implements OnDestroy {
       return;
     }
 
-    const aviso =
-      resumen.modo === 'real'
-        ? 'Los correos saldrán a los destinatarios reales.'
-        : resumen.modo === 'pruebas'
-          ? 'Envíos desactivados: los correos solo llegarán al buzón de pruebas.'
-          : 'Envíos desactivados: no saldrá ningún correo.';
     const plural = resumen.total === 1 ? '' : 'es';
     try {
       const confirmado = await this.confirmacion.confirmar({
         titulo: 'Enviar notificación',
         mensaje: `Se enviará el correo a ${resumen.total} servidor${plural} público${resumen.total === 1 ? '' : 's'}. ¿Deseas continuar?`,
-        detalle: aviso,
         textoConfirmar: 'Enviar',
         textoProcesando: 'Enviando…',
-        tipo: resumen.modo === 'real' ? 'advertencia' : 'pregunta',
+        tipo: 'pregunta',
         alConfirmar: () => this.iniciarEnvio(dependencia, direccion),
       });
       if (confirmado)
@@ -204,7 +197,11 @@ export class Notificaciones implements OnDestroy {
   }
 
   private terminado(estado: EstadoEnvio): void {
-    if (estado.fallidos === 0) {
+    if (estado.enviados === 0) {
+      this.toast.error(
+        `No se pudo enviar la notificación.${estado.motivo ? ' ' + estado.motivo : ''}`,
+      );
+    } else if (estado.fallidos === 0) {
       this.toast.success(`Notificación enviada a ${estado.enviados} destinatarios.`);
       this.limpiar();
     } else {

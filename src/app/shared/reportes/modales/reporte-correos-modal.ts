@@ -50,7 +50,7 @@ export class ReporteCorreosModal {
       next: (respuesta) => {
         this.guardando.set(false);
         if (respuesta.body) {
-          descargarBlob(respuesta.body, nombreDeContentDisposition(respuesta) ?? 'correo.xlsx');
+          descargarBlob(respuesta.body, nombreDeContentDisposition(respuesta) ?? 'oficios.xlsx');
         }
         this.cerrar.emit();
       },

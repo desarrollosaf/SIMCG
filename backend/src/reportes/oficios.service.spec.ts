@@ -600,7 +600,7 @@ describe('OficiosService', () => {
       );
     });
 
-    it('con envíos apagados no registra envio_correos y devuelve simulado', async () => {
+    it('con captura local (simulado) no registra envio_correos y devuelve simulado', async () => {
       conImagenes([IMAGEN_ENCABEZADO_CORREO, IMAGEN_CORREO_INICIAL]);
       correo.enviar.mockResolvedValue({ simulado: true });
       const r = await servicio.enviarCorreoPreventivo(55, 20);

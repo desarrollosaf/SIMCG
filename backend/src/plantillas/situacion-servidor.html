@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <style>
+      /* Medidas del PDF del sistema anterior (DomPDF, Times). */
       @page {
         size: letter;
         margin: 3cm 2cm 2cm 2cm;
@@ -13,40 +14,52 @@
         padding: 0;
       }
       body {
-        font-family: Arial, 'Liberation Sans', Helvetica, sans-serif;
-        font-size: 9px;
+        position: relative;
+        width: 498pt;
+        margin-left: -0.3pt;
+        font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+        font-size: 5.775pt;
+        line-height: 1.19;
+        font-kerning: none;
+        font-variant-ligatures: none;
         color: #000;
       }
       h2 {
-        margin: 0 0 1.4em;
-        font-size: 14px;
+        font-size: 8.6625pt;
         font-weight: bold;
-        text-align: center;
       }
       table {
-        width: 100%;
-        border-collapse: collapse;
+        border-collapse: separate;
+        border-spacing: 1.5pt;
         table-layout: fixed;
       }
-      th {
-        padding: 4px 3px;
-        border: 1px solid #b5b6b8;
-        background-color: #d2d3d5;
-        font-weight: bold;
-        text-align: center;
-      }
+      th,
       td {
-        padding: 4px 3px;
-        border: 1px solid #b5b6b8;
+        padding: 0.75pt;
         text-align: center;
         vertical-align: middle;
         overflow-wrap: break-word;
       }
+      th {
+        background-color: #d2d3d5;
+        font-weight: bold;
+      }
       tr {
         break-inside: avoid;
       }
+      h2 {
+        margin: 7.4pt 0 7pt;
+        text-align: center;
+      }
+      table {
+        width: 498pt;
+      }
+      td:nth-child(1),
+      td:nth-child(2) {
+        text-align: left;
+      }
       .observaciones {
-        margin-top: 1.6em;
+        margin-top: 7.2pt;
         break-inside: avoid;
       }
       .observaciones .texto {
@@ -59,13 +72,13 @@
     <h2>CONSULTA INDIVIDUAL POR SERVIDOR PÚBLICO</h2>
     <table>
       <colgroup>
-        <col style="width: 22%" />
-        <col style="width: 37%" />
-        <col style="width: 18%" />
-        <col style="width: 11%" />
-        <col style="width: 11%" />
-        <col style="width: 10%" />
-        <col style="width: 13%" />
+        <col style="width: 87.8pt" />
+        <col style="width: 149pt" />
+        <col style="width: 71.8pt" />
+        <col style="width: 43.4pt" />
+        <col style="width: 43.3pt" />
+        <col style="width: 39.2pt" />
+        <col style="width: 51.5pt" />
       </colgroup>
       <thead>
         <tr>

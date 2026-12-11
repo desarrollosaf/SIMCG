@@ -39,6 +39,8 @@ describe('EstadisticasController', () => {
       enviados: 0,
     });
     expect(reportes.general).toHaveBeenCalledTimes(1);
-    expect(r.getHeaders().disposition).toContain('filename="general.xlsx"');
+    expect(r.getHeaders().disposition).toContain(
+      'filename="reporte-general-2026-01-01-a-2026-12-31.xlsx"',
+    );
   });
 });

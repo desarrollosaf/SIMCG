@@ -36,7 +36,6 @@ describe('NotificacionesService', () => {
   const declaracionModel = { findAll: jest.fn() };
   const correo = {
     enviar: jest.fn<Promise<unknown>, [MensajeCorreo]>(),
-    modo: jest.fn(),
   };
   const config = { get: jest.fn() };
   let service: NotificacionesService;
@@ -60,8 +59,7 @@ describe('NotificacionesService', () => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
-    correo.modo.mockReturnValue({ habilitados: false, capturados: true });
-    correo.enviar.mockResolvedValue({ simulado: true, capturado: true });
+    correo.enviar.mockResolvedValue({ simulado: false, capturado: false });
     config.get.mockImplementation((k: string) =>
       k === 'DECLARANET_LOGIN_URL'
         ? 'https://declaranet.test/login'
@@ -101,7 +99,6 @@ describe('NotificacionesService', () => {
     await expect(service.resumen({ dependencia: 3 })).resolves.toEqual({
       total: 2,
       omitidosConclusion: 1,
-      modo: 'pruebas',
     });
   });
 
@@ -110,14 +107,6 @@ describe('NotificacionesService', () => {
     await service.resumen({ dependencia: 3, direccion: 9 });
     const include = userModel.findAll.mock.calls[0][0].include[0];
     expect(include.where).toEqual({ tipoDependenciaId: 3, tipoDireccionId: 9 });
-  });
-
-  it('modo real cuando los envíos están habilitados y apagado sin captura', async () => {
-    userModel.findAll.mockResolvedValue([]);
-    correo.modo.mockReturnValue({ habilitados: true, capturados: false });
-    expect((await service.resumen({ dependencia: 1 })).modo).toBe('real');
-    correo.modo.mockReturnValue({ habilitados: false, capturados: false });
-    expect((await service.resumen({ dependencia: 1 })).modo).toBe('apagado');
   });
 
   it('envía un correo por destinatario con el asunto del encabezado y registra el resultado', async () => {
@@ -157,14 +146,28 @@ describe('NotificacionesService', () => {
     ]);
     declaracionModel.findAll.mockResolvedValue([]);
     correo.enviar
-      .mockResolvedValueOnce({ simulado: true })
+      .mockResolvedValueOnce({ simulado: false })
       .mockRejectedValueOnce(new Error('smtp'));
     const fin = await esperarFin((await service.enviar(dto, undefined, 7)).id);
     expect(fin).toMatchObject({
       enviados: 1,
       fallidos: 1,
       errores: ['b@x.com'],
+      motivo: 'smtp',
     });
+  });
+
+  it('un envío simulado no cuenta como enviado: es fallido y trae el motivo', async () => {
+    userModel.findAll.mockResolvedValue([usuario(1, 'a@x.com', 'Ana')]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    correo.enviar.mockResolvedValue({ simulado: true, capturado: true });
+    const fin = await esperarFin((await service.enviar(dto, undefined, 7)).id);
+    expect(fin).toMatchObject({
+      enviados: 0,
+      fallidos: 1,
+      errores: ['a@x.com'],
+    });
+    expect(fin.motivo).toContain('No se pudo enviar el correo');
   });
 
   it('adjunta la imagen embebida (cid) cuando viene', async () => {

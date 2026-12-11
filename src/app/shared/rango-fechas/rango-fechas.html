@@ -4,6 +4,7 @@
     #disparador
     type="button"
     class="campo-rango"
+    [class.con-quitar]="!requerido() && textoCampo() && !deshabilitado()"
     aria-haspopup="dialog"
     [attr.aria-expanded]="abierto()"
     [attr.aria-labelledby]="idEtiqueta + ' ' + idTexto"

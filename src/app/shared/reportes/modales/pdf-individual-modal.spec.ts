@@ -61,7 +61,7 @@ describe('PdfIndividualModal', () => {
     c.form.patchValue({ observaciones: '  Oficio 1  ' });
     c.guardar();
     expect(servicio.pdfSituacionServidor).toHaveBeenCalledWith(7, 'Oficio 1');
-    expect(abrir).toHaveBeenCalledWith('blob:prueba', '_blank');
+    expect(abrir).toHaveBeenCalledWith('', '_blank');
     expect(cerrado).toHaveBeenCalled();
   });
 

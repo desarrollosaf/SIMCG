@@ -1,4 +1,13 @@
-<section class="home">
-  <h1>Bienvenido{{ user()?.nombre ? ', ' + user()?.nombre : '' }}</h1>
-  <p>SIMCG · Sistema de Servidores Públicos del Congreso del Estado de México.</p>
+<section class="portada">
+  <div>
+    <p class="portada__fecha">{{ fecha }}</p>
+    <h1>{{ saludo }}{{ nombre() ? ', ' + nombre() : '' }}</h1>
+    <p class="portada__sistema">Sistema de Servidores Públicos del Congreso del Estado de México</p>
+  </div>
+  <img
+    src="assets/congreso-edomex-logo-grande.png"
+    width="2000"
+    height="746"
+    alt="Congreso del Estado de México"
+  />
 </section>

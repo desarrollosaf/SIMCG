@@ -11,7 +11,6 @@ describe('DeteccionController', () => {
       'oficioPrevioPreventivo',
       'oficioOmiso',
       'oficioPreventivo',
-      'modoEnvios',
       'correoPreventivo',
       'correosExcel',
     ];

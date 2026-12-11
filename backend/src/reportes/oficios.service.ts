@@ -392,7 +392,7 @@ export class OficiosService {
       html,
       adjuntos,
     });
-    // Envíos apagados (desarrollo): no se registra un envío que no ocurrió.
+    // Si no salió de verdad (captura local), no se registra un envío que no ocurrió.
     if (resultado?.simulado)
       return { simulado: true, capturado: !!resultado.capturado };
 
@@ -421,10 +421,6 @@ export class OficiosService {
       });
     }
     return { simulado: false };
-  }
-
-  modoEnvios(): { habilitados: boolean; capturados: boolean } {
-    return this.correo.modo();
   }
 
   // ---- Apoyo ----
