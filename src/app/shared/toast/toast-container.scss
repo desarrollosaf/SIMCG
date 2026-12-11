@@ -56,16 +56,16 @@
   }
 
   &[data-tipo='info'] {
-    background: var(--info-bg);
-    border-color: color-mix(in srgb, var(--brand-primary) 25%, transparent);
-    border-left-color: var(--brand-primary);
+    background: var(--aviso-bg);
+    border-color: color-mix(in srgb, var(--aviso-acento) 30%, transparent);
+    border-left-color: var(--aviso-acento);
 
     .toast__icon {
-      color: var(--accent-text);
-      background: color-mix(in srgb, var(--brand-primary) 14%, transparent);
+      color: var(--aviso-acento);
+      background: color-mix(in srgb, var(--aviso-acento) 16%, transparent);
     }
     .toast__mensaje {
-      color: var(--info-ink);
+      color: var(--aviso-ink);
     }
   }
 
@@ -144,8 +144,8 @@
   flex: none;
   width: 24px;
   height: 24px;
-  border: 3px solid color-mix(in srgb, var(--brand-primary) 20%, transparent);
-  border-top-color: var(--accent-text);
+  border: 3px solid color-mix(in srgb, var(--aviso-acento) 22%, transparent);
+  border-top-color: var(--aviso-acento);
   border-radius: 50%;
   animation: gira 0.8s linear infinite;
 }

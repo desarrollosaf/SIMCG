@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   forwardRef,
   inject,
   input,
@@ -14,7 +15,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { CalendarioMes, aIso, corto, hoyIso, largo, partes } from './calendario-mes';
+import {
+  enmascararFecha,
+  formatearFechaEscrita,
+  parsearRangoEscrito,
+} from '../fecha/parsear-fecha-escrita';
+import { CalendarioMes, aIso, hoyIso, largo, partes } from './calendario-mes';
 
 export { aIso, hoyIso };
 
@@ -27,9 +33,13 @@ export interface ValorRangoFechas {
 let siguienteId = 0;
 
 /**
- * Selector de intervalo de fechas en un solo campo: botón que muestra
- * «dd/mm/aaaa — dd/mm/aaaa» y abre dos calendarios lado a lado (Inicio y Término).
+ * Selector de intervalo de fechas en un solo campo: texto «dd-mm-aaaa - dd-mm-aaaa»
+ * (se puede escribir) y un botón que abre dos calendarios lado a lado (Inicio y Término).
  *
+ * - Al escribir pone los guiones solos y pasa a la segunda fecha al completar la primera
+ *   (`180826111226` → `18-08-26 - 11-12-26`); también acepta `18/08/2026 - 11/12/2026`.
+ *   Se aplica al salir del campo o con Enter, con las mismas reglas que el calendario;
+ *   si no es válido se conserva el periodo anterior y se avisa bajo el campo.
  * - Se toca un día en cada calendario, en cualquier orden; eso solo cambia el borrador.
  *   «Aplicar» (con los dos días elegidos) fija el periodo, emite `rangoCambiado` y cierra;
  *   «Limpiar» borra el borrador sin cerrar. Escape o clic fuera descartan el borrador.
@@ -61,6 +71,7 @@ export class RangoFechas implements ControlValueAccessor {
   private readonly raiz = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly disparador = viewChild<ElementRef<HTMLButtonElement>>('disparador');
+  private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');
   private readonly popover = viewChild<ElementRef<HTMLElement>>('popover');
 
   readonly etiqueta = input('Periodo');
@@ -78,7 +89,7 @@ export class RangoFechas implements ControlValueAccessor {
   readonly rangoCambiado = output<ValorRangoFechas>();
 
   protected readonly idEtiqueta = `rango-fechas-etiqueta-${++siguienteId}`;
-  protected readonly idTexto = `rango-fechas-texto-${siguienteId}`;
+  protected readonly idError = `rango-fechas-error-${siguienteId}`;
 
   protected readonly abierto = signal(false);
   protected readonly deshabilitado = signal(false);
@@ -90,8 +101,14 @@ export class RangoFechas implements ControlValueAccessor {
   protected readonly desplazamiento = signal(0);
 
   protected readonly textoCampo = computed(() =>
-    this.inicio() && this.fin() ? `${corto(this.inicio())}  —  ${corto(this.fin())}` : '',
+    this.inicio() && this.fin()
+      ? `${formatearFechaEscrita(this.inicio())} - ${formatearFechaEscrita(this.fin())}`
+      : '',
   );
+  /** Texto del campo: lo escrito por la persona o el periodo aplicado. */
+  protected readonly texto = signal('');
+  /** Aviso bajo el campo cuando lo escrito no se pudo aplicar. */
+  protected readonly errorTexto = signal('');
 
   protected readonly anioMaximo = computed(() => {
     const anioHoy = partes(this.hoy())[0];
@@ -128,6 +145,14 @@ export class RangoFechas implements ControlValueAccessor {
     return !this.requerido() && !ini && !fin;
   });
 
+  constructor() {
+    // El texto siempre refleja el periodo aplicado (calendario, formulario o modelos).
+    effect(() => {
+      this.texto.set(this.textoCampo());
+      this.errorTexto.set('');
+    });
+  }
+
   private alCambiar: (valor: ValorRangoFechas) => void = () => undefined;
   private alTocar: () => void = () => undefined;
 
@@ -147,6 +172,66 @@ export class RangoFechas implements ControlValueAccessor {
     if (deshabilitado) this.abierto.set(false);
   }
 
+  // --- Escritura a mano ---
+  protected alEscribir(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const borrando = ((evento as InputEvent).inputType ?? '').startsWith('delete');
+    const enmascarado = enmascararFecha(campo.value, { rango: true, borrando });
+    campo.value = enmascarado;
+    campo.setSelectionRange(enmascarado.length, enmascarado.length);
+    this.texto.set(enmascarado);
+    this.errorTexto.set('');
+  }
+
+  protected alPulsarEnter(evento: Event): void {
+    evento.preventDefault();
+    this.confirmarTexto();
+  }
+
+  protected alSalirDelCampo(): void {
+    this.confirmarTexto();
+    this.alTocar();
+  }
+
+  /** Aplica lo escrito si es válido; si no, conserva el periodo anterior y avisa. */
+  private confirmarTexto(): void {
+    const escrito = this.texto().trim();
+    if (!escrito) {
+      this.errorTexto.set('');
+      if (this.requerido() || !this.inicio()) this.texto.set(this.textoCampo());
+      else this.vaciar();
+      return;
+    }
+    const par = parsearRangoEscrito(escrito);
+    if (!par) {
+      this.errorTexto.set('Periodo no válido: usa dd-mm-aa - dd-mm-aa');
+      return;
+    }
+    const hoy = hoyIso();
+    this.hoy.set(hoy);
+    if (par.fin < par.inicio) {
+      this.errorTexto.set('El término no puede ser antes del inicio');
+      return;
+    }
+    if (par.inicio < this.minimo() || par.fin < this.minimo()) {
+      this.errorTexto.set(`Las fechas no pueden ser anteriores a ${this.anioMinimo()}`);
+      return;
+    }
+    if (par.inicio > this.maximo() || par.fin > this.maximo()) {
+      this.errorTexto.set(
+        this.permitirFuturos()
+          ? 'La fecha está fuera del rango permitido'
+          : 'No se permiten fechas futuras',
+      );
+      return;
+    }
+    this.errorTexto.set('');
+    this.texto.set(`${formatearFechaEscrita(par.inicio)} - ${formatearFechaEscrita(par.fin)}`);
+    if (par.inicio !== this.inicio() || par.fin !== this.fin()) {
+      this.confirmar(par.inicio, par.fin, false);
+    }
+  }
+
   // --- Apertura y cierre ---
   protected alternar(): void {
     if (this.abierto()) this.cerrar(false);
@@ -157,6 +242,7 @@ export class RangoFechas implements ControlValueAccessor {
     if (this.deshabilitado()) return;
     const hoy = hoyIso();
     this.hoy.set(hoy);
+    this.errorTexto.set('');
     this.borradorInicio.set(this.inicio() || null);
     this.borradorFin.set(this.fin() || null);
     // Inicio: mes del inicio actual o, sin él, el mes anterior al actual. Término: su mes o el actual.
@@ -197,26 +283,31 @@ export class RangoFechas implements ControlValueAccessor {
     if (exceso > 0) this.desplazamiento.set(-Math.min(exceso, Math.max(caja.left - 8, 0)));
   }
 
-  private confirmar(ini: string, fin: string): void {
+  private confirmar(ini: string, fin: string, cerrarPopover = true): void {
     this.inicio.set(ini);
     this.fin.set(fin);
     const valor = { inicio: ini || null, fin: fin || null };
     this.alCambiar(valor);
     this.rangoCambiado.emit(valor);
-    this.cerrar(true);
+    if (cerrarPopover) this.cerrar(true);
   }
 
-  /** Quita el periodo (solo cuando el campo no es obligatorio). */
-  protected quitar(): void {
-    if (this.requerido() || this.deshabilitado()) return;
-    this.abierto.set(false);
+  /** Deja el periodo vacío y avisa, sin mover el foco. */
+  private vaciar(): void {
     this.inicio.set('');
     this.fin.set('');
     const valor = { inicio: null, fin: null };
     this.alCambiar(valor);
     this.alTocar();
     this.rangoCambiado.emit(valor);
-    this.disparador()?.nativeElement.focus();
+  }
+
+  /** Quita el periodo (solo cuando el campo no es obligatorio). */
+  protected quitar(): void {
+    if (this.requerido() || this.deshabilitado()) return;
+    this.abierto.set(false);
+    this.vaciar();
+    this.campo()?.nativeElement.focus();
   }
 
   // --- Elección ---

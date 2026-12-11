@@ -44,44 +44,83 @@ button {
   background: var(--surface-2);
   font-size: 0.92rem;
   color: var(--brand-ink);
-  text-align: left;
-  cursor: pointer;
   font-variant-numeric: tabular-nums;
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
 
-  &[aria-expanded='true'] {
+  &.abierto,
+  &:focus-within {
     border-color: var(--brand-primary);
     box-shadow: 0 0 0 3px var(--brand-primary-soft);
   }
 
-  &:disabled {
+  &.invalido {
+    border-color: var(--brand-danger);
+  }
+
+  &.inactivo {
     opacity: 0.6;
     cursor: not-allowed;
   }
 
-  svg {
-    flex: none;
-    color: var(--muted);
-  }
-
-  .texto {
-    white-space: nowrap;
-  }
-
   /* Deja libre el lugar de la × (absoluta, a 2rem del borde derecho). */
-  &.con-quitar .texto {
+  &.con-quitar .entrada {
     margin-right: 1.5rem;
   }
 
-  .vacio {
+  .flecha {
+    flex: none;
+    color: var(--muted);
+    margin-left: auto;
+    pointer-events: none;
+  }
+}
+
+.btn-calendario {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.entrada {
+  /* Crece con el texto: «dd-mm-aaaa - dd-mm-aaaa» queda siempre en un renglón. */
+  flex: 1 1 auto;
+  width: 23ch;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+
+  &::placeholder {
     color: var(--placeholder);
   }
 
-  .flecha {
-    margin-left: auto;
+  &:disabled {
+    cursor: not-allowed;
   }
+}
+
+.error-texto {
+  margin: 0.3rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--brand-danger);
 }
 
 .pop {

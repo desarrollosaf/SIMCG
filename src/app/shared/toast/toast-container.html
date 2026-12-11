@@ -21,7 +21,9 @@
       (focusout)="toastService.reanudar(toast.id)"
     >
       <span class="toast__icon" aria-hidden="true">
-        <app-icono [nombre]="toast.tipo === 'success' ? 'check' : 'alerta'" />
+        <app-icono
+          [nombre]="toast.tipo === 'success' ? 'check' : toast.tipo === 'info' ? 'info' : 'alerta'"
+        />
       </span>
       <span class="toast__mensaje">{{ toast.mensaje }}</span>
       @if (toast.accion; as accion) {

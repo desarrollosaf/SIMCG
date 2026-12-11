@@ -198,10 +198,10 @@ describe('ServidorForm', () => {
     const tipo = el.querySelector('#tipoMovimientoLectura') as HTMLInputElement;
     expect(tipo.disabled).toBe(true);
     expect(tipo.value).toBe('INGRESO');
-    const movimiento = el.querySelector('#fechaMovimientoLectura') as HTMLButtonElement;
+    const movimiento = el.querySelector('#fechaMovimientoLectura') as HTMLInputElement;
     expect(movimiento.disabled).toBe(true);
-    expect(movimiento.textContent).toContain('15/01/2020');
-    expect((el.querySelector('#fechaInicioLectura') as HTMLButtonElement).disabled).toBe(true);
+    expect(movimiento.value).toBe('15-01-2020');
+    expect((el.querySelector('#fechaInicioLectura') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('el pie solo tiene Guardar (se cierra con la X del encabezado)', () => {

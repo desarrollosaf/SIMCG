@@ -10,6 +10,7 @@ export type NombreIcono =
   | 'buscar'
   | 'descargar'
   | 'subir'
+  | 'info'
   | 'alerta'
   | 'reintentar'
   | 'check'
@@ -58,6 +59,7 @@ const TRAZOS: Record<NombreIcono, readonly string[]> = {
   buscar: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z', 'm20 20-3.5-3.5'],
   descargar: ['M12 4v11', 'm7 11 5 5 5-5', 'M5 20h14'],
   subir: ['M12 16V5', 'm7 9 5-5 5 5', 'M5 20h14'],
+  info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 11v5', 'M12 8h.01'],
   alerta: [
     'M12 4 2.8 19.5a1 1 0 0 0 .9 1.5h16.6a1 1 0 0 0 .9-1.5L12 4Z',
     'M12 10v4',

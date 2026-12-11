@@ -1,37 +1,53 @@
 <span class="etiqueta" [id]="idEtiqueta">{{ etiqueta() }}{{ requerido() ? ' *' : '' }}</span>
 <div class="contenedor">
-  <button
-    #disparador
-    type="button"
+  <div
     class="campo-fecha"
-    [attr.id]="idCampo()"
-    aria-haspopup="dialog"
-    [attr.aria-expanded]="abierto()"
-    [attr.aria-labelledby]="idEtiqueta + ' ' + idTexto"
-    [attr.aria-required]="requerido()"
-    [attr.aria-invalid]="marcadoInvalido()"
-    [disabled]="inactivo()"
-    (click)="alternar()"
+    [class.abierto]="abierto()"
+    [class.invalido]="conError()"
+    [class.inactivo]="inactivo()"
   >
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      aria-hidden="true"
+    <button
+      #disparador
+      type="button"
+      class="btn-calendario"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="abierto()"
+      [attr.aria-label]="'Abrir calendario de ' + etiqueta().toLowerCase()"
+      [disabled]="inactivo()"
+      (click)="alternar()"
     >
-      <rect x="3" y="5" width="18" height="16" rx="2" />
-      <path d="M16 3v4M8 3v4M3 10h18" />
-    </svg>
-    <span [id]="idTexto" class="texto">
-      @if (textoCampo(); as texto) {
-        {{ texto }}
-      } @else {
-        <span class="vacio">Elige una fecha</span>
-      }
-    </span>
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        aria-hidden="true"
+      >
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18" />
+      </svg>
+    </button>
+    <input
+      #campo
+      type="text"
+      class="entrada"
+      inputmode="numeric"
+      autocomplete="off"
+      maxlength="12"
+      placeholder="dd-mm-aa"
+      [attr.id]="idCampo()"
+      [attr.aria-labelledby]="idEtiqueta"
+      [attr.aria-required]="requerido()"
+      [attr.aria-invalid]="conError()"
+      [attr.aria-describedby]="errorTexto() ? idError : null"
+      [value]="texto()"
+      [disabled]="inactivo()"
+      (input)="alEscribir($event)"
+      (keydown.enter)="alPulsarEnter($event)"
+      (blur)="alSalirDelCampo()"
+    />
     <svg
       class="flecha"
       width="16"
@@ -44,7 +60,10 @@
     >
       <path d="m6 9 6 6 6-6" />
     </svg>
-  </button>
+  </div>
+  @if (errorTexto()) {
+    <p class="error-texto" role="alert" [id]="idError">{{ errorTexto() }}</p>
+  }
 
   @if (abierto()) {
     <div

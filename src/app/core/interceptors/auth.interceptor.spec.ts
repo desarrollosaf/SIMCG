@@ -1,15 +1,13 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { MENSAJE_SIN_CONEXION, authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
-  const auth = { token: 'abc', logout: vi.fn() };
-  const router = { navigate: vi.fn() };
+  const auth = { token: 'abc', logout: vi.fn(), cerrarSesionVencida: vi.fn() };
   const url = `${environment.apiUrl}/servidores`;
 
   beforeEach(() => {
@@ -19,7 +17,6 @@ describe('authInterceptor', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: auth },
-        { provide: Router, useValue: router },
       ],
     });
   });
@@ -46,9 +43,18 @@ describe('authInterceptor', () => {
     expect(TestBed.inject(ToastService).toasts().length).toBe(0);
   });
 
-  it('en 401 cierra sesión y manda al login', () => {
+  it('en 401 cierra la sesión vencida y recarga en el login', () => {
     fallar(401);
-    expect(auth.logout).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { motivo: 'sesion' } });
+    expect(auth.cerrarSesionVencida).toHaveBeenCalled();
+  });
+
+  it('un 401 del propio login no cierra sesión', () => {
+    const http = TestBed.inject(HttpClient);
+    const controlador = TestBed.inject(HttpTestingController);
+    http.post(`${environment.apiUrl}/auth/login`, {}).subscribe({ error: () => undefined });
+    controlador
+      .expectOne(`${environment.apiUrl}/auth/login`)
+      .error(new ProgressEvent('error'), { status: 401, statusText: 'x' });
+    expect(auth.cerrarSesionVencida).not.toHaveBeenCalled();
   });
 });

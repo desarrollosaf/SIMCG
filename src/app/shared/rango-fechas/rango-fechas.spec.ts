@@ -44,7 +44,36 @@ describe('RangoFechas', () => {
       Array.from(
         cal(cual).querySelectorAll<HTMLButtonElement>('[data-cuerpo="anios"] button'),
       ).find((b) => b.textContent?.trim() === anio)!;
-    const abrir = () => clic('.campo-rango');
+    const abrir = () => clic('.btn-calendario');
+    const campo = () => q<HTMLInputElement>('input.entrada');
+    /** Escribe de golpe (como pegar) y avisa al campo. */
+    const pegar = (texto: string) => {
+      campo().value = texto;
+      campo().dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste' }));
+      fixture.detectChanges();
+    };
+    /** Escribe carácter por carácter, como el teclado. */
+    const teclear = (texto: string) => {
+      for (const ch of texto) {
+        campo().value += ch;
+        campo().dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: ch }));
+      }
+      fixture.detectChanges();
+    };
+    const borrar = () => {
+      campo().value = campo().value.slice(0, -1);
+      campo().dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' }));
+      fixture.detectChanges();
+    };
+    const salir = () => {
+      campo().dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    };
+    const enter = () => {
+      campo().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+    };
+    const error = () => el.querySelector('.error-texto')?.textContent?.trim() ?? null;
     const aplicar = () => clic('[data-accion="aplicar"]');
     const limpiar = () => clic('[data-accion="limpiar"]');
     const abierto = () => el.querySelector('.pop') !== null;
@@ -64,6 +93,13 @@ describe('RangoFechas', () => {
       vista,
       anioBtn,
       abrir,
+      campo,
+      pegar,
+      teclear,
+      borrar,
+      salir,
+      enter,
+      error,
       aplicar,
       limpiar,
       abierto,
@@ -71,9 +107,11 @@ describe('RangoFechas', () => {
     };
   };
 
-  it('vacío muestra el texto de ayuda y la etiqueta con asterisco', () => {
-    const { q } = crear();
-    expect(q('.campo-rango').textContent).toContain('Elige inicio y término');
+  it('vacío muestra el placeholder y la etiqueta con asterisco', () => {
+    const { q, campo } = crear();
+    expect(campo().placeholder).toBe('dd-mm-aa - dd-mm-aa');
+    expect(campo().maxLength).toBeGreaterThan(0);
+    expect(campo().getAttribute('aria-labelledby')).toBe(q('.etiqueta').id);
     expect(q('.etiqueta').textContent?.trim()).toBe('Periodo *');
   });
 
@@ -172,9 +210,9 @@ describe('RangoFechas', () => {
 
   it('abre con aria-expanded y role dialog; Escape lo cierra sin aplicar', () => {
     const { q, abrir, c, dia, clic, abierto, escape } = crear();
-    expect(q('.campo-rango').getAttribute('aria-expanded')).toBe('false');
+    expect(q('.btn-calendario').getAttribute('aria-expanded')).toBe('false');
     abrir();
-    expect(q('.campo-rango').getAttribute('aria-expanded')).toBe('true');
+    expect(q('.btn-calendario').getAttribute('aria-expanded')).toBe('true');
     expect(q('.pop').getAttribute('role')).toBe('dialog');
     clic(dia('fin', '1 de diciembre de 2026'));
     escape();
@@ -192,7 +230,7 @@ describe('RangoFechas', () => {
   });
 
   it('día en Inicio y luego en Término y Aplicar: aplica y cierra', () => {
-    const { c, q, clic, dia, nav, abrir, aplicar, abierto } = crear();
+    const { c, q, clic, dia, nav, abrir, aplicar, abierto, campo } = crear();
     abrir();
     clic(dia('ini', '10 de noviembre de 2026'));
     expect(abierto()).toBe(true);
@@ -204,8 +242,7 @@ describe('RangoFechas', () => {
     expect(abierto()).toBe(false);
     expect(c.inicio()).toBe('2026-11-10');
     expect(c.fin()).toBe('2026-11-20');
-    expect(q('.campo-rango').textContent).toContain('10/11/2026');
-    expect(q('.campo-rango').textContent).toContain('20/11/2026');
+    expect(campo().value).toBe('10-11-2026 - 20-11-2026');
   });
 
   it('también aplica si primero se toca el Término y luego el Inicio', () => {
@@ -458,6 +495,139 @@ describe('RangoFechas', () => {
     expect(aIso(2024, 1, 29)).toBe('2024-02-29');
   });
 
+  describe('escritura a mano', () => {
+    it('«18-08-26 11-12-26» + Enter aplica y emite rangoCambiado', () => {
+      const { c, pegar, enter, campo } = crear({ permitirFuturos: true });
+      const emitir = vi.fn();
+      c.rangoCambiado.subscribe(emitir);
+      pegar('18-08-26 11-12-26');
+      expect(c.inicio()).toBe('');
+      enter();
+      expect(c.inicio()).toBe('2026-08-18');
+      expect(c.fin()).toBe('2026-12-11');
+      expect(emitir).toHaveBeenCalledTimes(1);
+      expect(emitir).toHaveBeenCalledWith({ inicio: '2026-08-18', fin: '2026-12-11' });
+      expect(campo().value).toBe('18-08-2026 - 11-12-2026');
+    });
+
+    it('acepta «18/08/2026 - 11/12/2026» y «18082026 11122026» al salir', () => {
+      const a = crear({ permitirFuturos: true });
+      a.pegar('18/08/2026 - 11/12/2026');
+      a.salir();
+      expect(a.c.inicio()).toBe('2026-08-18');
+      expect(a.c.fin()).toBe('2026-12-11');
+
+      const b = crear({ permitirFuturos: true });
+      b.pegar('18082026 11122026');
+      b.salir();
+      expect(b.c.inicio()).toBe('2026-08-18');
+      expect(b.c.fin()).toBe('2026-12-11');
+    });
+
+    it('máscara: «180826111226» continuo queda «18-08-26 - 11-12-26» y se aplica', () => {
+      const { c, teclear, campo, salir } = crear({ permitirFuturos: true });
+      teclear('180826');
+      expect(campo().value).toBe('18-08-26 - ');
+      teclear('111226');
+      expect(campo().value).toBe('18-08-26 - 11-12-26');
+      salir();
+      expect(c.inicio()).toBe('2026-08-18');
+      expect(c.fin()).toBe('2026-12-11');
+    });
+
+    it('Retroceso quita el « - » automático junto con el dígito', () => {
+      const { teclear, borrar, campo } = crear();
+      teclear('1808261');
+      expect(campo().value).toBe('18-08-26 - 1');
+      borrar();
+      expect(campo().value).toBe('18-08-26');
+      borrar();
+      expect(campo().value).toBe('18-08-2');
+    });
+
+    it('texto inválido muestra error, conserva el periodo y no emite', () => {
+      const { c, pegar, salir, error, campo } = crear({
+        inicio: '2026-01-01',
+        fin: '2026-02-01',
+      });
+      const emitir = vi.fn();
+      c.rangoCambiado.subscribe(emitir);
+      pegar('18-08');
+      salir();
+      expect(error()).toContain('Periodo no válido');
+      expect(campo().getAttribute('aria-invalid')).toBe('true');
+      expect(c.inicio()).toBe('2026-01-01');
+      expect(c.fin()).toBe('2026-02-01');
+      expect(emitir).not.toHaveBeenCalled();
+    });
+
+    it('un solo extremo escrito es inválido', () => {
+      const { c, pegar, salir, error } = crear();
+      pegar('18-08-26');
+      salir();
+      expect(error()).toContain('Periodo no válido');
+      expect(c.inicio()).toBe('');
+    });
+
+    it('término antes del inicio se rechaza', () => {
+      const { c, pegar, salir, error } = crear();
+      const emitir = vi.fn();
+      c.rangoCambiado.subscribe(emitir);
+      pegar('11-12-26 18-08-26');
+      salir();
+      expect(error()).toBe('El término no puede ser antes del inicio');
+      expect(c.inicio()).toBe('');
+      expect(emitir).not.toHaveBeenCalled();
+    });
+
+    it('fecha futura se rechaza sin permitirFuturos y se acepta con él', () => {
+      const a = crear();
+      a.pegar('01-11-26 15-12-26');
+      a.salir();
+      expect(a.error()).toBe('No se permiten fechas futuras');
+      expect(a.c.fin()).toBe('');
+
+      const b = crear({ permitirFuturos: true });
+      b.pegar('01-11-26 15-12-26');
+      b.salir();
+      expect(b.error()).toBeNull();
+      expect(b.c.fin()).toBe('2026-12-15');
+    });
+
+    it('rechaza fechas anteriores al año mínimo', () => {
+      const { c, pegar, salir, error } = crear({ anioMinimo: 2024 });
+      pegar('01-01-23 01-02-26');
+      salir();
+      expect(error()).not.toBeNull();
+      expect(c.inicio()).toBe('');
+    });
+
+    it('vacío al salir: opcional quita el periodo; requerido lo restaura', () => {
+      const a = crear({ requerido: false, inicio: '2026-01-01', fin: '2026-02-01' });
+      const emitir = vi.fn();
+      a.c.rangoCambiado.subscribe(emitir);
+      a.pegar('');
+      a.salir();
+      expect(a.c.inicio()).toBe('');
+      expect(emitir).toHaveBeenCalledWith({ inicio: null, fin: null });
+
+      const b = crear({ inicio: '2026-01-01', fin: '2026-02-01' });
+      b.pegar('');
+      b.salir();
+      expect(b.c.inicio()).toBe('2026-01-01');
+      expect(b.campo().value).toBe('01-01-2026 - 01-02-2026');
+    });
+
+    it('lo escrito queda preseleccionado al abrir el calendario', () => {
+      const { pegar, enter, abrir, cal } = crear();
+      pegar('18-08-26 11-10-26');
+      enter();
+      abrir();
+      expect(cal('ini').querySelector('.encab .elegida')!.textContent).toBe('18/08/2026');
+      expect(cal('fin').querySelector('.encab .elegida')!.textContent).toBe('11/10/2026');
+    });
+  });
+
   describe('ControlValueAccessor', () => {
     const montar = () => {
       const fixture = TestBed.createComponent(Anfitrion);
@@ -476,13 +646,14 @@ describe('RangoFechas', () => {
       const { fixture, el, c } = montar();
       c.control.setValue({ inicio: '2026-03-01', fin: '2026-03-31' });
       fixture.detectChanges();
-      expect(el.querySelector('.campo-rango')!.textContent).toContain('01/03/2026');
-      expect(el.querySelector('.campo-rango')!.textContent).toContain('31/03/2026');
+      expect(el.querySelector<HTMLInputElement>('input.entrada')!.value).toBe(
+        '01-03-2026 - 31-03-2026',
+      );
     });
 
     it('elegir los dos días y pulsar Aplicar actualiza el control y lo marca como tocado', () => {
       const { el, c, clic, dia } = montar();
-      clic(el.querySelector<HTMLButtonElement>('.campo-rango')!);
+      clic(el.querySelector<HTMLButtonElement>('.btn-calendario')!);
       clic(dia('ini', '3 de noviembre de 2026'));
       expect(c.control.value).toEqual({ inicio: null, fin: null });
       clic(el.querySelector<HTMLButtonElement>('[data-cal="fin"] button[aria-label="Anterior"]')!);
@@ -497,8 +668,9 @@ describe('RangoFechas', () => {
       const { fixture, el, c } = montar();
       c.control.disable();
       fixture.detectChanges();
-      const boton = el.querySelector<HTMLButtonElement>('.campo-rango')!;
+      const boton = el.querySelector<HTMLButtonElement>('.btn-calendario')!;
       expect(boton.disabled).toBe(true);
+      expect(el.querySelector<HTMLInputElement>('input.entrada')!.disabled).toBe(true);
       boton.click();
       fixture.detectChanges();
       expect(el.querySelector('.pop')).toBeNull();

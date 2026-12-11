@@ -1,6 +1,5 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
@@ -16,7 +15,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const authService = inject(AuthService);
-  const router = inject(Router);
   const toastService = inject(ToastService);
   const token = authService.token;
 
@@ -26,9 +24,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       const esLogin = req.url === `${environment.apiUrl}/auth/login`;
 
+      // Sesión vencida o inválida: se recarga la página en el login (no se queda a medias).
       if (error instanceof HttpErrorResponse && error.status === 401 && !esLogin) {
-        authService.logout();
-        void router.navigate(['/login'], { queryParams: { motivo: 'sesion' } });
+        authService.cerrarSesionVencida();
       }
 
       // Aviso global único para fallas de red; los componentes omiten su toast con status 0.

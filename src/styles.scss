@@ -40,6 +40,10 @@
   --danger-hover: #fdf2f1;
   --info-bg: #f8e9f0;
   --info-ink: #5a002b;
+  /* Avisos informativos (toast): azul, para no confundirlos con un error. */
+  --aviso-bg: #eaf2fd;
+  --aviso-ink: #1c4d8c;
+  --aviso-acento: #2f6fd0;
   --warning-bg: #fdf1e2;
   --warning-ink: #b6700a;
   --skeleton-shine: #e9ece2;
@@ -86,6 +90,9 @@
   --danger-hover: #46221f;
   --info-bg: #34121f;
   --info-ink: #f2a9cb;
+  --aviso-bg: #13233a;
+  --aviso-ink: #a9c9f5;
+  --aviso-acento: #6fa8ff;
   --warning-bg: #3a2a12;
   --warning-ink: #f0b45a;
   --skeleton-shine: #2c2c33;

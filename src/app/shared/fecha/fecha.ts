@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   forwardRef,
   inject,
   input,
@@ -13,14 +14,23 @@ import {
   viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, NgControl } from '@angular/forms';
-import { CalendarioMes, aIso, corto, hoyIso, largo, partes } from '../rango-fechas/calendario-mes';
+import { CalendarioMes, aIso, hoyIso, largo, partes } from '../rango-fechas/calendario-mes';
+import {
+  enmascararFecha,
+  formatearFechaEscrita,
+  parsearFechaEscrita,
+} from './parsear-fecha-escrita';
 
 let siguienteId = 0;
 
 /**
- * Selector de UNA fecha: botón que muestra «dd/mm/aaaa» y abre un calendario
- * (el mismo del selector de periodo) con «Limpiar» y «Aplicar».
+ * Selector de UNA fecha: campo de texto «dd-mm-aa» (se puede escribir) y un botón
+ * que abre un calendario (el mismo del selector de periodo) con «Limpiar» y «Aplicar».
  *
+ * - Lo escrito se valida y se aplica al salir del campo o con Enter; si no es válido
+ *   se conserva la fecha anterior y se avisa bajo el campo. Mientras se
+ *   escribe pone los guiones solos (`180826` → `18-08-26`); también acepta `18/08/2026`,
+ *   `18.08.2026`, `18082026` y `2026-08-18` (p. ej. al pegar).
  * - Tocar un día solo cambia el borrador; «Aplicar» fija la fecha y cierra.
  *   Escape o clic fuera descartan el borrador.
  * - Año y mes solo navegan; el día siempre lo elige la persona.
@@ -51,6 +61,7 @@ export class Fecha implements ControlValueAccessor {
   private readonly raiz = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly disparador = viewChild<ElementRef<HTMLButtonElement>>('disparador');
+  private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');
   private readonly popover = viewChild<ElementRef<HTMLElement>>('popover');
 
   readonly etiqueta = input('Fecha');
@@ -63,7 +74,7 @@ export class Fecha implements ControlValueAccessor {
   readonly anioMinimo = input(2000);
   /** Despliega el calendario dentro del flujo (sin flotar), para contenedores con scroll como los modales. */
   readonly enLinea = input(false);
-  /** Id del botón (para pruebas o enlaces externos). */
+  /** Id del campo de texto (para pruebas o enlaces externos). */
   readonly idCampo = input<string | null>(null);
   /** Fuerza el estado de error (p. ej. tras intentar guardar). */
   readonly invalido = input(false);
@@ -74,7 +85,7 @@ export class Fecha implements ControlValueAccessor {
   readonly valor = model<string | null>(null);
 
   protected readonly idEtiqueta = `fecha-etiqueta-${++siguienteId}`;
-  protected readonly idTexto = `fecha-texto-${siguienteId}`;
+  protected readonly idError = `fecha-error-${siguienteId}`;
 
   protected readonly abierto = signal(false);
   private readonly deshabilitadoForm = signal(false);
@@ -84,7 +95,12 @@ export class Fecha implements ControlValueAccessor {
   protected readonly mesInicial = signal(hoyIso());
   protected readonly desplazamiento = signal(0);
 
-  protected readonly textoCampo = computed(() => (this.valor() ? corto(this.valor()) : ''));
+  /** Texto del campo: lo escrito por la persona o la fecha aplicada con formato dd/mm/aaaa. */
+  protected readonly texto = signal('');
+  /** Aviso bajo el campo cuando lo escrito no se pudo aplicar. */
+  protected readonly errorTexto = signal('');
+
+  protected readonly textoCampo = computed(() => formatearFechaEscrita(this.valor()));
 
   protected readonly anioMaximo = computed(() => {
     const anioHoy = partes(this.hoy())[0];
@@ -109,6 +125,14 @@ export class Fecha implements ControlValueAccessor {
   /** «Aplicar» exige un día; si el campo es opcional, también vale dejarlo vacío. */
   protected readonly puedeAplicar = computed(() => !!this.borrador() || !this.requerido());
 
+  constructor() {
+    // El texto siempre refleja la fecha aplicada (calendario, formulario o `[(valor)]`).
+    effect(() => {
+      this.texto.set(this.textoCampo());
+      this.errorTexto.set('');
+    });
+  }
+
   private alCambiar: (valor: string | null) => void = () => undefined;
   private alTocar: () => void = () => undefined;
 
@@ -117,6 +141,11 @@ export class Fecha implements ControlValueAccessor {
     if (this.invalido()) return true;
     const control = this.injector.get(NgControl, null, { self: true, optional: true })?.control;
     return !!control && control.invalid && control.touched;
+  }
+
+  /** Estado de error del campo: aviso propio, forzado o del formulario. */
+  protected conError(): boolean {
+    return !!this.errorTexto() || this.marcadoInvalido();
   }
 
   // --- ControlValueAccessor ---
@@ -134,6 +163,64 @@ export class Fecha implements ControlValueAccessor {
     if (deshabilitado) this.abierto.set(false);
   }
 
+  // --- Escritura a mano ---
+  protected alEscribir(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const borrando = ((evento as InputEvent).inputType ?? '').startsWith('delete');
+    const enmascarado = enmascararFecha(campo.value, { borrando });
+    campo.value = enmascarado;
+    campo.setSelectionRange(enmascarado.length, enmascarado.length);
+    this.texto.set(enmascarado);
+    this.errorTexto.set('');
+  }
+
+  protected alPulsarEnter(evento: Event): void {
+    evento.preventDefault();
+    this.confirmarTexto();
+  }
+
+  protected alSalirDelCampo(): void {
+    this.confirmarTexto();
+    this.alTocar();
+  }
+
+  /** Aplica lo escrito si es válido; si no, conserva la fecha anterior y avisa. */
+  private confirmarTexto(): void {
+    const escrito = this.texto().trim();
+    if (!escrito) {
+      this.errorTexto.set('');
+      if (this.requerido() || !this.valor()) {
+        this.texto.set(this.textoCampo());
+      } else {
+        this.fijar(null);
+      }
+      return;
+    }
+    const iso = parsearFechaEscrita(escrito);
+    if (!iso) {
+      this.errorTexto.set('Fecha no válida: usa dd-mm-aa');
+      return;
+    }
+    const hoy = hoyIso();
+    this.hoy.set(hoy);
+    if (iso < this.minimoEfectivo() || iso > this.maximoEfectivo()) {
+      const futura = !this.permitirFuturos() && iso > hoy;
+      this.errorTexto.set(
+        futura ? 'No se permiten fechas futuras' : 'La fecha está fuera del rango permitido',
+      );
+      return;
+    }
+    this.errorTexto.set('');
+    this.texto.set(formatearFechaEscrita(iso));
+    if (iso !== this.valor()) this.fijar(iso);
+  }
+
+  /** Fija la fecha y avisa al formulario, igual que «Aplicar» en el calendario. */
+  private fijar(nuevo: string | null): void {
+    this.valor.set(nuevo);
+    this.alCambiar(nuevo);
+  }
+
   // --- Apertura y cierre ---
   protected alternar(): void {
     if (this.abierto()) this.cerrar(false);
@@ -144,6 +231,7 @@ export class Fecha implements ControlValueAccessor {
     if (this.inactivo()) return;
     const hoy = hoyIso();
     this.hoy.set(hoy);
+    this.errorTexto.set('');
     this.borrador.set(this.valor());
     let mes = this.valor() || hoy;
     if (!this.valor()) {
@@ -196,8 +284,7 @@ export class Fecha implements ControlValueAccessor {
   protected aplicar(): void {
     if (!this.puedeAplicar()) return;
     const nuevo = this.borrador();
-    this.valor.set(nuevo);
-    this.alCambiar(nuevo);
+    this.fijar(nuevo);
     this.cerrar(true);
   }
 }
