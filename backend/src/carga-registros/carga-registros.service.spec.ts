@@ -791,6 +791,7 @@ describe('CargaRegistrosService', () => {
           nivelCargo: '25-1',
           cargo: 'ANALISTA',
           cveIssemym: '1234567',
+          honorarios: 2,
           tipoDependenciaId: 3,
           tipoDireccionId: 7,
           // La columna departamento_id viene vacía: conserva el actual.
@@ -816,7 +817,8 @@ describe('CargaRegistrosService', () => {
           cargo: 'ANALISTA',
           nivelCargo: '25-1',
           correoInstitucional: 'a@b.mx',
-          honorarios: 1,
+          // El archivo dice NO: manda sobre el 1 de la declaración anterior.
+          honorarios: 2,
           paisId: 4,
         }),
       );
@@ -859,6 +861,52 @@ describe('CargaRegistrosService', () => {
       );
       expect(declaracionModel.create).toHaveBeenCalledWith(
         expect.objectContaining({ cargo: 'JEFA', nivelCargo: '20-1' }),
+      );
+    });
+
+    it('un movimiento sin honorarios en el archivo hereda el de la declaración anterior', async () => {
+      const servidor = existente();
+      servidorModel.findAll.mockResolvedValue([servidor]);
+      declaracionModel.findOne.mockResolvedValue({ id: 77, honorarios: 1 });
+      declaracionModel.create.mockResolvedValue({ id: 99 });
+
+      await service.confirmar(csv(renglon({ honorarios: '' })), 1);
+
+      const [cambios] = servidor.update.mock.calls[0] as [object];
+      expect(cambios).not.toHaveProperty('honorarios');
+      expect(declaracionModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ honorarios: 1 }),
+      );
+    });
+
+    it('un movimiento sin honorarios en archivo ni en la declaración anterior usa el de la ficha', async () => {
+      servidorModel.findAll.mockResolvedValue([existente()]);
+      declaracionModel.findOne.mockResolvedValue({ id: 77, honorarios: null });
+      declaracionModel.create.mockResolvedValue({ id: 99 });
+
+      await service.confirmar(csv(renglon({ honorarios: '' })), 1);
+
+      expect(declaracionModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ honorarios: 2 }),
+      );
+    });
+
+    it('un movimiento con honorarios inválido avisa y conserva el actual', async () => {
+      const servidor = existente();
+      servidorModel.findAll.mockResolvedValue([servidor]);
+      declaracionModel.findOne.mockResolvedValue(null);
+      declaracionModel.create.mockResolvedValue({ id: 99 });
+
+      const resultado = await service.confirmar(
+        csv(renglon({ honorarios: 'tal' })),
+        1,
+      );
+
+      expect(resultado).toMatchObject({ actualizados: 1, fallidos: [] });
+      const [cambios] = servidor.update.mock.calls[0] as [object];
+      expect(cambios).not.toHaveProperty('honorarios');
+      expect(declaracionModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ honorarios: 2 }),
       );
     });
 

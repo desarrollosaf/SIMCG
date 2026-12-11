@@ -84,6 +84,8 @@ export interface PlanMovimiento {
   cargo: string | null;
   nivelCargo: string | null;
   cveIssemym: string | null;
+  // Id de respuestas (1 = Sí, 2 = No).
+  honorarios: number | null;
   // Adscripción final (ya resuelta; conserva la actual si no se encontró).
   dependenciaId: number | null;
   direccionId: number | null;
@@ -552,15 +554,18 @@ export class CargaRegistrosService {
         if (plan.cargo !== null) cambios.cargo = plan.cargo;
         if (plan.nivelCargo !== null) cambios.nivelCargo = plan.nivelCargo;
         if (plan.cveIssemym !== null) cambios.cveIssemym = plan.cveIssemym;
+        if (plan.honorarios !== null) cambios.honorarios = plan.honorarios;
+        const honorariosPrevios = servidor.honorarios;
         await servidor.update(cambios, { transaction });
 
         const heredados: Record<string, unknown> = {};
         if (previa) {
           for (const campo of CAMPOS_HEREDADOS)
             heredados[campo] = previa[campo];
-        } else {
-          heredados.honorarios = servidor.honorarios;
         }
+        // Lo del archivo manda; si no viene, la declaración anterior y luego la ficha.
+        heredados.honorarios =
+          plan.honorarios ?? heredados.honorarios ?? honorariosPrevios;
         declaracion = await this.declaracionModel.create({
           ...heredados,
           servidorPublicoId: servidor.id,
@@ -1200,6 +1205,7 @@ export class CargaRegistrosService {
       cargo: null,
       nivelCargo: null,
       cveIssemym: null,
+      honorarios: null,
       dependenciaId: adscripcion.dependenciaId,
       direccionId: adscripcion.direccionId,
       departamentoId: adscripcion.departamentoId,
@@ -1241,6 +1247,14 @@ export class CargaRegistrosService {
       else {
         avisos.push(
           `La clave ISSEMYM «${v.cve_issemym}» no es válida (hasta 7 dígitos); se conserva la actual`,
+        );
+      }
+    }
+    if (v.honorarios !== '') {
+      plan.honorarios = leerHonorarios(v.honorarios);
+      if (plan.honorarios === null) {
+        avisos.push(
+          `Honorarios «${v.honorarios}» no es válido (usa 1, 2, SI o NO); se conserva el actual`,
         );
       }
     }
@@ -1292,9 +1306,8 @@ export class CargaRegistrosService {
 
     let honorarios: number | undefined;
     if (v.honorarios !== '') {
-      const clave = quitarAcentos(v.honorarios).trim().toUpperCase();
-      if (clave === '1' || clave === 'SI') honorarios = 1;
-      else if (clave === '2' || clave === 'NO') honorarios = 2;
+      const h = leerHonorarios(v.honorarios);
+      if (h !== null) honorarios = h;
       else {
         errores.push('Honorarios debe ser 1, 2, SI o NO');
         omitir.add('honorarios');
@@ -1417,11 +1430,20 @@ export function tipoDeMovimiento(
   return { id: n };
 }
 
+// 1/SI -> 1 y 2/NO -> 2 (ids de respuestas); null si no es válido.
+function leerHonorarios(texto: string): number | null {
+  const clave = quitarAcentos(texto).trim().toUpperCase();
+  if (clave === '1' || clave === 'SI') return 1;
+  if (clave === '2' || clave === 'NO') return 2;
+  return null;
+}
+
 function planDesdeAlta(dto: CrearServidorDto): PlanMovimiento {
   return {
     cargo: dto.cargo ?? null,
     nivelCargo: dto.nivelCargo ?? null,
     cveIssemym: dto.cveIssemym ?? null,
+    honorarios: dto.honorarios ?? null,
     dependenciaId: dto.tipoDependenciaId ?? null,
     direccionId: dto.tipoDireccionId ?? null,
     departamentoId: dto.tipoDepartamentoId ?? null,
