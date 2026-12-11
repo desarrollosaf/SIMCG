@@ -25,6 +25,7 @@ import {
 } from './dto/reportes.dto';
 import { contarPorDependencia } from './dependencias';
 import { mayusculas } from '../common/texto';
+import { cargarIdsPrueba } from '../common/servidores-prueba';
 import {
   columnasGeneral,
   columnasGeneralDe,
@@ -156,6 +157,7 @@ export class ReportesService {
     private readonly envioCorreoModel: typeof EnvioCorreo,
     @InjectModel(Declaracion, 'declaranet')
     private readonly declaracionModel: typeof Declaracion,
+    @InjectModel(User) private readonly userModel: typeof User,
     private readonly excel: ExcelService,
   ) {}
 
@@ -284,7 +286,8 @@ export class ReportesService {
         ? TIPOS_MOVIMIENTO_REPORTE
         : [p.tipoMovimientoId];
 
-    const servidores = await this.servidorModel.findAll({
+    const prueba = await cargarIdsPrueba(this.userModel);
+    const todos = await this.servidorModel.findAll({
       attributes: ['id', 'tipoDependenciaId'],
       where:
         p.dependenciaId === null ? {} : { tipoDependenciaId: p.dependenciaId },
@@ -296,6 +299,8 @@ export class ReportesService {
         },
       ],
     });
+    // Los servidores públicos de prueba no cuentan.
+    const servidores = todos.filter((s) => !prueba.has(Number(s.id)));
     const dependenciaDe = new Map(
       servidores.map((s) => [Number(s.id), Number(s.tipoDependenciaId)]),
     );
@@ -400,18 +405,20 @@ export class ReportesService {
       },
       order: [['id', 'ASC']],
     });
-    const [servidores, declaraciones, tipos] = await Promise.all([
+    const [servidores, declaraciones, tipos, prueba] = await Promise.all([
       this.servidoresPorId(correos.map((c) => c.servidorPublicoId)),
       this.declaracionModel.findAll({
         where: { id: [...new Set(correos.map((c) => c.declaracionId))] },
       }),
       this.tipoMovimientoModel.findAll({ paranoid: false }),
+      cargarIdsPrueba(this.userModel),
     ]);
     const declaracionPorId = new Map(declaraciones.map((d) => [d.id, d]));
     const valorTipo = new Map(tipos.map((t) => [Number(t.id), t.valor]));
 
     const filas: Record<string, unknown>[] = [];
     for (const correo of correos) {
+      if (prueba.has(Number(correo.servidorPublicoId))) continue;
       const servidor = servidores.get(correo.servidorPublicoId);
       const declaracion = declaracionPorId.get(correo.declaracionId);
       // Igual que el viejo: sin servidor o declaración vigente no hay fila.
@@ -482,7 +489,8 @@ export class ReportesService {
     dependenciaId: number | null,
     condicion: WhereOptions,
   ): Promise<Buffer> {
-    const servidores = await this.servidorModel.findAll({
+    const prueba = await cargarIdsPrueba(this.userModel);
+    const todos = await this.servidorModel.findAll({
       where: dependenciaId === null ? {} : { tipoDependenciaId: dependenciaId },
       include: [
         TipoDependencia,
@@ -491,6 +499,7 @@ export class ReportesService {
         { model: User, attributes: ['id', 'servidorPublicoId', 'email'] },
       ],
     });
+    const servidores = todos.filter((s) => !prueba.has(Number(s.id)));
     const servidorPorId = new Map(servidores.map((s) => [Number(s.id), s]));
 
     const declaraciones =
@@ -554,16 +563,17 @@ export class ReportesService {
       .filter((x): x is { d: Declaracion; estatus: string } => !!x.estatus);
     if (elegidas.length === 0) return [];
 
-    const [servidores, tipos] = await Promise.all([
+    const [servidores, tipos, prueba] = await Promise.all([
       this.servidoresPorId(elegidas.map((x) => x.d.servidorPublicoId)),
       this.tipoMovimientoModel.findAll({ paranoid: false }),
+      cargarIdsPrueba(this.userModel),
     ]);
     const valorTipo = new Map(tipos.map((t) => [Number(t.id), t.valor]));
 
     const filas: FilaReporte[] = [];
     for (const { d, estatus } of elegidas) {
       const s = servidores.get(Number(d.servidorPublicoId));
-      if (!s) continue;
+      if (!s || prueba.has(Number(s.id))) continue;
       filas.push({
         id: Number(d.id),
         servidorId: Number(s.id),

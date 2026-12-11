@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx-js-style';
 import { Declaracion } from '../database/models/declaracion.model';
 import { EnvioCorreo } from '../database/models/envio-correo.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { User } from '../database/models/user.model';
 import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
 import { ExcelService } from '../documentos/excel.service';
 import { hoyMexico, sumarDias } from '../common/fechas';
@@ -65,9 +66,12 @@ describe('ReportesService', () => {
   const tipoMovimientoModel = { findAll: jest.fn() };
   const envioCorreoModel = { findAll: jest.fn() };
   const declaracionModel = { findAll: jest.fn() };
+  const userModel = { findAll: jest.fn() };
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    // Sin servidores de prueba, salvo que el caso lo indique.
+    userModel.findAll.mockResolvedValue([]);
     tipoMovimientoModel.findAll.mockResolvedValue([
       { id: 1, valor: 'INGRESO' },
       { id: 3, valor: 'MODIFICACION' },
@@ -86,6 +90,7 @@ describe('ReportesService', () => {
           provide: getModelToken(Declaracion, 'declaranet'),
           useValue: declaracionModel,
         },
+        { provide: getModelToken(User), useValue: userModel },
       ],
     }).compile();
     servicio = modulo.get(ReportesService);
@@ -128,6 +133,23 @@ describe('ReportesService', () => {
         fechaDeclaracion: viejo,
         fechaEnvio: null,
       });
+    });
+
+    it('omite a los servidores públicos de prueba', async () => {
+      const viejo = sumarDias(HOY, -100);
+      userModel.findAll.mockResolvedValue([
+        { servidorPublicoId: 2, email: 'p@example.com' },
+        { servidorPublicoId: 1, email: 'a@correo.mx' },
+      ]);
+      declaracionModel.findAll.mockResolvedValue([
+        declaracion(1, { fechaDeclaracion: viejo }),
+        declaracion(2, { servidorPublicoId: 2, fechaDeclaracion: viejo }),
+      ]);
+      servidorModel.findAll.mockResolvedValue([servidor(1), servidor(2)]);
+
+      const filas = await servicio.omisos('2020-01-01', '2030-01-01');
+
+      expect(filas.map((f) => f.servidorId)).toEqual([1]);
     });
 
     it('filtra obligados, sin intereses y por rango de fechas en la consulta', async () => {
@@ -311,6 +333,29 @@ describe('ReportesService', () => {
       );
       expect(ENCABEZADOS_PREVENTIVO).toHaveLength(18);
       expect(ENCABEZADOS_REMISION).toHaveLength(16);
+    });
+
+    it('omite los correos de servidores públicos de prueba', async () => {
+      userModel.findAll.mockResolvedValue([
+        { servidorPublicoId: 2, email: 'p@prueba.test' },
+      ]);
+      const envio = (servidorPublicoId: number) => ({
+        servidorPublicoId,
+        declaracionId: 10,
+        total: 1,
+        totalOficiosGenerados: 0,
+        noOficio: null,
+        fechaEnvio: '2026-11-20',
+      });
+      envioCorreoModel.findAll.mockResolvedValue([envio(1), envio(2)]);
+      servidorModel.findAll.mockResolvedValue([servidor(1), servidor(2)]);
+      declaracionModel.findAll.mockResolvedValue([declaracion(10)]);
+
+      const filas = leer(
+        await servicio.excelCorreos('PREVENTIVO', '2026-11-01', '2026-11-30'),
+      );
+
+      expect(filas).toHaveLength(2); // encabezado + un servidor
     });
 
     it('PREVENTIVO: fila con mayúsculas donde el blade usa strtoupper', async () => {

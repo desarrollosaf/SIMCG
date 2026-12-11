@@ -102,6 +102,22 @@ describe('NotificacionesService', () => {
     });
   });
 
+  it('un correo de prueba no recibe ni cuenta en los omitidos', async () => {
+    userModel.findAll.mockResolvedValue([
+      usuario(1, 'a@x.com', 'Ana'),
+      usuario(2, 'b@example.com', 'Prueba concluida'),
+    ]);
+    // Ambos con última declaración = conclusión: el de prueba no suma a omitidos.
+    declaracionModel.findAll.mockResolvedValue([
+      { servidorPublicoId: 10, tipoMovimientoId: 3 },
+      { servidorPublicoId: 20, tipoMovimientoId: 4 },
+    ]);
+    await expect(service.resumen({ dependencia: 3 })).resolves.toEqual({
+      total: 1,
+      omitidosConclusion: 0,
+    });
+  });
+
   it('filtra por dirección cuando se elige', async () => {
     userModel.findAll.mockResolvedValue([]);
     await service.resumen({ dependencia: 3, direccion: 9 });

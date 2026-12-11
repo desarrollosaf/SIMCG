@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx-js-style';
 import { Declaracion } from '../database/models/declaracion.model';
 import { EnvioCorreo } from '../database/models/envio-correo.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { User } from '../database/models/user.model';
 import { TipoMovimientoMcg } from '../database/models/tipo-movimiento-mcg.model';
 import { ExcelService } from '../documentos/excel.service';
 import { hoyMexico, sumarDias } from '../common/fechas';
@@ -75,6 +76,7 @@ describe('ReportesService.general', () => {
   const servidorModel = { findAll: jest.fn() };
   const tipoMovimientoModel = { findAll: jest.fn() };
   const declaracionModel = { findAll: jest.fn() };
+  const userModel = { findAll: jest.fn() };
 
   const params = {
     dependenciaId: 4 as number | null,
@@ -95,6 +97,8 @@ describe('ReportesService.general', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    // Sin servidores de prueba, salvo que el caso lo indique.
+    userModel.findAll.mockResolvedValue([]);
     tipoMovimientoModel.findAll.mockResolvedValue([
       { id: 1, valor: 'INGRESO' },
       { id: 3, valor: 'MODIFICACION' },
@@ -116,6 +120,7 @@ describe('ReportesService.general', () => {
           provide: getModelToken(Declaracion, 'declaranet'),
           useValue: declaracionModel,
         },
+        { provide: getModelToken(User), useValue: userModel },
       ],
     }).compile();
     servicio = modulo.get(ReportesService);
@@ -161,6 +166,17 @@ describe('ReportesService.general', () => {
     await servicio.general({ ...params, dependenciaId: null });
 
     expect(consultaServidores().where).toEqual({});
+  });
+
+  it('no incluye a los servidores públicos de prueba', async () => {
+    userModel.findAll.mockResolvedValue([
+      { servidorPublicoId: 2, email: 'p@example.org' },
+    ]);
+    servidorModel.findAll.mockResolvedValue([servidor(1), servidor(2)]);
+    declaracionModel.findAll.mockResolvedValue([]);
+    await servicio.general(params);
+
+    expect(consultaDeclaraciones().where.servidorPublicoId).toEqual([1]);
   });
 
   it('sin servidores no consulta declaraciones y trae solo encabezados', async () => {
@@ -261,6 +277,7 @@ describe('ReportesService.noObligados', () => {
   const servidorModel = { findAll: jest.fn() };
   const tipoMovimientoModel = { findAll: jest.fn() };
   const declaracionModel = { findAll: jest.fn() };
+  const userModel = { findAll: jest.fn() };
 
   const params = {
     dependenciaId: 4 as number | null,
@@ -275,6 +292,8 @@ describe('ReportesService.noObligados', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    // Sin servidores de prueba, salvo que el caso lo indique.
+    userModel.findAll.mockResolvedValue([]);
     tipoMovimientoModel.findAll.mockResolvedValue([
       { id: 2, valor: 'CONCLUSION' },
     ]);
@@ -295,6 +314,7 @@ describe('ReportesService.noObligados', () => {
           provide: getModelToken(Declaracion, 'declaranet'),
           useValue: declaracionModel,
         },
+        { provide: getModelToken(User), useValue: userModel },
       ],
     }).compile();
     servicio = modulo.get(ReportesService);
@@ -381,6 +401,7 @@ describe('ReportesService.dependencias', () => {
   const servidorModel = { findAll: jest.fn() };
   const tipoMovimientoModel = { findAll: jest.fn() };
   const declaracionModel = { findAll: jest.fn() };
+  const userModel = { findAll: jest.fn() };
 
   const params = {
     dependenciaId: 10 as number | null,
@@ -400,6 +421,8 @@ describe('ReportesService.dependencias', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    // Sin servidores de prueba, salvo que el caso lo indique.
+    userModel.findAll.mockResolvedValue([]);
     tipoMovimientoModel.findAll.mockResolvedValue([
       { id: 1, valor: 'INGRESO' },
       { id: 2, valor: 'REINGRESO' },
@@ -423,6 +446,7 @@ describe('ReportesService.dependencias', () => {
           provide: getModelToken(Declaracion, 'declaranet'),
           useValue: declaracionModel,
         },
+        { provide: getModelToken(User), useValue: userModel },
       ],
     }).compile();
     servicio = modulo.get(ReportesService);
@@ -453,6 +477,23 @@ describe('ReportesService.dependencias', () => {
       },
     ]);
     expect([r.total, r.totalEnviados, r.totalSinEnvio]).toEqual([2, 1, 1]);
+  });
+
+  it('no cuenta a los servidores públicos de prueba', async () => {
+    userModel.findAll.mockResolvedValue([
+      { servidorPublicoId: 2, email: 'p@example.com' },
+    ]);
+    servidorModel.findAll.mockResolvedValue([
+      srv(1, 10, 'Salud'),
+      srv(2, 10, 'Salud'),
+    ]);
+    declaracionModel.findAll.mockResolvedValue([
+      declaracion(1, { servidorPublicoId: 1, fechaEnvio: '2026-02-01' }),
+    ]);
+    const r = await servicio.dependencias(params);
+
+    expect(consultaDeclaraciones().where.servidorPublicoId).toEqual([1]);
+    expect(r.total).toBe(1);
   });
 
   it('consulta solo obligados, el movimiento elegido y envío o declaración sin envío en el rango', async () => {

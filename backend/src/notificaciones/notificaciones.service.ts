@@ -20,6 +20,7 @@ import { TIPO_MOV_CONCLUSION } from '../database/models/tipo-movimiento-mcg.mode
 import { User } from '../database/models/user.model';
 import { CorreoService } from '../documentos/correo.service';
 import { escaparHtml } from '../common/texto';
+import { esCorreoPrueba } from '../common/servidores-prueba';
 import { PlantillasService } from '../documentos/plantillas.service';
 import {
   DestinatariosDto,
@@ -116,6 +117,8 @@ export class NotificacionesService {
     for (const usuario of usuarios) {
       const correo = (usuario.email ?? '').trim();
       if (!CORREO_VALIDO.test(correo)) continue;
+      // Un correo de prueba no recibe ni cuenta en los omitidos.
+      if (esCorreoPrueba(correo)) continue;
       if (ultimo.get(usuario.servidorPublicoId) === TIPO_MOV_CONCLUSION) {
         omitidosConclusion++;
         continue;

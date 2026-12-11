@@ -13,6 +13,8 @@ import {
   TIPO_OFICIO_PREVENTIVO,
 } from '../database/models/folio.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { User } from '../database/models/user.model';
+import { cargarIdsPrueba } from '../common/servidores-prueba';
 import { TIPOS_MOVIMIENTO_REPORTE } from '../reportes/dto/reportes.dto';
 import {
   ConteoOficios,
@@ -20,6 +22,9 @@ import {
   GrupoDeclaraciones,
   armarEstadisticas,
 } from './estadisticas';
+
+// Valor guardado en folios.foliosable_type para los servidores públicos.
+const FOLIOSABLE_SERVIDOR = 'App\\ServidorPublico';
 
 interface FilaGrupo {
   tipoMovimientoId: number | string;
@@ -41,15 +46,18 @@ export class EstadisticasService {
     @InjectModel(EnvioCorreo)
     private readonly envioCorreoModel: typeof EnvioCorreo,
     @InjectModel(Folio) private readonly folioModel: typeof Folio,
+    @InjectModel(User) private readonly userModel: typeof User,
     @InjectModel(Declaracion, 'declaranet')
     private readonly declaracionModel: typeof Declaracion,
   ) {}
 
   /** Gráficas de servidores públicos por movimiento y de oficios por rango de fechas. */
   async generar(fechaInicio: string, fechaFin: string): Promise<Estadisticas> {
+    // Los servidores públicos de prueba no cuentan en ninguna gráfica.
+    const prueba = [...(await cargarIdsPrueba(this.userModel))];
     const [grupos, oficios] = await Promise.all([
-      this.gruposDeclaraciones(fechaInicio, fechaFin),
-      this.oficios(fechaInicio, fechaFin),
+      this.gruposDeclaraciones(fechaInicio, fechaFin, prueba),
+      this.oficios(fechaInicio, fechaFin, prueba),
     ]);
     return armarEstadisticas(grupos, oficios, fechaInicio, fechaFin);
   }
@@ -61,11 +69,14 @@ export class EstadisticasService {
   private async gruposDeclaraciones(
     fechaInicio: string,
     fechaFin: string,
+    prueba: number[],
   ): Promise<GrupoDeclaraciones[]> {
-    const servidores = await this.servidorModel.findAll({
+    const excluidos = new Set(prueba);
+    const todos = await this.servidorModel.findAll({
       attributes: ['id'],
       raw: true,
     });
+    const servidores = todos.filter((s) => !excluidos.has(Number(s.id)));
     if (servidores.length === 0) return [];
 
     const filas = (await this.declaracionModel.findAll({
@@ -103,6 +114,7 @@ export class EstadisticasService {
   private async oficios(
     fechaInicio: string,
     fechaFin: string,
+    prueba: number[],
   ): Promise<ConteoOficios> {
     const folios = (await this.folioModel.findAll({
       attributes: [
@@ -116,6 +128,17 @@ export class EstadisticasService {
           where(fn('DATE', col('created_at')), {
             [Op.between]: [fechaInicio, fechaFin],
           }),
+          // foliosable_id solo es de servidor público con ese tipo; otros tipos usan otras tablas.
+          ...(prueba.length > 0
+            ? [
+                {
+                  [Op.or]: [
+                    { foliosableType: { [Op.ne]: FOLIOSABLE_SERVIDOR } },
+                    { foliosableId: { [Op.notIn]: prueba } },
+                  ],
+                },
+              ]
+            : []),
         ],
       },
       group: ['tipo_oficio_id'],
@@ -131,6 +154,9 @@ export class EstadisticasService {
         tipoCorreo: [TIPO_CORREO_PREVENTIVO, TIPO_CORREO_REMISION],
         totalOficiosGenerados: { [Op.gt]: 0 },
         fechaEnvio: { [Op.between]: [fechaInicio, fechaFin] },
+        ...(prueba.length > 0
+          ? { servidorPublicoId: { [Op.notIn]: prueba } }
+          : {}),
       },
       group: ['tipo_correo'],
       raw: true,

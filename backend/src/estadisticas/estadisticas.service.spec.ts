@@ -3,10 +3,12 @@ import { getModelToken } from '@nestjs/sequelize';
 import { Test } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { Op } from 'sequelize';
 import { Declaracion } from '../database/models/declaracion.model';
 import { EnvioCorreo } from '../database/models/envio-correo.model';
 import { Folio } from '../database/models/folio.model';
 import { ServidorPublico } from '../database/models/servidor-publico.model';
+import { User } from '../database/models/user.model';
 import { EstadisticasDto } from '../reportes/dto/reportes.dto';
 import { EstadisticasService } from './estadisticas.service';
 
@@ -15,6 +17,7 @@ describe('EstadisticasService', () => {
   const servidorModel = { findAll: jest.fn() };
   const envioCorreoModel = { findAll: jest.fn() };
   const folioModel = { findAll: jest.fn() };
+  const userModel = { findAll: jest.fn() };
   const declaracionModel = { findAll: jest.fn() };
 
   beforeEach(async () => {
@@ -25,6 +28,7 @@ describe('EstadisticasService', () => {
         { provide: getModelToken(ServidorPublico), useValue: servidorModel },
         { provide: getModelToken(EnvioCorreo), useValue: envioCorreoModel },
         { provide: getModelToken(Folio), useValue: folioModel },
+        { provide: getModelToken(User), useValue: userModel },
         {
           provide: getModelToken(Declaracion, 'declaranet'),
           useValue: declaracionModel,
@@ -33,9 +37,56 @@ describe('EstadisticasService', () => {
     }).compile();
     servicio = modulo.get(EstadisticasService);
     servidorModel.findAll.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    userModel.findAll.mockResolvedValue([]);
     declaracionModel.findAll.mockResolvedValue([]);
     folioModel.findAll.mockResolvedValue([]);
     envioCorreoModel.findAll.mockResolvedValue([]);
+  });
+
+  it('excluye a los servidores de prueba de declaraciones y oficios', async () => {
+    userModel.findAll.mockResolvedValue([
+      { servidorPublicoId: '2', email: 'x@example.com' },
+      { servidorPublicoId: 1, email: 'algoexample@yahoo.com.mx' },
+    ]);
+    await servicio.generar('2025-01-01', '2025-12-31');
+
+    const decl = (
+      declaracionModel.findAll.mock.calls as [
+        { where: Record<string, unknown> },
+      ][]
+    )[0][0];
+    expect(decl.where.servidorPublicoId).toEqual([1]);
+
+    const correo = (
+      envioCorreoModel.findAll.mock.calls as [
+        { where: Record<string, unknown> },
+      ][]
+    )[0][0];
+    expect(correo.where.servidorPublicoId).toEqual({ [Op.notIn]: [2] });
+
+    const folio = (
+      folioModel.findAll.mock.calls as [{ where: Record<symbol, unknown[]> }][]
+    )[0][0];
+    expect(Object.getOwnPropertySymbols(folio.where)[0]).toBeDefined();
+    expect(
+      folio.where[Object.getOwnPropertySymbols(folio.where)[0]].length,
+    ).toBe(2);
+  });
+
+  it('sin servidores de prueba no agrega condiciones de exclusión', async () => {
+    await servicio.generar('2025-01-01', '2025-12-31');
+    const correo = (
+      envioCorreoModel.findAll.mock.calls as [
+        { where: Record<string, unknown> },
+      ][]
+    )[0][0];
+    expect(correo.where.servidorPublicoId).toBeUndefined();
+    const folio = (
+      folioModel.findAll.mock.calls as [{ where: Record<symbol, unknown[]> }][]
+    )[0][0];
+    expect(
+      folio.where[Object.getOwnPropertySymbols(folio.where)[0]].length,
+    ).toBe(1);
   });
 
   it('cuenta solo declaraciones de servidores del padrón, sin intereses y por fecha de declaración', async () => {
