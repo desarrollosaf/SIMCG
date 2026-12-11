@@ -261,20 +261,6 @@ describe('ServidoresService', () => {
       );
     });
 
-    it('el SQL de obligado usa servidor_publico_id y excluye intereses', async () => {
-      query.mockResolvedValue([]);
-      servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
-      await service.listar({ obligado: true });
-      const [sql, opciones] = query.mock.calls[0] as [
-        string,
-        { replacements: { intereses: number; obligado: number } },
-      ];
-      expect(sql).toContain('d.servidor_publico_id');
-      expect(sql).toContain('d.tipo_movimiento_id <> :intereses');
-      expect(sql).toContain('d.deleted_at IS NULL');
-      expect(opciones.replacements).toEqual({ intereses: 5, obligado: 1 });
-    });
-
     it('marca sin_movimiento al servidor sin declaraciones', async () => {
       servidorModel.findAndCountAll.mockResolvedValue({
         count: 1,
@@ -291,61 +277,12 @@ describe('ServidoresService', () => {
       expect(declaracionModel.findAll).not.toHaveBeenCalled();
     });
 
-    it('por defecto lista solo activos y filtra por dependencia', async () => {
+    it('nunca lista dados de baja y filtra por dependencia', async () => {
       servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
       await service.listar({ dependenciaId: 4 });
       const opciones = ultimasOpciones();
       expect(opciones.paranoid).toBe(true);
       expect(opciones.where[Op.and]).toContainEqual({ tipoDependenciaId: 4 });
-    });
-
-    it('estatus baja incluye borrados y solo los dados de baja', async () => {
-      servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
-      await service.listar({ estatus: 'baja' });
-      const opciones = ultimasOpciones();
-      expect(opciones.paranoid).toBe(false);
-      expect(opciones.where[Op.and]).toContainEqual({
-        deletedAt: { [Op.ne]: null },
-      });
-    });
-
-    it('filtra por obligado usando el último movimiento', async () => {
-      query.mockResolvedValue([
-        { servidor_publico_id: '5' },
-        { servidor_publico_id: '8' },
-      ]);
-      servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
-      await service.listar({ obligado: false });
-      expect(
-        (
-          query.mock.calls[0] as [
-            string,
-            { replacements: { obligado: number } },
-          ]
-        )[1].replacements.obligado,
-      ).toBe(0);
-      const opciones = ultimasOpciones();
-      expect(opciones.where[Op.and]).toContainEqual({
-        id: { [Op.in]: [5, 8] },
-      });
-    });
-
-    it('con obligado sin coincidencias no deja IN vacío', async () => {
-      query.mockResolvedValue([]);
-      servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
-      await service.listar({ obligado: true });
-      const opciones = ultimasOpciones();
-      expect(opciones.where[Op.and]).toContainEqual({ id: { [Op.in]: [0] } });
-    });
-    it('obligado implica activos aunque se pida baja o todos', async () => {
-      query.mockResolvedValue([{ servidor_publico_id: '5' }]);
-      servidorModel.findAndCountAll.mockResolvedValue({ count: 0, rows: [] });
-      await service.listar({ obligado: true, estatus: 'baja' });
-      const opciones = ultimasOpciones();
-      expect(opciones.paranoid).toBe(true);
-      expect(opciones.where[Op.and]).toEqual([{ id: { [Op.in]: [5] } }]);
-      await service.listar({ obligado: true, estatus: 'todos' });
-      expect(ultimasOpciones().paranoid).toBe(true);
     });
 
     it('ordena por dependencia', async () => {

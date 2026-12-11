@@ -36,15 +36,14 @@ describe('menuParaRoles', () => {
     expect(nombres).not.toContain('Declaraciones');
   });
 
-  it('Estadistica ve solo Padrón y Omisos y Preventivos', () => {
-    expect(etiquetas(['Estadistica'])).toEqual([
+  it('Estadistica y Estadistica2 ven Padrón, Omisos y Estadísticas; ninguno ve Reportes', () => {
+    const esperado = [
       'Inicio',
       'Padrón de obligados',
       'Detección de omisos',
-    ]);
-  });
-
-  it('Estadistica2 suma Estadísticas por tipo; ninguno ve Reportes', () => {
+      'Estadísticas por tipo',
+    ];
+    expect(etiquetas(['Estadistica'])).toEqual(esperado);
     expect(etiquetas(['Estadistica2'])).toEqual([
       'Inicio',
       'Padrón de obligados',

@@ -25,7 +25,13 @@ const SOLO_ADMIN: readonly string[] = [ROL_ADMINISTRADOR];
 // Como el menú del sistema viejo (layouts/mcg.blade.php, bloques @role).
 const DETECCION: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta', 'Estadistica', 'Estadistica2'];
 const REPORTES: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta'];
-const ESTADISTICAS: readonly string[] = [ROL_ADMINISTRADOR, 'Consulta', 'Estadistica2'];
+// En el viejo el permiso de estadísticas también deja pasar a Estadistica.
+const ESTADISTICAS: readonly string[] = [
+  ROL_ADMINISTRADOR,
+  'Consulta',
+  'Estadistica',
+  'Estadistica2',
+];
 
 export const ROLES_POR_SECCION: Record<Seccion, readonly string[]> = {
   servidores: ROLES_SIMCG,

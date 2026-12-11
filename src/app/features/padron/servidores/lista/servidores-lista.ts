@@ -104,8 +104,6 @@ export class ServidoresLista implements OnDestroy {
   protected readonly pagina = computed(() => this.estado().pagina);
   protected readonly limite = computed(() => this.estado().limite);
   protected readonly paginas = computed(() => Math.max(1, Math.ceil(this.total() / this.limite())));
-  protected readonly soloActivos = computed(() => this.estado().estatus === 'activos');
-  protected readonly soloObligados = computed(() => this.estado().obligado);
   protected readonly dependenciaId = computed(() => this.estado().dependenciaId);
   protected readonly filtros = computed(() => filtrosActivos(this.estado()));
   protected readonly hayFiltros = computed(() => this.buscar() !== '' || this.filtros() > 0);
@@ -193,16 +191,6 @@ export class ServidoresLista implements OnDestroy {
     this.navegar({ buscar: '', pagina: 0 });
   }
 
-  alternarActivos(): void {
-    this.navegar({ estatus: this.soloActivos() ? 'todos' : 'activos', pagina: 0 });
-  }
-
-  alternarObligados(): void {
-    // La obligación solo aplica a servidores activos.
-    const obligado = !this.soloObligados();
-    this.navegar({ obligado, ...(obligado ? { estatus: 'activos' as const } : {}), pagina: 0 });
-  }
-
   cambiarDependencia(evento: Event): void {
     const id = Number.parseInt((evento.target as HTMLSelectElement).value, 10);
     this.navegar({ dependenciaId: Number.isFinite(id) ? id : null, pagina: 0 });
@@ -215,8 +203,6 @@ export class ServidoresLista implements OnDestroy {
     this.textoBusqueda.set('');
     this.navegar({
       buscar: '',
-      estatus: ESTADO_INICIAL.estatus,
-      obligado: false,
       dependenciaId: null,
       pagina: 0,
     });
@@ -259,8 +245,6 @@ export class ServidoresLista implements OnDestroy {
         buscar: consulta.buscar,
         ordenar: consulta.ordenar,
         direccion: consulta.direccion,
-        estatus: consulta.estatus,
-        obligado: consulta.obligado,
         dependenciaId: consulta.dependenciaId,
       })
       .subscribe({

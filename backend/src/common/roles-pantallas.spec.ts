@@ -17,6 +17,7 @@ describe('roles-pantallas', () => {
     expect(ROLES_ESTADISTICAS).toEqual([
       'Administrador',
       'Consulta',
+      'Estadistica',
       'Estadistica2',
     ]);
     expect(ROLES_DECLARACIONES).toEqual(['Administrador']);

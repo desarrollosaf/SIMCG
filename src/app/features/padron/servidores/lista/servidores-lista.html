@@ -29,19 +29,6 @@
       </div>
 
       <app-filtros-popover barra-acciones [activos]="filtros()" (limpiar)="limpiarFiltros()">
-        <label class="filtro-check">
-          <input
-            type="checkbox"
-            [checked]="!soloActivos()"
-            [disabled]="soloObligados()"
-            (change)="alternarActivos()"
-          />
-          <span>Mostrar inactivos</span>
-        </label>
-        <label class="filtro-check">
-          <input type="checkbox" [checked]="soloObligados()" (change)="alternarObligados()" />
-          <span>Solo obligados</span>
-        </label>
         <label class="filtro-campo">
           <span>Dependencia</span>
           <select aria-label="Filtrar por dependencia" (change)="cambiarDependencia($event)">
@@ -66,10 +53,7 @@
         </p>
         <ol>
           <li>Busca por nombre, apellidos, CURP, dependencia, dirección o departamento.</li>
-          <li>
-            Abre «Filtros» para acotar por dependencia, marcar «Solo obligados» o «Mostrar
-            inactivos» (por omisión solo se ven los activos).
-          </li>
+          <li>Abre «Filtros» para acotar por dependencia.</li>
           <li>
             Para dar de alta, pulsa «Nuevo servidor público», captura la CURP y pulsa «Verificar»,
             completa los datos con * y guarda.

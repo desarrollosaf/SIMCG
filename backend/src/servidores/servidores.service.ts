@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
-import { Op, QueryTypes, Transaction, WhereOptions, literal } from 'sequelize';
+import { Op, Transaction, WhereOptions, literal } from 'sequelize';
 import {
   Declaracion,
   ESTATUS_DECLARACION_INICIAL,
@@ -66,9 +66,6 @@ export class ServidoresService {
 
   async listar(dto: ListarServidoresDto) {
     const palabras = palabrasDe(dto.buscar);
-    // La obligación solo tiene sentido en servidores activos: se ignora el estatus.
-    const estatus =
-      dto.obligado !== undefined ? 'activos' : (dto.estatus ?? 'activos');
 
     const condiciones: WhereOptions[] = [];
 
@@ -80,14 +77,6 @@ export class ServidoresService {
     }
     if (dto.dependenciaId) {
       condiciones.push({ tipoDependenciaId: dto.dependenciaId });
-    }
-    if (estatus === 'baja') condiciones.push({ deletedAt: { [Op.ne]: null } });
-
-    // La obligación vive en declaranet: se resuelve primero qué servidores
-    // tienen como último movimiento uno obligado (o no obligado).
-    if (dto.obligado !== undefined) {
-      const ids = await this.idsPorObligado(dto.obligado);
-      condiciones.push({ id: { [Op.in]: ids } });
     }
 
     const sentido = dto.direccion === 'desc' ? 'DESC' : 'ASC';
@@ -107,8 +96,8 @@ export class ServidoresService {
         { model: TipoDireccion, as: 'direccion', paranoid: false },
         { model: TipoDepartamento, as: 'departamento', paranoid: false },
       ],
-      // 'baja' y 'todos' incluyen a los dados de baja (borrado lógico).
-      paranoid: estatus === 'activos',
+      // Los dados de baja (borrado lógico) nunca se listan.
+      paranoid: true,
       order: [orden, ['id', 'ASC']],
       offset: dto.inicio ?? 0,
       limit: dto.limite ?? 10,
@@ -145,37 +134,6 @@ export class ServidoresService {
         };
       }),
     };
-  }
-
-  /** Ids de servidores cuyo último movimiento es (o no) obligado. */
-  private async idsPorObligado(obligado: boolean): Promise<number[]> {
-    const filas = await this.declaracionModel.sequelize!.query<{
-      servidor_publico_id: number;
-    }>(
-      // Ventana en lugar de subconsulta correlacionada: esta última tarda minutos
-      // sobre declaraciones (MyISAM, sin índice por servidor).
-      `SELECT t.servidor_publico_id
-         FROM (
-           SELECT d.servidor_publico_id, d.obligado,
-                  ROW_NUMBER() OVER (
-                    PARTITION BY d.servidor_publico_id
-                    ORDER BY d.fecha_declaracion DESC, d.id DESC
-                  ) AS orden
-             FROM declaraciones d
-            WHERE d.deleted_at IS NULL
-              AND d.tipo_movimiento_id <> :intereses
-         ) t
-        WHERE t.orden = 1 AND t.obligado = :obligado`,
-      {
-        replacements: {
-          intereses: TIPO_MOV_INTERESES,
-          obligado: obligado ? 1 : 0,
-        },
-        type: QueryTypes.SELECT,
-      },
-    );
-    // Con un arreglo vacío IN () no es válido: 0 no coincide con ningún id.
-    return filas.length ? filas.map((f) => Number(f.servidor_publico_id)) : [0];
   }
 
   /** Último movimiento (sin intereses) de cada servidor de la página. */

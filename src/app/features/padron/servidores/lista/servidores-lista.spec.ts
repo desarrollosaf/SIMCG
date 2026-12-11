@@ -44,8 +44,6 @@ describe('servidores-url', () => {
       limite: 10,
       ordenar: 'nombre',
       direccion: 'asc',
-      estatus: 'activos',
-      obligado: false,
       dependenciaId: null,
     });
     const e = leerEstado(
@@ -57,15 +55,8 @@ describe('servidores-url', () => {
       limite: 10,
       ordenar: 'curp',
       direccion: 'desc',
-      estatus: 'activos',
-      obligado: false,
       dependenciaId: null,
     });
-  });
-
-  it('«obligado» implica estatus activos aunque la URL pida otro', () => {
-    const e = leerEstado(convertToParamMap({ estatus: 'baja', obligado: '1' }));
-    expect(e).toEqual(expect.objectContaining({ estatus: 'activos', obligado: true }));
   });
 
   it('lee el orden por dependencia', () => {
@@ -74,17 +65,15 @@ describe('servidores-url', () => {
     );
   });
 
-  it('lee los filtros rápidos de la URL y descarta valores inválidos', () => {
-    const e = leerEstado(convertToParamMap({ estatus: 'todos', dependencia: '7' }));
-    expect(e).toEqual(expect.objectContaining({ estatus: 'todos', dependenciaId: 7 }));
-    const malo = leerEstado(convertToParamMap({ estatus: 'x', obligado: 'si', dependencia: '-2' }));
-    expect(malo).toEqual(
-      expect.objectContaining({ estatus: 'activos', obligado: false, dependenciaId: null }),
-    );
-    expect(aQueryParams(e)).toEqual(
-      expect.objectContaining({ estatus: 'todos', obligado: null, dependencia: 7 }),
-    );
-    expect(filtrosActivos(e)).toBe(2);
+  it('lee el filtro de dependencia de la URL e ignora los que ya no existen', () => {
+    const e = leerEstado(convertToParamMap({ estatus: 'todos', obligado: '1', dependencia: '7' }));
+    expect(e).toEqual(expect.objectContaining({ dependenciaId: 7 }));
+    expect(e).not.toHaveProperty('estatus');
+    expect(e).not.toHaveProperty('obligado');
+    const malo = leerEstado(convertToParamMap({ dependencia: '-2' }));
+    expect(malo).toEqual(expect.objectContaining({ dependenciaId: null }));
+    expect(aQueryParams(e)).toEqual(expect.objectContaining({ dependencia: 7 }));
+    expect(filtrosActivos(e)).toBe(1);
     expect(filtrosActivos(malo)).toBe(0);
   });
 
@@ -95,8 +84,6 @@ describe('servidores-url', () => {
       limite: null,
       orden: null,
       dir: null,
-      estatus: null,
-      obligado: null,
       dependencia: null,
     });
   });
@@ -113,8 +100,6 @@ describe('ServidoresLista', () => {
     buscar: '',
     ordenar: 'nombre',
     direccion: 'asc',
-    estatus: 'activos',
-    obligado: false,
     dependenciaId: null,
     ...extra,
   });
@@ -198,8 +183,6 @@ describe('ServidoresLista', () => {
         limite: null,
         orden: null,
         dir: null,
-        estatus: null,
-        obligado: null,
         dependencia: null,
       },
       queryParamsHandling: 'merge',
@@ -284,29 +267,10 @@ describe('ServidoresLista', () => {
   });
 
   describe('filtros rápidos', () => {
-    it('Activos y Obligados se reflejan en la URL y en la consulta', () => {
-      const f = crear();
-      const c: any = f.componentInstance;
-      c.alternarActivos();
-      expect(router.navigate).toHaveBeenLastCalledWith(
-        [],
-        expect.objectContaining({
-          queryParams: expect.objectContaining({ estatus: 'todos', pagina: null }),
-        }),
-      );
-      c.alternarObligados();
-      // Obligados solo aplica a activos: vuelve a «activos» (quita estatus de la URL).
-      expect(router.navigate).toHaveBeenLastCalledWith(
-        [],
-        expect.objectContaining({
-          queryParams: expect.objectContaining({ obligado: 1, estatus: null }),
-        }),
-      );
-
+    it('la dependencia se refleja en la consulta; ya no hay filtros de estatus ni obligado', () => {
+      crear();
       params.next(convertToParamMap({ estatus: 'todos', obligado: '1', dependencia: '4' }));
-      expect(servicio.listar).toHaveBeenLastCalledWith(
-        consulta({ estatus: 'activos', obligado: true, dependenciaId: 4 }),
-      );
+      expect(servicio.listar).toHaveBeenLastCalledWith(consulta({ dependenciaId: 4 }));
     });
 
     const abrirFiltros = (f: ComponentFixture<ServidoresLista>) => {
@@ -315,35 +279,22 @@ describe('ServidoresLista', () => {
     };
 
     it('la barra solo muestra buscador, Filtros y el botón primario', () => {
-      const f = crear({ obligado: '1', dependencia: '4' });
+      const f = crear({ dependencia: '4' });
       const el: HTMLElement = f.nativeElement;
       expect(el.querySelector('.chip-filtro')).toBeNull();
       expect(el.querySelector('.filtro-dependencia')).toBeNull();
-      expect(el.querySelector('.boton-filtros .insignia')?.textContent?.trim()).toBe('2');
+      expect(el.querySelector('.boton-filtros .insignia')?.textContent?.trim()).toBe('1');
       expect(el.querySelector('.btn--primary')?.textContent).toContain('Nuevo servidor público');
     });
 
-    it('el popover refleja el estado en sus casillas ', () => {
-      const f = crear({ obligado: '1' });
-      abrirFiltros(f);
-      const checks = document.querySelectorAll<HTMLInputElement>('.filtro-check input');
-      // «Mostrar inactivos» va apagado: con «obligado» solo se ven activos.
-      expect(checks[0].checked).toBe(false);
-      expect(checks[0].disabled).toBe(true);
-      expect(checks[1].checked).toBe(true);
-    });
-
-    it('«Mostrar inactivos» viene apagado y al marcarlo pide todos', () => {
+    it('el popover solo ofrece el filtro de dependencia', () => {
       const f = crear();
       abrirFiltros(f);
-      const check = document.querySelector<HTMLInputElement>('.filtro-check input')!;
-      expect(check.closest('label')?.textContent).toContain('Mostrar inactivos');
-      expect(check.checked).toBe(false);
-      check.dispatchEvent(new Event('change'));
-      expect(router.navigate).toHaveBeenLastCalledWith(
-        [],
-        expect.objectContaining({ queryParams: expect.objectContaining({ estatus: 'todos' }) }),
-      );
+      expect(document.querySelectorAll('.filtro-check').length).toBe(0);
+      const panel = document.querySelector('.filtro-campo')?.closest('.panel');
+      expect(panel?.textContent).not.toContain('Solo obligados');
+      expect(panel?.textContent).not.toContain('Mostrar inactivos');
+      expect(document.querySelectorAll('.filtro-campo select').length).toBe(1);
     });
 
     it('el select de dependencia usa el catálogo y actualiza la URL', () => {
@@ -375,27 +326,25 @@ describe('ServidoresLista', () => {
     });
 
     it('«Limpiar filtros» del popover quita los filtros de la URL', () => {
-      const f = crear({ obligado: '1' });
+      const f = crear({ dependencia: '4' });
       abrirFiltros(f);
       (document.querySelector('.panel__pie button') as HTMLElement).click();
       expect(router.navigate).toHaveBeenLastCalledWith(
         [],
         expect.objectContaining({
-          queryParams: expect.objectContaining({ obligado: null }),
+          queryParams: expect.objectContaining({ dependencia: null }),
         }),
       );
     });
 
     it('limpiar filtros quita búsqueda y filtros de la URL', () => {
-      const c: any = crear({ buscar: 'ana', obligado: '1', estatus: 'todos' }).componentInstance;
+      const c: any = crear({ buscar: 'ana', dependencia: '4' }).componentInstance;
       c.limpiarFiltros();
       expect(router.navigate).toHaveBeenLastCalledWith(
         [],
         expect.objectContaining({
           queryParams: expect.objectContaining({
             buscar: null,
-            estatus: null,
-            obligado: null,
             dependencia: null,
           }),
         }),
@@ -404,7 +353,7 @@ describe('ServidoresLista', () => {
 
     it('sin resultados con filtros ofrece limpiarlos', () => {
       servicio.listar.mockReturnValue(of(pagina(0)));
-      const f = crear({ obligado: '1' });
+      const f = crear({ dependencia: '4' });
       expect(f.nativeElement.textContent).toContain('No hay servidores públicos con esos filtros');
     });
   });

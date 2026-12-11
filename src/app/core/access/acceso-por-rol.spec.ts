@@ -53,9 +53,9 @@ describe('puedeVer', () => {
     expect(visibles).toEqual(['servidores', 'deteccion', 'reportes', 'estadisticas']);
   });
 
-  it('Estadistica ve solo Servidores y Detección', () => {
+  it('Estadistica ve Servidores, Detección y Estadísticas (como en el viejo)', () => {
     const visibles = todas.filter((s) => puedeVer(['Estadistica'], s));
-    expect(visibles).toEqual(['servidores', 'deteccion']);
+    expect(visibles).toEqual(['servidores', 'deteccion', 'estadisticas']);
   });
 
   it('Estadistica2 ve Servidores, Detección y Estadísticas', () => {

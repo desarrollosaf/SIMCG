@@ -38,8 +38,6 @@ export interface ConsultaServidores {
   buscar: string;
   ordenar: 'nombre' | 'curp' | 'dependencia';
   direccion: 'asc' | 'desc';
-  estatus?: 'activos' | 'todos' | 'baja';
-  obligado?: boolean;
   dependenciaId?: number | null;
 }
 
@@ -126,10 +124,6 @@ export class ServidoresService {
       .set('ordenar', consulta.ordenar)
       .set('direccion', consulta.direccion);
     if (consulta.buscar) params = params.set('buscar', consulta.buscar);
-    if (consulta.estatus && consulta.estatus !== 'activos') {
-      params = params.set('estatus', consulta.estatus);
-    }
-    if (consulta.obligado) params = params.set('obligado', true);
     if (consulta.dependenciaId) params = params.set('dependenciaId', consulta.dependenciaId);
     return this.http.get<ServidoresPagina>(this.base, { params });
   }
