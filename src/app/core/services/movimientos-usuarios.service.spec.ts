@@ -64,25 +64,4 @@ describe('MovimientosUsuariosService', () => {
     expect(req.request.params.keys().sort()).toEqual(['accion', 'desde', 'servidor']);
     req.flush(new Blob(['x']));
   });
-
-  it('administra el catálogo de lugares', () => {
-    servicio.lugares().subscribe();
-    http.expectOne('/api/movimientos-usuarios/lugares').flush([]);
-
-    servicio.crearLugar({ nombre: 'SAF', ipORango: '1.1.1.1' }).subscribe();
-    const alta = http.expectOne('/api/movimientos-usuarios/lugares');
-    expect(alta.request.method).toBe('POST');
-    expect(alta.request.body).toEqual({ nombre: 'SAF', ipORango: '1.1.1.1' });
-    alta.flush({ id: 1, nombre: 'SAF', ipORango: '1.1.1.1' });
-
-    servicio.actualizarLugar(1, { nombre: 'SAF', ipORango: '1.1.1.0/24' }).subscribe();
-    const edicion = http.expectOne('/api/movimientos-usuarios/lugares/1');
-    expect(edicion.request.method).toBe('PUT');
-    edicion.flush({ id: 1, nombre: 'SAF', ipORango: '1.1.1.0/24' });
-
-    servicio.eliminarLugar(1).subscribe();
-    const baja = http.expectOne('/api/movimientos-usuarios/lugares/1');
-    expect(baja.request.method).toBe('DELETE');
-    baja.flush({ mensaje: 'Lugar eliminado' });
-  });
 });

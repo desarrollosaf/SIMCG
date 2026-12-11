@@ -3,8 +3,6 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { JwtAuthModule } from '../auth/jwt-auth.module';
 import { MODELOS_DECLARANET, MODELOS_SERVIDORES } from '../database/models';
 import { Audit } from '../database/models/audit.model';
-import { LugaresController } from './lugares.controller';
-import { LugaresService } from './lugares.service';
 import { MovimientosUsuariosController } from './movimientos-usuarios.controller';
 import { MovimientosUsuariosService } from './movimientos-usuarios.service';
 
@@ -14,7 +12,7 @@ import { MovimientosUsuariosService } from './movimientos-usuarios.service';
     SequelizeModule.forFeature(MODELOS_DECLARANET, 'declaranet'),
     JwtAuthModule,
   ],
-  controllers: [MovimientosUsuariosController, LugaresController],
-  providers: [MovimientosUsuariosService, LugaresService],
+  controllers: [MovimientosUsuariosController],
+  providers: [MovimientosUsuariosService],
 })
 export class MovimientosUsuariosModule {}

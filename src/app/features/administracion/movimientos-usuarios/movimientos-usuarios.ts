@@ -1,14 +1,12 @@
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community';
-import { ROL_ADMINISTRADOR } from '../../../core/access/acceso-por-rol';
 import {
   AccionAuditoria,
   MovimientosUsuariosService,
   FilaAuditoria,
   UsuarioAuditoria,
 } from '../../../core/services/movimientos-usuarios.service';
-import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import {
   AG_GRID_COLUMNA_BASE,
@@ -26,14 +24,8 @@ import { Icono } from '../../../shared/icono/icono';
 import { Paginador } from '../../../shared/paginador/paginador';
 import { RangoFechas, ValorRangoFechas } from '../../../shared/rango-fechas/rango-fechas';
 import { descargarBlob, nombreDeContentDisposition } from '../../../shared/utils/descarga';
-import {
-  estadoAccion,
-  fechaMovimiento,
-  horaMovimiento,
-  lugarConIp,
-} from './movimientos-usuarios-presentacion';
+import { estadoAccion, fechaMovimiento, horaMovimiento } from './movimientos-usuarios-presentacion';
 import { CeldaMovimiento } from './celda-movimiento';
-import { LugaresModal } from './lugares-modal';
 import { MovimientoDetalle } from './movimiento-detalle';
 import { ESPERA_BUSQUEDA_MS, TAMANOS_PAGINA, esMedio, esMovil } from '../../../shared/tabla/tabla';
 import { TablaSkeleton } from '../../../shared/estado/tabla-skeleton';
@@ -65,7 +57,6 @@ export const ACCIONES: { valor: AccionAuditoria; etiqueta: string }[] = [
     EstadoVacio,
     FiltrosPopover,
     Icono,
-    LugaresModal,
     MovimientoDetalle,
     Paginador,
     RangoFechas,
@@ -75,7 +66,6 @@ export const ACCIONES: { valor: AccionAuditoria; etiqueta: string }[] = [
 })
 export class MovimientosUsuarios implements OnDestroy {
   private readonly auditoria = inject(MovimientosUsuariosService);
-  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private api: GridApi<FilaAuditoria> | null = null;
   private temporizador: ReturnType<typeof setTimeout> | undefined;
@@ -104,12 +94,6 @@ export class MovimientosUsuarios implements OnDestroy {
   protected readonly tamanosPagina = TAMANOS_PAGINA;
   protected readonly acciones = ACCIONES;
   protected readonly exportando = signal(false);
-  protected readonly lugaresAbierto = signal(false);
-
-  /** El catálogo de lugares solo lo administra el Administrador. */
-  protected readonly esAdministrador = computed(
-    () => this.authService.currentUser()?.roles.includes(ROL_ADMINISTRADOR) ?? false,
-  );
 
   protected readonly filtros = computed(
     () =>
@@ -131,7 +115,6 @@ export class MovimientosUsuarios implements OnDestroy {
   protected readonly estadoAccion = estadoAccion;
   protected readonly fechaMovimiento = fechaMovimiento;
   protected readonly horaMovimiento = horaMovimiento;
-  protected readonly lugarConIp = lugarConIp;
 
   protected readonly columnas: ColDef<FilaAuditoria>[] = [
     {
@@ -164,21 +147,6 @@ export class MovimientosUsuarios implements OnDestroy {
       sortable: false,
       autoHeight: true,
       cellRenderer: CeldaMovimiento,
-    },
-    {
-      colId: 'lugar',
-      headerName: 'Lugar',
-      minWidth: 140,
-      flex: 1.1,
-      sortable: false,
-      autoHeight: true,
-      cellRenderer: CeldaDosNiveles,
-      cellRendererParams: {
-        principal: (f: FilaAuditoria) => f.lugar,
-        secundario: (f: FilaAuditoria) => f.ip,
-        monoSecundario: true,
-        completo: true,
-      },
     },
   ];
 
@@ -332,14 +300,6 @@ export class MovimientosUsuarios implements OnDestroy {
           this.toast.errorHttp(err, 'No se pudo generar el Excel.');
         },
       });
-  }
-
-  protected abrirLugares(): void {
-    this.lugaresAbierto.set(true);
-  }
-
-  protected cerrarLugares(): void {
-    this.lugaresAbierto.set(false);
   }
 
   protected irAPagina(pagina: number): void {

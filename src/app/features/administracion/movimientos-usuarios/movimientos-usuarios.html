@@ -71,19 +71,6 @@
         </label>
       </app-filtros-popover>
 
-      @if (esAdministrador()) {
-        <button
-          barra-acciones
-          type="button"
-          class="btn btn--outline"
-          aria-label="Administrar los lugares de conexión"
-          (click)="abrirLugares()"
-        >
-          <app-icono nombre="editar" />
-          Lugares
-        </button>
-      }
-
       <button
         barra-acciones
         type="button"
@@ -100,8 +87,7 @@
         <p>
           Bitácora de lo que hace cada usuario en el sistema: quién lo hizo, qué hizo, sobre qué
           servidor público y, en los cambios, qué dato pasó de un valor a otro. También registra
-          inicios de sesión, accesos y roles, actas, oficios y notificaciones, con la IP y el lugar
-          de conexión.
+          inicios de sesión, accesos y roles, actas, oficios y notificaciones.
         </p>
         <ol>
           <li>
@@ -113,10 +99,6 @@
           </li>
           <li>
             Revisa la tabla y cambia de página o el número de renglones con el paginador de abajo.
-          </li>
-          <li>
-            Si eres Administrador, pulsa «Lugares» para dar de alta o editar las IP y rangos que la
-            bitácora reconoce como lugares de conexión.
           </li>
           <li>Pulsa «Excel» para descargar los movimientos.</li>
         </ol>
@@ -161,7 +143,6 @@
                 >
               </div>
               <app-movimiento-detalle [fila]="f" />
-              <p class="movimiento__lugar">{{ lugarConIp(f) }}</p>
             </li>
           }
         </ul>
@@ -200,8 +181,4 @@
       />
     }
   </div>
-
-  @if (lugaresAbierto()) {
-    <app-lugares-modal (cambio)="cargar()" (cerrar)="cerrarLugares()" />
-  }
 </section>

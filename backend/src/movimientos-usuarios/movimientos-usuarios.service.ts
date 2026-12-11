@@ -28,7 +28,6 @@ import {
   FiltrosAuditoriaDto,
   ListarAuditoriaDto,
 } from './dto/movimientos-usuarios.dto';
-import { LugaresService } from './lugares.service';
 import {
   ContextoMovimientos,
   MotivoAudit,
@@ -54,11 +53,6 @@ const LOTE_EXCEL = 500;
 // Servidores públicos que puede coincidir con un filtro (nombre muy corto).
 const MAX_SERVIDORES_FILTRO = 500;
 
-export interface FilaAuditoria extends MovimientoAuditoria {
-  /** Nombre del lugar según el catálogo de IPs. */
-  lugar: string;
-}
-
 const COLUMNAS_EXCEL = [
   { encabezado: 'Fecha', campo: 'fecha', ancho: 20 },
   { encabezado: 'Usuario', campo: 'usuario', ancho: 30 },
@@ -66,8 +60,6 @@ const COLUMNAS_EXCEL = [
   { encabezado: 'Servidor público', campo: 'servidor', ancho: 40 },
   { encabezado: 'CURP', campo: 'curp', ancho: 22 },
   { encabezado: 'Cambios', campo: 'cambios', ancho: 70 },
-  { encabezado: 'Lugar', campo: 'lugar', ancho: 18 },
-  { encabezado: 'IP', campo: 'ip', ancho: 16 },
 ];
 
 const textoDe = (valor: unknown): string =>
@@ -128,7 +120,6 @@ export class MovimientosUsuariosService {
     private readonly estatusModel: typeof EstatusDeclaracion,
     @InjectModel(MotivoNoObligado, 'declaranet')
     private readonly motivoModel: typeof MotivoNoObligado,
-    private readonly lugares: LugaresService,
     private readonly excelService: ExcelService,
   ) {}
 
@@ -146,7 +137,7 @@ export class MovimientosUsuariosService {
   async excel(dto: FiltrosAuditoriaDto): Promise<Buffer> {
     const where = await this.condiciones(dto);
     const grupos = await this.paginaDeGrupos(where, 0, MAX_FILAS_EXCEL);
-    const filas: FilaAuditoria[] = [];
+    const filas: MovimientoAuditoria[] = [];
     for (let i = 0; i < grupos.length; i += LOTE_EXCEL) {
       filas.push(...(await this.armar(grupos.slice(i, i + LOTE_EXCEL).flat())));
     }
@@ -160,8 +151,6 @@ export class MovimientosUsuariosService {
         servidor: f.sujeto?.nombre ?? '',
         curp: f.sujeto?.curp ?? '',
         cambios: textoCambios(f),
-        lugar: f.lugar,
-        ip: f.ip ?? '',
       })),
     );
   }
@@ -325,7 +314,7 @@ export class MovimientosUsuariosService {
   }
 
   /** Movimientos legibles de los registros indicados, del más reciente al más antiguo. */
-  private async armar(ids: number[]): Promise<FilaAuditoria[]> {
+  private async armar(ids: number[]): Promise<MovimientoAuditoria[]> {
     if (!ids.length) return [];
     const modelos = await this.auditModel.findAll({ where: { id: ids } });
     const registros: RegistroAudit[] = modelos.map((a) => ({
@@ -336,20 +325,11 @@ export class MovimientosUsuariosService {
       auditableId: a.auditableId,
       oldValues: a.oldValues,
       newValues: a.newValues,
-      ipAddress: a.ipAddress,
       createdAt: a.createdAt as Date,
     }));
     const grupos = agruparRegistros(registros);
     const ctx = await this.contexto(registros);
-    const filas: FilaAuditoria[] = [];
-    for (const grupo of grupos) {
-      const movimiento = armarMovimiento(grupo, ctx);
-      filas.push({
-        ...movimiento,
-        lugar: await this.lugares.resolver(movimiento.ip),
-      });
-    }
-    return filas;
+    return grupos.map((grupo) => armarMovimiento(grupo, ctx));
   }
 
   /** Personas, declaraciones, catálogos y motivos que necesitan los movimientos. */

@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -6,7 +5,6 @@ import {
   MovimientosUsuariosService,
   FilaAuditoria,
 } from '../../../core/services/movimientos-usuarios.service';
-import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { MovimientosUsuarios } from './movimientos-usuarios';
 import {
@@ -14,7 +12,6 @@ import {
   fechaMovimiento,
   fraseMovimiento,
   horaMovimiento,
-  lugarConIp,
   textoCambio,
 } from './movimientos-usuarios-presentacion';
 import { MovimientoDetalle } from './movimiento-detalle';
@@ -36,8 +33,6 @@ const fila = (id: number, extra: Partial<FilaAuditoria> = {}): FilaAuditoria => 
     { campo: 'Dependencia', antes: 'FINANZAS', despues: 'SALUD' },
   ],
   motivo: null,
-  ip: '187.190.144.83',
-  lugar: 'SAF',
   ...extra,
 });
 
@@ -64,11 +59,6 @@ describe('presentación de la bitácora', () => {
     );
     expect(textoCambio({ campo: 'Cargo', antes: null, despues: 'AUDITOR' })).toBe('Cargo: AUDITOR');
     expect(textoCambio({ campo: 'RFC', antes: 'X', despues: null })).toBe('RFC: X');
-  });
-
-  it('el lugar siempre va con su IP', () => {
-    expect(lugarConIp(fila(1))).toBe('SAF · 187.190.144.83');
-    expect(lugarConIp(fila(1, { ip: null, lugar: 'Desconocido' }))).toBe('Desconocido');
   });
 
   it('fecha y hora salen de la fecha del movimiento', () => {
@@ -110,7 +100,6 @@ describe('MovimientoDetalle', () => {
 describe('MovimientosUsuarios', () => {
   const servicio = { listar: vi.fn(), usuarios: vi.fn(), excel: vi.fn() };
   const toast = { success: vi.fn(), error: vi.fn(), errorHttp: vi.fn() };
-  const usuarioActual = signal<{ roles: string[] } | null>({ roles: ['Administrador'] });
 
   const crear = (): any => {
     TestBed.overrideComponent(MovimientosUsuarios, { set: { template: '', imports: [] } });
@@ -119,14 +108,12 @@ describe('MovimientosUsuarios', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    usuarioActual.set({ roles: ['Administrador'] });
     servicio.listar.mockReturnValue(of({ total: 0, filas: [] }));
     servicio.usuarios.mockReturnValue(of([{ id: 8, nombre: 'ANA PÉREZ' }]));
     TestBed.configureTestingModule({
       providers: [
         { provide: MovimientosUsuariosService, useValue: servicio },
         { provide: ToastService, useValue: toast },
-        { provide: AuthService, useValue: { currentUser: usuarioActual } },
       ],
     });
   });
@@ -284,33 +271,6 @@ describe('MovimientosUsuarios', () => {
       c.exportar();
       expect(toast.errorHttp).toHaveBeenCalledWith(error, expect.any(String));
       expect(c.exportando()).toBe(false);
-    });
-  });
-
-  describe('Lugares', () => {
-    it('solo el Administrador ve la sección', () => {
-      expect(crear().esAdministrador()).toBe(true);
-    });
-
-    it.each([['Registro'], ['Consulta'], ['Estadistica'], ['Estadistica2']])(
-      'el rol %s no la ve',
-      (rol) => {
-        usuarioActual.set({ roles: [rol] });
-        expect(crear().esAdministrador()).toBe(false);
-      },
-    );
-
-    it('sin sesión tampoco', () => {
-      usuarioActual.set(null);
-      expect(crear().esAdministrador()).toBe(false);
-    });
-
-    it('se abre y se cierra', () => {
-      const c = crear();
-      c.abrirLugares();
-      expect(c.lugaresAbierto()).toBe(true);
-      c.cerrarLugares();
-      expect(c.lugaresAbierto()).toBe(false);
     });
   });
 });

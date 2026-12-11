@@ -61,7 +61,3 @@ export function horaMovimiento(fila: FilaAuditoria): string {
   const dos = (n: number) => String(n).padStart(2, '0');
   return `${dos(fecha.getHours())}:${dos(fecha.getMinutes())}:${dos(fecha.getSeconds())}`;
 }
-
-/** El lugar siempre va con su IP: «SAF · 187.190.144.83». */
-export const lugarConIp = (fila: FilaAuditoria): string =>
-  fila.ip ? `${fila.lugar} · ${fila.ip}` : fila.lugar;

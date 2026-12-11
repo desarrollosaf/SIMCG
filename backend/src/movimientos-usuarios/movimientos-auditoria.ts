@@ -23,7 +23,6 @@ export interface RegistroAudit {
   auditableId: number;
   oldValues: string | null;
   newValues: string | null;
-  ipAddress: string | null;
   createdAt: Date | string | null;
 }
 
@@ -90,7 +89,6 @@ export interface MovimientoAuditoria {
   sujeto: SujetoMovimiento | null;
   cambios: CambioMovimiento[];
   motivo: string | null;
-  ip: string | null;
 }
 
 type Valores = Record<string, unknown>;
@@ -441,6 +439,5 @@ export function armarMovimiento(
     sujeto,
     cambios,
     motivo: motivoDel(grupo, ctx),
-    ip: primero.ipAddress,
   };
 }

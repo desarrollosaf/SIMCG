@@ -23,7 +23,6 @@ const registro = (extra: Partial<RegistroAudit> = {}): RegistroAudit => ({
   auditableId: 30,
   oldValues: '[]',
   newValues: '[]',
-  ipAddress: '1.2.3.4',
   createdAt: new Date('2026-11-18T10:00:00Z'),
   ...extra,
 });
@@ -305,7 +304,6 @@ describe('armarMovimiento', () => {
       },
       cambios: [{ campo: 'Nivel del cargo', antes: '01-1', despues: '02-3' }],
       motivo: 'Corrección de nivel',
-      ip: '1.2.3.4',
     });
   });
 

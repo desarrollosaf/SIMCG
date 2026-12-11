@@ -11,7 +11,6 @@ import {
   FiltrosAuditoriaDto,
   ListarAuditoriaDto,
 } from './dto/movimientos-usuarios.dto';
-import { LugaresService } from './lugares.service';
 import {
   TIPO_DECLARACION,
   TIPO_SERVIDOR,
@@ -44,12 +43,6 @@ describe('MovimientosUsuariosService', () => {
   const declaracionModel = modeloVacio();
   const estatusModel = modeloVacio();
   const motivoModel = modeloVacio();
-  const lugares = {
-    catalogo: jest.fn().mockResolvedValue([]),
-    resolver: jest.fn((ip: string | null) =>
-      Promise.resolve(ip === '2.2.2.2' ? 'SAF' : 'Desconocido'),
-    ),
-  };
   const excel = { generar: jest.fn().mockReturnValue(Buffer.from('xlsx')) };
   let servicio: MovimientosUsuariosService;
 
@@ -60,7 +53,6 @@ describe('MovimientosUsuariosService', () => {
     event: 'updated',
     userId: 8,
     createdAt: new Date('2026-11-18T00:23:06Z'),
-    ipAddress: '2.2.2.2',
     oldValues: '{"cargo":"A","tipo_dependencia":2}',
     newValues: '{"cargo":"B","tipo_dependencia":3}',
     ...extra,
@@ -109,12 +101,11 @@ describe('MovimientosUsuariosService', () => {
       declaracionModel as never,
       estatusModel as never,
       motivoModel as never,
-      lugares as unknown as LugaresService,
       excel as unknown as ExcelService,
     );
   });
 
-  it('arma la bitácora: frase, cambios traducidos, lugar con su IP y total de movimientos', async () => {
+  it('arma la bitácora: frase, cambios traducidos y total de movimientos', async () => {
     simularBitacora(['5'], [registro()]);
     userModel.findAll.mockResolvedValue([
       {
@@ -148,8 +139,6 @@ describe('MovimientosUsuariosService', () => {
       usuario: 'ANA PÉREZ',
       frase: 'Ana Pérez cambió 2 datos de JUAN LÓPEZ GARCÍA',
       sujeto: { nombre: 'JUAN LÓPEZ GARCÍA', curp: 'LOGJ800101HMCPRN01' },
-      lugar: 'SAF',
-      ip: '2.2.2.2',
       fecha: '2026-11-18T00:23:06.000Z',
       cambios: [
         { campo: 'Cargo', antes: 'A', despues: 'B' },
@@ -272,7 +261,7 @@ describe('MovimientosUsuariosService', () => {
     expect(consultaDeGrupos().where[Op.and][1]).toEqual({ id: 0 });
   });
 
-  it('excel: una fila por movimiento con servidor, CURP, cambios, lugar e IP', async () => {
+  it('excel: una fila por movimiento con servidor, CURP y cambios', async () => {
     simularBitacora(['5'], [registro()]);
     servidorModel.findAll.mockResolvedValue([
       { id: 30, nombre: 'JUAN', primerApellido: 'LÓPEZ', curp: 'LOGJ' },
@@ -292,8 +281,6 @@ describe('MovimientosUsuariosService', () => {
       'Servidor público',
       'CURP',
       'Cambios',
-      'Lugar',
-      'IP',
     ]);
     expect(filas[0]).toMatchObject({
       fecha: '17/11/2026 18:23:06',
@@ -301,8 +288,6 @@ describe('MovimientosUsuariosService', () => {
       servidor: 'JUAN LÓPEZ',
       curp: 'LOGJ',
       cambios: 'Cargo: A → B\nDependencia: Clave 2 → Clave 3',
-      lugar: 'SAF',
-      ip: '2.2.2.2',
     });
   });
 

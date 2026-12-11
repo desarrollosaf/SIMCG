@@ -39,9 +39,6 @@ export interface FilaAuditoria {
   sujeto: SujetoAuditoria | null;
   cambios: CambioAuditado[];
   motivo: string | null;
-  ip: string | null;
-  /** Nombre del lugar según el catálogo («SAF», «Red interna», «Desconocido»). */
-  lugar: string;
 }
 
 export interface AuditoriaPagina {
@@ -53,15 +50,6 @@ export interface UsuarioAuditoria {
   id: number;
   nombre: string;
 }
-
-export interface LugarIp {
-  id: number;
-  nombre: string;
-  /** IPv4 exacta o rango CIDR. */
-  ipORango: string;
-}
-
-export type DatosLugarIp = Omit<LugarIp, 'id'>;
 
 export interface FiltrosAuditoria {
   buscar?: string;
@@ -112,23 +100,5 @@ export class MovimientosUsuariosService {
   /** Excel con todo lo que cumple los filtros (sin paginar). */
   excel(consulta: FiltrosAuditoria): Observable<HttpResponse<Blob>> {
     return descargaArchivo(this.http, `${this.base}/excel`, this.filtros(consulta));
-  }
-
-  // ---- Lugares de conexión (solo Administrador) ----
-
-  lugares(): Observable<LugarIp[]> {
-    return this.http.get<LugarIp[]>(`${this.base}/lugares`);
-  }
-
-  crearLugar(datos: DatosLugarIp): Observable<LugarIp> {
-    return this.http.post<LugarIp>(`${this.base}/lugares`, datos);
-  }
-
-  actualizarLugar(id: number, datos: DatosLugarIp): Observable<LugarIp> {
-    return this.http.put<LugarIp>(`${this.base}/lugares/${id}`, datos);
-  }
-
-  eliminarLugar(id: number): Observable<{ mensaje: string }> {
-    return this.http.delete<{ mensaje: string }>(`${this.base}/lugares/${id}`);
   }
 }

@@ -6,7 +6,6 @@ import { EnvioCorreo } from './envio-correo.model';
 import { EstatusDeclaracion } from './estatus-declaracion.model';
 import { Folio } from './folio.model';
 import { Libro } from './libro.model';
-import { LugarIp } from './lugar-ip.model';
 import { ModelHasRole } from './model-has-role.model';
 import { MotivoNoObligado } from './motivo-no-obligado.model';
 import { Permiso } from './permiso.model';
@@ -46,7 +45,6 @@ export const MODELOS_SERVIDORES = [
   EnvioCorreo,
   Libro,
   ActivityLog,
-  LugarIp,
 ];
 
 // Movimientos: conexión 'declaranet'.
